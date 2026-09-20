@@ -1,0 +1,17 @@
+export const appTypography = {
+  fontFamily: 'Lato, "Segoe UI", Roboto, Arial, sans-serif',
+  fontWeightRegular: 400,
+  fontWeightMedium: 500,
+  fontWeightBold: 700,
+  h1: { fontWeight: 800, letterSpacing: '-0.035em' },
+  h2: { fontWeight: 800, letterSpacing: '-0.025em' },
+  h3: { fontWeight: 700, letterSpacing: '-0.015em' },
+  h4: { fontWeight: 700 },
+  h5: { fontWeight: 700 },
+  h6: { fontWeight: 700 },
+  subtitle1: { fontWeight: 600 },
+  subtitle2: { fontWeight: 600 },
+  body1: { fontWeight: 400 },
+  body2: { fontWeight: 400 },
+  button: { fontWeight: 700, textTransform: 'none' as const },
+};
