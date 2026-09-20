@@ -1,0 +1,49 @@
+{
+  "version": "1.0",
+  "status": "base visual aprobada para implementación y ajuste fino posterior",
+  "colors": {
+    "brandPrimary": "#075985",
+    "brandPrimaryDark": "#064663",
+    "brandPrimaryLight": "#0A6FAE",
+    "brandAccentRed": "#C8102E",
+    "background": "#F3F7FA",
+    "surface": "#FFFFFF",
+    "surfaceMuted": "#EAF1F6",
+    "textPrimary": "#16232D",
+    "textSecondary": "#5D6B77",
+    "border": "#D8E2EA",
+    "focus": "#0A6FAE",
+    "success": "#2E7D32",
+    "warning": "#A15C00",
+    "error": "#B42318",
+    "info": "#0A6FAE"
+  },
+  "shape": {
+    "radiusSm": 8,
+    "radiusMd": 14,
+    "radiusLg": 22,
+    "radiusXl": 28
+  },
+  "glass": {
+    "background": "rgba(255,255,255,0.74)",
+    "border": "rgba(255,255,255,0.62)",
+    "backdropBlurPx": 18,
+    "shadow": "0 18px 45px rgba(7,89,133,0.18)"
+  },
+  "neumorphism": {
+    "usage": "subtle",
+    "raisedShadow": "0 8px 20px rgba(22,35,45,0.10), 0 -3px 10px rgba(255,255,255,0.72)",
+    "pressedShadow": "inset 0 3px 8px rgba(22,35,45,0.10), inset 0 -2px 6px rgba(255,255,255,0.68)"
+  },
+  "typography": {
+    "family": "Inter, Segoe UI, Roboto, Arial, sans-serif",
+    "displayWeight": 700,
+    "headingWeight": 650,
+    "bodyWeight": 400
+  },
+  "layout": {
+    "desktopSidebarWidth": 264,
+    "desktopHeaderHeight": 72,
+    "contentMaxWidth": 1600
+  }
+}

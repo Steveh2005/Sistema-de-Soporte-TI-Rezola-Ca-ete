@@ -82,6 +82,10 @@
     {
       "path": "docs/15_ANEXO_FISICO_SEGURIDAD_AUTENTICACION.md",
       "sha256": "0dc61f479aaecd0bc7920b2a12e3f3dfda699fb1e6263512afde6cdf5b8fc1e1"
+    },
+    {
+      "path": "docs/16_GUIA_IDENTIDAD_VISUAL_UI.md",
+      "sha256": "25d3b82aca7452dbaca77cea6aec4beb20e4a2cbf03275ee6b15975a8d798fa5"
     }
   ]
 }
