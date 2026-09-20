@@ -1,0 +1,83 @@
+{
+  "package": "REZOLA_SOPORTE_TI_Codex_ready_v1.0",
+  "project_root_name": "REZOLA_SOPORTE_TI",
+  "system_name": "Sistema Web de Gestión de Soporte e Inventario Tecnológico",
+  "institution": "Hospital Regional de Cañete – Rezola",
+  "unit": "Unidad de Estadística e Informática",
+  "status": "Modelo lógico, modelo físico y arquitectura técnica v1.0 aprobados y congelados",
+  "domain_tables": 70,
+  "technical_tables_confirmed": 3,
+  "instructions_file": "AGENTS.md",
+  "development_rules_file": "CODEX.md",
+  "documentation_root": "docs",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "sha256": "a0db93a2af24415c8785ce26bec823bdf05aaca85b2723788a8d1fe26ea4fac4"
+    },
+    {
+      "path": "CODEX.md",
+      "sha256": "744727e9a95b5a025ad2d084832d0a19eb340e8d5abd4ab00dc8f86ae635752c"
+    },
+    {
+      "path": "docs/00_README_PROYECTO.md",
+      "sha256": "18929d9c96ffa731f035c87694f6375bcd3796e2961df2e354083a00d8a28547"
+    },
+    {
+      "path": "docs/01_ALCANCE_Y_REGLAS_NEGOCIO.md",
+      "sha256": "0ff044e41cd66bbc4d96a0cfe182f3de000d864a6a6067ff7f462bca494cea25"
+    },
+    {
+      "path": "docs/02_MODELO_LOGICO.md",
+      "sha256": "e49f3ddd66036bc6176f6535cc7f5a2d29479ab740f3df540bd7c8b3c826b374"
+    },
+    {
+      "path": "docs/03_DICCIONARIO_LOGICO.md",
+      "sha256": "8ec1fd361b7b4501a992e058e430a805be0f70c8e318c6567e07d866bf245c29"
+    },
+    {
+      "path": "docs/04_MODELO_FISICO_SQLSERVER.md",
+      "sha256": "b30c49c2798c4396ab4844184324b215deb5b66bdaf8e6f9fe70c175d1918bdc"
+    },
+    {
+      "path": "docs/05_REGLAS_INTEGRIDAD_BD.md",
+      "sha256": "4bab1e20c47051451c07e07261fc67f9828cb7ecb5b10b0413a6a4d836e1b943"
+    },
+    {
+      "path": "docs/06_ARQUITECTURA.md",
+      "sha256": "2c8a651774c0e191c857bdd25db22eb9fb19374acf24ea6a9c9ff273cc5dbf51"
+    },
+    {
+      "path": "docs/07_MODULOS_BACKEND.md",
+      "sha256": "d95a16f37e95e53960423026b19aac57bc144cf3adfa8bc917fd0811047b774e"
+    },
+    {
+      "path": "docs/08_API_CONTRACTS.md",
+      "sha256": "cef99f47f38ec884ab869dc8c40ee8172ded4cdda76da0ada810c812ce371615"
+    },
+    {
+      "path": "docs/09_FRONTEND_Y_NAVEGACION.md",
+      "sha256": "8e3b34fca6abaf7fb2205482c56011a1c2b13c4f9b8837b90c43746aeb2638bb"
+    },
+    {
+      "path": "docs/10_SEGURIDAD_ROLES_PERMISOS.md",
+      "sha256": "65f3de6fe79b902f8295ebeb00ec83519b6b2f1b5e517a0dcaed4006fee4abed"
+    },
+    {
+      "path": "docs/11_DOCUMENTOS_Y_FIRMA.md",
+      "sha256": "dbdc3c9a95d83a18cc1ce60de1523d78d735bdbd3233c754a2c947164e9ed9cf"
+    },
+    {
+      "path": "docs/12_AUDITORIA.md",
+      "sha256": "9a8c790c46a5d832164d4669d8391adca89115db8fc902935d28f95abb3a3ce1"
+    },
+    {
+      "path": "docs/13_CONVENCIONES_CODIGO.md",
+      "sha256": "be0e8c2b11ad81539997bcd61fa88ebc6f2e2b36d5955107d8d9533051ab031e"
+    },
+    {
+      "path": "docs/14_PLAN_IMPLEMENTACION.md",
+      "sha256": "164470bdd69b056f4e84310424922c9cbdf73f2fbff889f14150a8f0346c4d75"
+    }
+  ]
+}

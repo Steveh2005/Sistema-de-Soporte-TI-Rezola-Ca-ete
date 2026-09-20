@@ -1,0 +1,49 @@
+# Node.js and package managers
+node_modules/
+dist/
+build/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+*.pfx
+*.p12
+
+# SQL Server local artifacts
+*.bak
+*.trn
+*.mdf
+*.ndf
+*.ldf
+
+# Spike-generated evidence and temporary output
+spikes/**/.results/
+spikes/**/artifacts/
+spikes/**/tmp/
+
+# IDEs and editors
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Windows and macOS metadata
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+

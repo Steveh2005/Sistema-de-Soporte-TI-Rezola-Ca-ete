@@ -1,0 +1,35 @@
+{
+  "name": "@rezola-spikes/sqlserver-2012-compat",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Harness desechable para validar Node.js, NestJS, TypeORM y mssql contra SQL Server 2012",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": "24.19.0"
+  },
+  "scripts": {
+    "clean": "node scripts/clean.mjs",
+    "lint": "oxlint src test",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "test": "npm run build && node --test \"dist/test/*.test.js\"",
+    "probe": "npm run build && node dist/src/main.js probe",
+    "migrate:spike": "npm run build && node dist/src/main.js migrate"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.0.3",
+    "@nestjs/core": "12.0.3",
+    "@nestjs/typeorm": "12.0.1",
+    "mssql": "12.7.2",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "typeorm": "1.1.1"
+  },
+  "devDependencies": {
+    "@types/mssql": "9.1.8",
+    "@types/node": "24.13.5",
+    "oxlint": "1.83.0",
+    "typescript": "5.9.3"
+  }
+}
