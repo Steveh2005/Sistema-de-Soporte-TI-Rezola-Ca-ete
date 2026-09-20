@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:integration": "vitest run test/app.integration.test.ts",
+    "test:organization-sql": "vitest run test/organization-sql.integration.test.ts",
     "test:openapi": "vitest run test/openapi.test.ts",
     "admin:bootstrap": "npm run build && node dist/modules/seguridad/cli/bootstrap-administrador.js",
     "benchmark:scrypt": "npm run build && node dist/modules/seguridad/cli/benchmark-scrypt.js"
