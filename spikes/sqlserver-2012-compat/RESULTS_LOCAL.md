@@ -62,3 +62,56 @@ El nombre principal no es correcto. No se puede generar contexto SSPI.
 
 No se propone todavía ningún cambio del sistema. Para continuar se necesita una base desechable y un método de autenticación autorizado para el spike.
 
+## Fase 0D — integración SQL local desechable
+
+**Fecha:** 2026-09-20
+
+**Base temporal:** `REZOLA_SPIKE_SQL2012_COMPAT_DISPOSABLE`
+
+**Login temporal:** `rezola_spike_sql2012_compat_login`
+
+**Resultado:** `PASS_LOCAL_TLS_TRUST`; no cierra `PEN-ARQ-001`.
+
+### Gates y aprovisionamiento
+
+- hashes documentales antes de ejecutar: 17/17;
+- `SQLCMDINI`: no definido;
+- `IsIntegratedSecurityOnly`: `0`;
+- password fuerte generado exclusivamente en memoria y retirado al finalizar;
+- aprovisionamiento: PASS;
+- roles `sysadmin`, `securityadmin`, `serveradmin` y `db_owner`: todos `0`;
+- permisos efectivos `CREATE SCHEMA` y `CREATE TABLE`: ambos `1`;
+- base, login y usuario efectivos: coincidieron con los nombres autorizados.
+
+### TLS y adaptadores
+
+Con `encrypt=true` y `trustServerCertificate=false`, `mssql` y TypeORM rechazaron el certificado autofirmado local. Sin cambiar SQL Server ni instalar certificados, se repitió exclusivamente contra `localhost` con `trustServerCertificate=true`:
+
+- `mssql` 12.7.2 / `tedious` 20.0.0: PASS_LOCAL;
+- TypeORM 1.1.1 con `synchronize: false`: PASS_LOCAL;
+- clasificación TLS: `PASS_LOCAL_TLS_TRUST`.
+
+`.env.example` conserva `SPIKE_SQL_TRUST_SERVER_CERTIFICATE=false`.
+
+### Suite SQL
+
+La suite ejecutó 11 pruebas y obtuvo 11 PASS, 0 FAIL, 0 SKIPPED:
+
+- conexión `mssql`;
+- conexión TypeORM;
+- base efectiva y mínimos privilegios;
+- migrations SQL explícitas;
+- `IDENTITY`, `DATE`, `DATETIME2(0)`, `DATETIME2(3)`, `BINARY(16)`, `NVARCHAR(MAX)` y `ROWVERSION`;
+- FK compuesta, CHECK e índice UNIQUE filtrado;
+- reejecución de migrations sin duplicados;
+- rollback transaccional;
+- consumo concurrente del último recurso;
+- secuencias concurrentes;
+- rechazo de escritura con `ROWVERSION` obsoleto;
+- equivalencia de lectura TypeORM frente a `mssql` directo.
+
+### Cleanup
+
+Los pools fueron cerrados antes del cleanup. El script autorizado eliminó la base y el login. La verificación final confirmó ambos ausentes y las variables de proceso con secretos fueron retiradas.
+
+El primer intento del orquestador también ejecutó el cleanup correctamente, pero su verificador trató `DBNull` como existencia. Una consulta independiente confirmó que no había residuos. Se corrigió únicamente esa verificación antes de repetir el ciclo completo.

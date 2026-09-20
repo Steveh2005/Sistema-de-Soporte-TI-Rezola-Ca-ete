@@ -1,5 +1,7 @@
 export type TdsVersion = "7_1" | "7_2" | "7_3_A" | "7_3_B" | "7_4";
 
+export const AUTHORIZED_SPIKE_DATABASE = "REZOLA_SPIKE_SQL2012_COMPAT_DISPOSABLE";
+
 export interface SpikeSqlConfig {
   readonly server: string;
   readonly port: number;
@@ -96,8 +98,10 @@ export function assertDdlAllowed(config: SpikeSqlConfig): void {
   if (!config.allowDdl) {
     throw new Error("SPIKE_SQL_ALLOW_DDL=true es obligatorio para ejecutar fixtures.");
   }
-  if (["master", "model", "msdb", "tempdb"].includes(config.database.toLowerCase())) {
-    throw new Error("Los fixtures no pueden ejecutarse sobre una base de datos del sistema.");
+  if (config.database.toUpperCase() !== AUTHORIZED_SPIKE_DATABASE) {
+    throw new Error(
+      `DDL bloqueado: la única base autorizada es ${AUTHORIZED_SPIKE_DATABASE}.`,
+    );
   }
 }
 

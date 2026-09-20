@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build": "npm run clean && tsc -p tsconfig.build.json",
     "test": "npm run build && node --test \"dist/test/*.test.js\"",
+    "test:integration": "npm run build && node --test \"dist/test/sql-integration.test.js\"",
     "probe": "npm run build && node dist/src/main.js probe",
     "migrate:spike": "npm run build && node dist/src/main.js migrate"
   },
