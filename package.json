@@ -3,10 +3,44 @@
   "version": "0.0.0",
   "private": true,
   "description": "Sistema Web de Gestión de Soporte e Inventario Tecnológico del Hospital Regional de Cañete – Rezola",
+  "engines": {
+    "node": "24.19.0",
+    "npm": "11.17.0"
+  },
   "workspaces": [
     "apps/*",
     "spikes/*"
   ],
-  "scripts": {}
+  "scripts": {
+    "dev:backend": "npm run dev --workspace=@rezola/backend",
+    "dev:frontend": "npm run dev --workspace=@rezola/frontend",
+    "build": "npm run build --workspace=@rezola/backend && npm run build --workspace=@rezola/frontend",
+    "build:backend": "npm run build --workspace=@rezola/backend",
+    "build:frontend": "npm run build --workspace=@rezola/frontend",
+    "lint": "npm run lint:eslint && npm run lint:oxlint",
+    "lint:eslint": "eslint .",
+    "lint:oxlint": "oxlint apps scripts",
+    "typecheck": "npm run typecheck --workspace=@rezola/backend && npm run typecheck --workspace=@rezola/frontend",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test:unit",
+    "test:unit": "npm run test --workspace=@rezola/backend && npm run test --workspace=@rezola/frontend",
+    "test:integration": "npm run test:integration --workspace=@rezola/backend",
+    "test:e2e": "npm run test:e2e --workspace=@rezola/frontend",
+    "openapi:check": "npm run test:openapi --workspace=@rezola/backend",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "8.70.0",
+    "@typescript-eslint/parser": "8.70.0",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.7",
+    "globals": "17.12.0",
+    "oxlint": "1.83.0",
+    "prettier": "3.9.8",
+    "typescript": "5.9.3"
+  }
 }
-

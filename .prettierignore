@@ -1,0 +1,9 @@
+AGENTS.md
+CODEX.md
+MANIFEST.json
+docs/
+spikes/
+node_modules/
+dist/
+coverage/
+package-lock.json
