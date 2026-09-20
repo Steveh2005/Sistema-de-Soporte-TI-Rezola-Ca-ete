@@ -78,6 +78,10 @@
     {
       "path": "docs/14_PLAN_IMPLEMENTACION.md",
       "sha256": "164470bdd69b056f4e84310424922c9cbdf73f2fbff889f14150a8f0346c4d75"
+    },
+    {
+      "path": "docs/15_ANEXO_FISICO_SEGURIDAD_AUTENTICACION.md",
+      "sha256": "0dc61f479aaecd0bc7920b2a12e3f3dfda699fb1e6263512afde6cdf5b8fc1e1"
     }
   ]
 }
