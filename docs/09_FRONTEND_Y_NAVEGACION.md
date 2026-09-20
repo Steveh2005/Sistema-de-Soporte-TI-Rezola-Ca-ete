@@ -65,10 +65,19 @@ Dashboard.
 Consultas y reportes.
 
 ### Datos Maestros
-Tipos, marcas, modelos, características, unidades, clasificaciones, etc.
+
+- Organización
+  - Unidades organizacionales
+  - Ubicaciones físicas
+  - Asignaciones de personas
+  - Funciones institucionales
 
 ### Administración
-Personas, cuentas, roles, permisos, organización, auditoría y configuración.
+
+- Usuarios
+- Roles y permisos
+- Configuración técnica
+- Auditoría
 
 ## Rutas
 
