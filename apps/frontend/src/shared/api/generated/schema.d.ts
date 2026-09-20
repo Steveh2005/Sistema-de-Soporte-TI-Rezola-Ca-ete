@@ -38,6 +38,74 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/auth/csrf': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Emite un token CSRF double-submit */
+    get: operations['AutenticacionController_csrf'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/login': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Inicia una sesión local server-side */
+    post: operations['AutenticacionController_login'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/logout': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Revoca la sesión actual */
+    post: operations['AutenticacionController_logout'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Obtiene identidad y permisos efectivos de la sesión */
+    get: operations['AutenticacionController_me'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -55,6 +123,28 @@ export interface components {
        * @enum {string}
        */
       status: 'ready';
+    };
+    LoginRequestDto: {
+      /** @example usuario */
+      nombreUsuario: string;
+      password: string;
+    };
+    PersonaSesionDto: {
+      personaId: number;
+      nombres: string;
+      apellidos: string;
+    };
+    RolSesionDto: {
+      codigo: string;
+      nombre: string;
+    };
+    SesionActualResponseDto: {
+      cuentaId: number;
+      nombreUsuario: string;
+      persona: components['schemas']['PersonaSesionDto'];
+      roles: components['schemas']['RolSesionDto'][];
+      permisos: string[];
+      debeCambiarPassword: boolean;
     };
   };
   responses: never;
@@ -100,6 +190,100 @@ export interface operations {
         content: {
           'application/json': components['schemas']['ReadyResponseDto'];
         };
+      };
+    };
+  };
+  AutenticacionController_csrf: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            csrfToken?: string;
+          };
+        };
+      };
+    };
+  };
+  AutenticacionController_login: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LoginRequestDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SesionActualResponseDto'];
+        };
+      };
+      /** @description Credenciales o CSRF inválidos */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  AutenticacionController_logout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  AutenticacionController_me: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SesionActualResponseDto'];
+        };
+      };
+      /** @description Sesión ausente, expirada o revocada */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

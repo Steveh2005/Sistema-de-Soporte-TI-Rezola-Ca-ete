@@ -19,6 +19,10 @@ describe('OpenAPI', () => {
     expect(response.body.openapi).toMatch(/^3\./);
     expect(response.body.paths).toHaveProperty('/health/live');
     expect(response.body.paths).toHaveProperty('/health/ready');
+    expect(response.body.paths).toHaveProperty('/api/v1/auth/csrf');
+    expect(response.body.paths).toHaveProperty('/api/v1/auth/login');
+    expect(response.body.paths).toHaveProperty('/api/v1/auth/logout');
+    expect(response.body.paths).toHaveProperty('/api/v1/auth/me');
     expect(response.body.components.schemas.LiveResponseDto.properties.status).toBeDefined();
   });
 

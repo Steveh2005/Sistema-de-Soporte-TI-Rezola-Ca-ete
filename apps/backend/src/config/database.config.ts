@@ -1,7 +1,7 @@
-import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
+import type { DataSourceOptions } from 'typeorm';
 import type { Environment } from './environment';
 
-export function createDatabaseOptions(environment: Environment): TypeOrmModuleOptions {
+export function createDatabaseOptions(environment: Environment): DataSourceOptions {
   if (!environment.SQL_SERVER || !environment.SQL_DATABASE) {
     throw new Error('La configuración de SQL Server no está completa.');
   }
