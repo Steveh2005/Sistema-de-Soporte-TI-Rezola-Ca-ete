@@ -119,7 +119,7 @@ El rojo institucional se usa como acento y no como color dominante de navegació
 
 Prioridad:
 
-`Inter, "Segoe UI", Roboto, Arial, sans-serif`
+`Lato, "Segoe UI", Roboto, Arial, sans-serif`
 
 Mientras no exista una tipografía institucional oficialmente entregada, usar la pila anterior sin descargar fuentes externas obligatorias.
 

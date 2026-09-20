@@ -85,7 +85,11 @@
     },
     {
       "path": "docs/16_GUIA_IDENTIDAD_VISUAL_UI.md",
-      "sha256": "25d3b82aca7452dbaca77cea6aec4beb20e4a2cbf03275ee6b15975a8d798fa5"
+      "sha256": "3b7105509a99cd6c7b106323f715214f3a379f0a3a97c26ffc4a25b17491e212"
+    },
+    {
+      "path": "docs/17_ANEXO_FISICO_ORGANIZACION.md",
+      "sha256": "547475c541a1449f7329c8f11444fa682f6d3cae8c77cec121f95acef6347314"
     }
   ]
 }
