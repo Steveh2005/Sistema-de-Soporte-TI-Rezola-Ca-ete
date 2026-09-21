@@ -1,12 +1,20 @@
 import { Injectable, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource, type QueryRunner } from 'typeorm';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import {
+  DataSource,
+  type EntityTarget,
+  type ObjectLiteral,
+  type QueryRunner,
+  type Repository,
+} from 'typeorm';
 import type { Environment } from '../../config/environment';
 import { createDatabaseOptions } from '../../config/database.config';
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   private dataSource: DataSource | undefined;
+  private readonly transactionContext = new AsyncLocalStorage<QueryRunner>();
 
   constructor(private readonly config: ConfigService<Environment, true>) {}
 
@@ -34,13 +42,20 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     return this.dataSource.query(sql, parameters) as Promise<T[]>;
   }
 
+  repository<Entity extends ObjectLiteral>(target: EntityTarget<Entity>): Repository<Entity> {
+    if (!this.dataSource?.isInitialized) throw new Error('SQL Server no estÃ¡ configurado.');
+    return this.dataSource.getRepository(target);
+  }
+
   async transaction<T>(operation: (runner: QueryRunner) => Promise<T>): Promise<T> {
     if (!this.dataSource?.isInitialized) throw new Error('SQL Server no está configurado.');
+    const activeRunner = this.transactionContext.getStore();
+    if (activeRunner) return operation(activeRunner);
     const runner = this.dataSource.createQueryRunner();
     await runner.connect();
     await runner.startTransaction('READ COMMITTED');
     try {
-      const result = await operation(runner);
+      const result = await this.transactionContext.run(runner, () => operation(runner));
       await runner.commitTransaction();
       return result;
     } catch (error) {

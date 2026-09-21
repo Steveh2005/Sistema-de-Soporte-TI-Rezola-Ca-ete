@@ -5,6 +5,9 @@ import { SecurityTokenService } from './infrastructure/security-token.service';
 import { SeguridadRepository } from './infrastructure/seguridad.repository';
 import { AutenticacionController } from './presentation/autenticacion.controller';
 import { CookieService } from './presentation/cookie.service';
+import { CsrfGuard } from './presentation/csrf.guard';
+import { PermissionGuard } from './presentation/permission.guard';
+import { SessionAuthGuard } from './presentation/session-auth.guard';
 
 @Module({
   controllers: [AutenticacionController],
@@ -14,7 +17,17 @@ import { CookieService } from './presentation/cookie.service';
     ScryptPasswordHasher,
     SecurityTokenService,
     SeguridadRepository,
+    SessionAuthGuard,
+    PermissionGuard,
+    CsrfGuard,
   ],
-  exports: [AutenticacionService],
+  exports: [
+    AutenticacionService,
+    CookieService,
+    SecurityTokenService,
+    SessionAuthGuard,
+    PermissionGuard,
+    CsrfGuard,
+  ],
 })
 export class SeguridadModule {}

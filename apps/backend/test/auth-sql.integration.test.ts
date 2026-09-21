@@ -124,4 +124,47 @@ integration('autenticación SQL end-to-end', () => {
       expect.arrayContaining(['LOGIN_RECHAZADO', 'LOGIN_EXITOSO', 'LOGOUT']),
     );
   }, 30_000);
+
+  it('resuelve permisos dinámicamente y logout revoca solo la sesión actual', async () => {
+    const first = request.agent(app.getHttpServer());
+    const second = request.agent(app.getHttpServer());
+    const login = async (agent: ReturnType<typeof request.agent>) => {
+      const csrf = await agent.get('/api/v1/auth/csrf').expect(200);
+      await agent
+        .post('/api/v1/auth/login')
+        .set('X-CSRF-Token', 'incorrecto')
+        .send({ nombreUsuario: username, password })
+        .expect(401);
+      await agent
+        .post('/api/v1/auth/login')
+        .set('X-CSRF-Token', csrf.body.csrfToken)
+        .send({ nombreUsuario: username, password })
+        .expect(200);
+    };
+
+    await login(first);
+    await login(second);
+    await pool.request().input('cuenta', sql.Int, cuentaId).query(`
+      UPDATE seg.asignacion_rol_cuenta
+      SET vigente_desde = '2020-01-01T00:00:00',
+          vigente_hasta = '2020-01-02T00:00:00'
+      WHERE cuenta_usuario_id = @cuenta AND vigente_hasta IS NULL;
+    `);
+    const withoutRole = await first.get('/api/v1/auth/me').expect(200);
+    expect(withoutRole.body.permisos).toEqual([]);
+
+    await pool.request().input('cuenta', sql.Int, cuentaId).query(`
+      INSERT INTO seg.asignacion_rol_cuenta
+        (cuenta_usuario_id, rol_sistema_id, vigente_desde, vigente_hasta, motivo)
+      SELECT @cuenta, rol_sistema_id, '2020-01-03T00:00:00', NULL, N'Regresión permisos dinámicos'
+      FROM seg.rol_sistema WHERE codigo = 'administrador';
+    `);
+    const restored = await second.get('/api/v1/auth/me').expect(200);
+    expect(restored.body.permisos).toContain('seguridad.usuarios.administrar');
+
+    const csrf = await first.get('/api/v1/auth/csrf').expect(200);
+    await first.post('/api/v1/auth/logout').set('X-CSRF-Token', csrf.body.csrfToken).expect(204);
+    await first.get('/api/v1/auth/me').expect(401);
+    await second.get('/api/v1/auth/me').expect(200);
+  }, 30_000);
 });

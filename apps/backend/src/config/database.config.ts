@@ -1,5 +1,13 @@
 import type { DataSourceOptions } from 'typeorm';
 import type { Environment } from './environment';
+import {
+  AliasUnidadOrganizacionalOrmEntity,
+  AsignacionFuncionInstitucionalOrmEntity,
+  AsignacionOrganizacionalPersonaOrmEntity,
+  FuncionInstitucionalOrmEntity,
+  UbicacionFisicaOrmEntity,
+  UnidadOrganizacionalOrmEntity,
+} from '../modules/organizacion/infrastructure/orm/organizacion.orm-entities';
 
 export function createDatabaseOptions(environment: Environment): DataSourceOptions {
   if (!environment.SQL_SERVER || !environment.SQL_DATABASE) {
@@ -16,6 +24,14 @@ export function createDatabaseOptions(environment: Environment): DataSourceOptio
       : {}),
     synchronize: false,
     migrationsRun: false,
+    entities: [
+      UnidadOrganizacionalOrmEntity,
+      AliasUnidadOrganizacionalOrmEntity,
+      UbicacionFisicaOrmEntity,
+      AsignacionOrganizacionalPersonaOrmEntity,
+      FuncionInstitucionalOrmEntity,
+      AsignacionFuncionInstitucionalOrmEntity,
+    ],
     options: {
       encrypt: environment.SQL_ENCRYPT,
       trustServerCertificate: environment.SQL_TRUST_SERVER_CERTIFICATE,
