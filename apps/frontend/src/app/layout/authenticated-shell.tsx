@@ -35,7 +35,7 @@ import {
 } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { logout } from '../../features/auth/api/auth-api';
 import { authQueryKeys } from '../../features/auth/api/auth-query-keys';
 import { useCurrentSession } from '../../features/auth/hooks/use-current-session';
@@ -65,117 +65,209 @@ const sections = [
   { label: 'Administración', icon: <AdminPanelSettingsOutlined /> },
 ] as const;
 
-function Navigation(): React.JSX.Element {
+const organizationItems = [
+  ['Organización', '/datos-maestros/organizacion'],
+  ['Unidades organizacionales', '/datos-maestros/organizacion/unidades'],
+  ['Ubicaciones físicas', '/datos-maestros/organizacion/ubicaciones'],
+  ['Asignaciones de personas', '/datos-maestros/organizacion/asignaciones'],
+  ['Funciones institucionales', '/datos-maestros/organizacion/funciones'],
+] as const;
+
+const organizationHeaderContext: Record<string, { title: string; context: string }> = {
+  '/datos-maestros/organizacion': { title: 'Organización', context: 'Datos Maestros' },
+  '/datos-maestros/organizacion/unidades': {
+    title: 'Unidades organizacionales',
+    context: 'Datos Maestros · Organización',
+  },
+  '/datos-maestros/organizacion/ubicaciones': {
+    title: 'Ubicaciones físicas',
+    context: 'Datos Maestros · Organización',
+  },
+  '/datos-maestros/organizacion/asignaciones': {
+    title: 'Asignaciones de personas',
+    context: 'Datos Maestros · Organización',
+  },
+  '/datos-maestros/organizacion/funciones': {
+    title: 'Funciones institucionales',
+    context: 'Datos Maestros · Organización',
+  },
+};
+
+function Navigation({
+  canReadOrganization,
+  onNavigate,
+}: {
+  canReadOrganization: boolean;
+  onNavigate?: () => void;
+}): React.JSX.Element {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     'Soporte Técnico': true,
     Inventario: true,
+    'Datos Maestros': true,
   });
   return (
     <List aria-label="Navegación principal" sx={{ px: 1.5, py: 2 }}>
-      {sections.map((section) => (
-        <Box key={section.label}>
-          <ListItemButton
-            selected={'active' in section && section.active}
-            aria-disabled={!('active' in section) && !('children' in section)}
-            tabIndex={!('active' in section) && !('children' in section) ? -1 : 0}
-            onClick={() =>
-              'children' in section &&
-              setExpanded((current) => ({ ...current, [section.label]: !current[section.label] }))
-            }
-            sx={{
-              borderRadius: 2,
-              minHeight: 46,
-              mb: 0.75,
-              gap: 1,
-              alignItems: 'center',
-              color: 'rgba(255,255,255,.94)',
-              transition: 'background-color 160ms ease, color 160ms ease',
-              '&:hover': { bgcolor: 'rgba(255,255,255,.10)' },
-              '&:focus-visible': {
-                outline: '3px solid rgba(255,255,255,.82)',
-                outlineOffset: -2,
-              },
-              '&.Mui-selected': {
-                bgcolor: 'rgba(255,255,255,.16)',
-                '&:hover': { bgcolor: 'rgba(255,255,255,.20)' },
-              },
-              '&[aria-disabled="true"]': {
-                color: 'rgba(255,255,255,.72)',
-                cursor: 'default',
-              },
-            }}
-          >
-            <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>{section.icon}</ListItemIcon>
-            <ListItemText
-              primary={section.label}
-              sx={{ minWidth: 0, flex: '1 1 auto', m: 0 }}
-              slotProps={{
-                primary: {
-                  sx: {
-                    fontSize: 14,
-                    fontWeight: 600,
-                    lineHeight: 1.35,
-                    whiteSpace: 'normal',
-                    overflowWrap: 'break-word',
-                  },
+      {sections.map((section) => {
+        const isOrganization = section.label === 'Datos Maestros' && canReadOrganization;
+        return (
+          <Box key={section.label}>
+            <ListItemButton
+              selected={'active' in section && section.active}
+              aria-disabled={!isOrganization && !('active' in section) && !('children' in section)}
+              tabIndex={
+                !isOrganization && !('active' in section) && !('children' in section) ? -1 : 0
+              }
+              onClick={() =>
+                isOrganization
+                  ? setExpanded((current) => ({
+                      ...current,
+                      [section.label]: !current[section.label],
+                    }))
+                  : 'active' in section
+                    ? (navigate('/panel'), onNavigate?.())
+                    : 'children' in section &&
+                      setExpanded((current) => ({
+                        ...current,
+                        [section.label]: !current[section.label],
+                      }))
+              }
+              sx={{
+                borderRadius: 2,
+                minHeight: 46,
+                mb: 0.75,
+                gap: 1,
+                alignItems: 'center',
+                color: 'rgba(255,255,255,.94)',
+                transition: 'background-color 160ms ease, color 160ms ease',
+                '&:hover': { bgcolor: 'rgba(255,255,255,.10)' },
+                '&:focus-visible': {
+                  outline: '3px solid rgba(255,255,255,.82)',
+                  outlineOffset: -2,
+                },
+                '&.Mui-selected': {
+                  bgcolor: 'rgba(255,255,255,.16)',
+                  '&:hover': { bgcolor: 'rgba(255,255,255,.20)' },
+                },
+                '&[aria-disabled="true"]': {
+                  color: 'rgba(255,255,255,.72)',
+                  cursor: 'default',
                 },
               }}
-            />
-            {'children' in section && (expanded[section.label] ? <ExpandLess /> : <ExpandMore />)}
-            {!('active' in section) && !('children' in section) && (
-              <Chip
-                label="Próximamente"
-                size="small"
-                sx={{
-                  flex: '0 0 auto',
-                  height: 22,
-                  color: 'rgba(255,255,255,.82)',
-                  bgcolor: 'rgba(255,255,255,.10)',
-                  border: '1px solid rgba(255,255,255,.14)',
-                  '& .MuiChip-label': { px: 0.75, fontSize: 10, fontWeight: 600 },
+            >
+              <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>{section.icon}</ListItemIcon>
+              <ListItemText
+                primary={section.label}
+                sx={{ minWidth: 0, flex: '1 1 auto', m: 0 }}
+                slotProps={{
+                  primary: {
+                    sx: {
+                      fontSize: 14,
+                      fontWeight: 600,
+                      lineHeight: 1.35,
+                      whiteSpace: 'normal',
+                      overflowWrap: 'normal',
+                      wordBreak: 'normal',
+                    },
+                  },
                 }}
               />
+              {('children' in section || isOrganization) &&
+                (expanded[section.label] ? <ExpandLess /> : <ExpandMore />)}
+              {!isOrganization && !('active' in section) && !('children' in section) && (
+                <Chip
+                  label="Próximamente"
+                  size="small"
+                  sx={{
+                    flex: '0 0 auto',
+                    height: 22,
+                    color: 'rgba(255,255,255,.82)',
+                    bgcolor: 'rgba(255,255,255,.10)',
+                    border: '1px solid rgba(255,255,255,.14)',
+                    '& .MuiChip-label': { px: 0.75, fontSize: 10, fontWeight: 600 },
+                  }}
+                />
+              )}
+            </ListItemButton>
+            {'children' in section && (
+              <Collapse in={expanded[section.label]} timeout="auto" unmountOnExit>
+                <List disablePadding>
+                  {section.children.map((item) => (
+                    <Tooltip key={item} title="Módulo próximamente" placement="right">
+                      <span>
+                        <ListItemButton
+                          component="div"
+                          aria-disabled="true"
+                          tabIndex={-1}
+                          sx={{
+                            ml: 2.4,
+                            pl: 3.25,
+                            pr: 1.5,
+                            py: 0.75,
+                            minHeight: 38,
+                            borderRadius: 1.5,
+                            borderLeft: '1px solid rgba(255,255,255,.22)',
+                            color: 'rgba(255,255,255,.76)',
+                            cursor: 'default',
+                            '&:hover': {
+                              bgcolor: 'rgba(255,255,255,.07)',
+                              color: 'rgba(255,255,255,.92)',
+                            },
+                          }}
+                        >
+                          <ListItemText
+                            primary={item}
+                            slotProps={{ primary: { sx: { fontSize: 13 } } }}
+                          />
+                        </ListItemButton>
+                      </span>
+                    </Tooltip>
+                  ))}
+                </List>
+              </Collapse>
             )}
-          </ListItemButton>
-          {'children' in section && (
-            <Collapse in={expanded[section.label]} timeout="auto" unmountOnExit>
-              <List disablePadding>
-                {section.children.map((item) => (
-                  <Tooltip key={item} title="Módulo próximamente" placement="right">
-                    <span>
-                      <ListItemButton
-                        component="div"
-                        aria-disabled="true"
-                        tabIndex={-1}
-                        sx={{
-                          ml: 2.4,
-                          pl: 3.25,
-                          pr: 1.5,
-                          py: 0.75,
-                          minHeight: 38,
-                          borderRadius: 1.5,
-                          borderLeft: '1px solid rgba(255,255,255,.22)',
-                          color: 'rgba(255,255,255,.76)',
-                          cursor: 'default',
-                          '&:hover': {
-                            bgcolor: 'rgba(255,255,255,.07)',
-                            color: 'rgba(255,255,255,.92)',
-                          },
-                        }}
-                      >
-                        <ListItemText
-                          primary={item}
-                          slotProps={{ primary: { sx: { fontSize: 13 } } }}
-                        />
-                      </ListItemButton>
-                    </span>
-                  </Tooltip>
-                ))}
-              </List>
-            </Collapse>
-          )}
-        </Box>
-      ))}
+            {isOrganization && (
+              <Collapse in={expanded[section.label]} timeout="auto">
+                <List disablePadding>
+                  {organizationItems.map(([label, path]) => (
+                    <ListItemButton
+                      key={path}
+                      selected={location.pathname === path}
+                      onClick={() => {
+                        navigate(path);
+                        onNavigate?.();
+                      }}
+                      sx={{
+                        ml: 2.4,
+                        pl: 3.25,
+                        minHeight: 42,
+                        borderLeft: '1px solid rgba(255,255,255,.28)',
+                        color: 'rgba(255,255,255,.88)',
+                        '&.Mui-selected': {
+                          bgcolor: 'rgba(255,255,255,.19)',
+                          boxShadow: 'inset 3px 0 0 rgba(255,255,255,.92)',
+                          color: 'common.white',
+                        },
+                        '&:hover': { bgcolor: 'rgba(255,255,255,.12)' },
+                        '&:focus-visible': {
+                          outline: '3px solid rgba(255,255,255,.82)',
+                          outlineOffset: -2,
+                        },
+                      }}
+                    >
+                      <ListItemText
+                        primary={label}
+                        slotProps={{ primary: { sx: { fontSize: 13, fontWeight: 600 } } }}
+                      />
+                    </ListItemButton>
+                  ))}
+                </List>
+              </Collapse>
+            )}
+          </Box>
+        );
+      })}
     </List>
   );
 }
@@ -187,6 +279,11 @@ export function AuthenticatedShell(): React.JSX.Element {
   const session = useCurrentSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
+  const header = organizationHeaderContext[location.pathname] ?? {
+    title: 'Panel General',
+    context: 'Sistema de gestión tecnológica',
+  };
   const logoutMutation = useMutation({
     mutationFn: logout,
     onSuccess: async () => {
@@ -248,7 +345,10 @@ export function AuthenticatedShell(): React.JSX.Element {
       <Box
         sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}
       >
-        <Navigation />
+        <Navigation
+          canReadOrganization={session.data?.permisos.includes('organizacion.consultar') ?? false}
+          onNavigate={() => setDrawerOpen(false)}
+        />
       </Box>
       <Typography
         variant="caption"
@@ -304,9 +404,9 @@ export function AuthenticatedShell(): React.JSX.Element {
               </IconButton>
             )}
             <Box sx={{ flex: 1 }}>
-              <Typography variant="subtitle1">Panel General</Typography>
+              <Typography variant="subtitle1">{header.title}</Typography>
               <Typography variant="caption" color="text.secondary">
-                Sistema de gestión tecnológica
+                {header.context}
               </Typography>
             </Box>
             <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>

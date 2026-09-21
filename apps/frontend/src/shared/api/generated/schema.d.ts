@@ -106,6 +106,440 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/unidades-organizacionales': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lista y busca unidades organizacionales */
+    get: operations['UnidadesOrganizacionalesController_list'];
+    put?: never;
+    post: operations['UnidadesOrganizacionalesController_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/unidades-organizacionales/arbol': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Consulta el árbol de unidades */
+    get: operations['UnidadesOrganizacionalesController_tree'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/unidades-organizacionales/{unidadId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['UnidadesOrganizacionalesController_detail'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['UnidadesOrganizacionalesController_update'];
+    trace?: never;
+  };
+  '/api/v1/unidades-organizacionales/{unidadId}/cambio-padre': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['UnidadesOrganizacionalesController_changeUnitParent'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/unidades-organizacionales/{unidadId}/activacion': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['UnidadesOrganizacionalesController_activateUnit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/unidades-organizacionales/{unidadId}/inactivacion': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['UnidadesOrganizacionalesController_deactivateUnit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/unidades-organizacionales/{unidadId}/aliases': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['UnidadesOrganizacionalesController_aliases'];
+    put?: never;
+    post: operations['UnidadesOrganizacionalesController_addUnitAlias'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/unidades-organizacionales/{unidadId}/personas': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['UnidadesOrganizacionalesController_people'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ubicaciones-fisicas': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['UbicacionesFisicasController_list'];
+    put?: never;
+    post: operations['UbicacionesFisicasController_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ubicaciones-fisicas/arbol': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['UbicacionesFisicasController_tree'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ubicaciones-fisicas/{ubicacionId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['UbicacionesFisicasController_detail'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['UbicacionesFisicasController_update'];
+    trace?: never;
+  };
+  '/api/v1/ubicaciones-fisicas/{ubicacionId}/cambio-padre': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['UbicacionesFisicasController_changeLocationParent'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ubicaciones-fisicas/{ubicacionId}/activacion': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['UbicacionesFisicasController_activateLocation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ubicaciones-fisicas/{ubicacionId}/inactivacion': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['UbicacionesFisicasController_deactivateLocation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/personas': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['PersonasOrganizacionController_list'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/personas/{personaId}/asignaciones-organizacionales': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['PersonasOrganizacionController_organizationHistory'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/personas/{personaId}/reasignacion-organizacional': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['PersonasOrganizacionController_reassignPerson'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/personas/{personaId}/asignaciones-funciones-institucionales': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['PersonasOrganizacionController_functionHistory'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/asignaciones-organizacionales': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['AsignacionesOrganizacionController_assignPerson'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/asignaciones-organizacionales/{asignacionId}/finalizacion': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['AsignacionesOrganizacionController_finishPersonAssignment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/asignaciones-funciones-institucionales': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['AsignacionesOrganizacionController_assignInstitutionalFunction'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/asignaciones-funciones-institucionales/{asignacionId}/finalizacion': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['AsignacionesOrganizacionController_finishInstitutionalFunction'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/funciones-institucionales': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['FuncionesInstitucionalesController_list'];
+    put?: never;
+    post: operations['FuncionesInstitucionalesController_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/funciones-institucionales/{funcionId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['FuncionesInstitucionalesController_detail'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['FuncionesInstitucionalesController_update'];
+    trace?: never;
+  };
+  '/api/v1/funciones-institucionales/{funcionId}/activacion': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['FuncionesInstitucionalesController_activateFunction'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/funciones-institucionales/{funcionId}/inactivacion': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['FuncionesInstitucionalesController_deactivateFunction'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/funciones-institucionales/{funcionId}/personas': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['FuncionesInstitucionalesController_people'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -145,6 +579,210 @@ export interface components {
       roles: components['schemas']['RolSesionDto'][];
       permisos: string[];
       debeCambiarPassword: boolean;
+    };
+    Object: Record<string, never>;
+    UnidadResponseDto: {
+      unidadId: number;
+      unidadPadreId: number | null;
+      nombreOficial: string;
+      tipoUnidad: string | null;
+      /** @enum {string|null} */
+      criticidadConfigurada: 'NORMAL' | 'ALTA' | 'CRITICA' | null;
+      /** @enum {string} */
+      estado: 'ACTIVA' | 'INACTIVA';
+      observaciones: string | null;
+      /**
+       * @description ROWVERSION opaca Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+    };
+    PaginationMetadataDto: {
+      page: number;
+      pageSize: number;
+      totalItems: number;
+      totalPages: number;
+    };
+    UnidadesPageResponseDto: {
+      items: components['schemas']['UnidadResponseDto'][];
+      pagination: components['schemas']['PaginationMetadataDto'];
+    };
+    CrearUnidadDto: {
+      unidadPadreId?: number;
+      nombreOficial: string;
+      tipoUnidad?: string;
+      /** @enum {string|null} */
+      criticidadConfigurada?: 'NORMAL' | 'ALTA' | 'CRITICA' | null;
+      observaciones?: string;
+    };
+    ActualizarUnidadDto: {
+      /**
+       * @description ROWVERSION opaca en Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+      nombreOficial?: string;
+      tipoUnidad?: string | null;
+      /** @enum {string|null} */
+      criticidadConfigurada?: 'NORMAL' | 'ALTA' | 'CRITICA' | null;
+      observaciones?: string | null;
+    };
+    CambiarPadreDto: {
+      /**
+       * @description ROWVERSION opaca en Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+      padreId?: number | null;
+    };
+    VersionCommandDto: {
+      /**
+       * @description ROWVERSION opaca en Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+    };
+    AliasUnidadResponseDto: {
+      aliasId: number;
+      unidadId: number;
+      alias: string;
+    };
+    RegistrarAliasDto: {
+      alias: string;
+    };
+    PersonaResumenResponseDto: {
+      personaId: number;
+      nombres: string;
+      apellidos: string;
+      /** @enum {string} */
+      estado: 'ACTIVO' | 'INACTIVO';
+    };
+    PersonasPageResponseDto: {
+      items: components['schemas']['PersonaResumenResponseDto'][];
+      pagination: components['schemas']['PaginationMetadataDto'];
+    };
+    UbicacionResponseDto: {
+      ubicacionId: number;
+      ubicacionPadreId: number | null;
+      nombre: string;
+      /** @enum {string} */
+      tipoUbicacion: 'SEDE' | 'EDIFICIO' | 'PABELLON' | 'PISO' | 'AMBIENTE';
+      /** @enum {string} */
+      estado: 'ACTIVA' | 'INACTIVA';
+      observaciones: string | null;
+      /**
+       * @description ROWVERSION opaca Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+    };
+    UbicacionesPageResponseDto: {
+      items: components['schemas']['UbicacionResponseDto'][];
+      pagination: components['schemas']['PaginationMetadataDto'];
+    };
+    CrearUbicacionDto: {
+      ubicacionPadreId?: number;
+      nombre: string;
+      /** @enum {string} */
+      tipoUbicacion: 'SEDE' | 'EDIFICIO' | 'PABELLON' | 'PISO' | 'AMBIENTE';
+      observaciones?: string;
+    };
+    ActualizarUbicacionDto: {
+      /**
+       * @description ROWVERSION opaca en Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+      nombre?: string;
+      /** @enum {string} */
+      tipoUbicacion?: 'SEDE' | 'EDIFICIO' | 'PABELLON' | 'PISO' | 'AMBIENTE';
+      observaciones?: string | null;
+    };
+    AsignacionOrganizacionalResponseDto: {
+      asignacionId: number;
+      personaId: number;
+      unidadId: number;
+      cargoReferencia: string | null;
+      /** Format: date-time */
+      vigenteDesde: string;
+      /** Format: date-time */
+      vigenteHasta: string | null;
+      observaciones: string | null;
+    };
+    ReasignarPersonaDto: {
+      unidadId: number;
+      cargoReferencia?: string;
+      /** Format: date-time */
+      instante: string;
+      observaciones?: string;
+    };
+    AsignacionFuncionResponseDto: {
+      asignacionId: number;
+      personaId: number;
+      funcionId: number;
+      /** @enum {string} */
+      modalidad: 'TITULAR' | 'ENCARGADO' | 'SUPLENTE';
+      /** Format: date-time */
+      vigenteDesde: string;
+      /** Format: date-time */
+      vigenteHasta: string | null;
+      observaciones: string | null;
+    };
+    AsignarPersonaUnidadDto: {
+      personaId: number;
+      unidadId: number;
+      cargoReferencia?: string;
+      /** Format: date-time */
+      vigenteDesde: string;
+      /** Format: date-time */
+      vigenteHasta?: string;
+      observaciones?: string;
+    };
+    FinalizarAsignacionDto: {
+      /** Format: date-time */
+      vigenteHasta: string;
+    };
+    AsignarFuncionDto: {
+      personaId: number;
+      funcionId: number;
+      /** @enum {string} */
+      modalidad: 'TITULAR' | 'ENCARGADO' | 'SUPLENTE';
+      /** Format: date-time */
+      vigenteDesde: string;
+      /** Format: date-time */
+      vigenteHasta?: string;
+      observaciones?: string;
+    };
+    FuncionResponseDto: {
+      funcionId: number;
+      codigo: string;
+      nombre: string;
+      descripcion: string | null;
+      /** @enum {string} */
+      estado: 'ACTIVA' | 'INACTIVA';
+      /**
+       * @description ROWVERSION opaca Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+    };
+    FuncionesPageResponseDto: {
+      items: components['schemas']['FuncionResponseDto'][];
+      pagination: components['schemas']['PaginationMetadataDto'];
+    };
+    CrearFuncionDto: {
+      codigo: string;
+      nombre: string;
+      descripcion?: string;
+    };
+    ActualizarFuncionDto: {
+      /**
+       * @description ROWVERSION opaca en Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+      nombre?: string;
+      descripcion?: string | null;
     };
   };
   responses: never;
@@ -280,6 +918,1226 @@ export interface operations {
       };
       /** @description Sesión ausente, expirada o revocada */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UnidadesOrganizacionalesController_list: {
+    parameters: {
+      query?: {
+        page?: components['schemas']['Object'];
+        pageSize?: 10 | 25 | 50 | 100;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UnidadesPageResponseDto'];
+        };
+      };
+      /** @description Recurso no encontrado */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, duplicidad o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UnidadesOrganizacionalesController_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrearUnidadDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UnidadResponseDto'];
+        };
+      };
+      /** @description Recurso no encontrado */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, duplicidad o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UnidadesOrganizacionalesController_tree: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UnidadResponseDto'][];
+        };
+      };
+      /** @description Recurso no encontrado */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, duplicidad o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UnidadesOrganizacionalesController_detail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        unidadId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UnidadResponseDto'];
+        };
+      };
+      /** @description Recurso no encontrado */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, duplicidad o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UnidadesOrganizacionalesController_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        unidadId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ActualizarUnidadDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UnidadResponseDto'];
+        };
+      };
+      /** @description Recurso no encontrado */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, duplicidad o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UnidadesOrganizacionalesController_changeUnitParent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        unidadId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CambiarPadreDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UnidadResponseDto'];
+        };
+      };
+      /** @description Recurso no encontrado */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, duplicidad o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UnidadesOrganizacionalesController_activateUnit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        unidadId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VersionCommandDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UnidadResponseDto'];
+        };
+      };
+      /** @description Recurso no encontrado */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, duplicidad o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UnidadesOrganizacionalesController_deactivateUnit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        unidadId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VersionCommandDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UnidadResponseDto'];
+        };
+      };
+      /** @description Recurso no encontrado */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, duplicidad o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UnidadesOrganizacionalesController_aliases: {
+    parameters: {
+      query: {
+        search: string;
+      };
+      header?: never;
+      path: {
+        unidadId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AliasUnidadResponseDto'][];
+        };
+      };
+      /** @description Recurso no encontrado */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, duplicidad o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UnidadesOrganizacionalesController_addUnitAlias: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        unidadId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RegistrarAliasDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AliasUnidadResponseDto'];
+        };
+      };
+      /** @description Recurso no encontrado */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, duplicidad o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UnidadesOrganizacionalesController_people: {
+    parameters: {
+      query: {
+        page?: components['schemas']['Object'];
+        pageSize?: 10 | 25 | 50 | 100;
+        search?: string;
+        en: string;
+      };
+      header?: never;
+      path: {
+        unidadId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PersonasPageResponseDto'];
+        };
+      };
+      /** @description Recurso no encontrado */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, duplicidad o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UbicacionesFisicasController_list: {
+    parameters: {
+      query?: {
+        page?: components['schemas']['Object'];
+        pageSize?: 10 | 25 | 50 | 100;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UbicacionesPageResponseDto'];
+        };
+      };
+      /** @description Ubicación no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UbicacionesFisicasController_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrearUbicacionDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UbicacionResponseDto'];
+        };
+      };
+      /** @description Ubicación no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UbicacionesFisicasController_tree: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UbicacionResponseDto'][];
+        };
+      };
+      /** @description Ubicación no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UbicacionesFisicasController_detail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        ubicacionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UbicacionResponseDto'];
+        };
+      };
+      /** @description Ubicación no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UbicacionesFisicasController_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        ubicacionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ActualizarUbicacionDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UbicacionResponseDto'];
+        };
+      };
+      /** @description Ubicación no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UbicacionesFisicasController_changeLocationParent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        ubicacionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CambiarPadreDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UbicacionResponseDto'];
+        };
+      };
+      /** @description Ubicación no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UbicacionesFisicasController_activateLocation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        ubicacionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VersionCommandDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UbicacionResponseDto'];
+        };
+      };
+      /** @description Ubicación no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  UbicacionesFisicasController_deactivateLocation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        ubicacionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VersionCommandDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UbicacionResponseDto'];
+        };
+      };
+      /** @description Ubicación no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión o jerarquía */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PersonasOrganizacionController_list: {
+    parameters: {
+      query?: {
+        page?: components['schemas']['Object'];
+        pageSize?: 10 | 25 | 50 | 100;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PersonasPageResponseDto'];
+        };
+      };
+      /** @description Conflicto temporal o de estado */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PersonasOrganizacionController_organizationHistory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        personaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AsignacionOrganizacionalResponseDto'][];
+        };
+      };
+      /** @description Conflicto temporal o de estado */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PersonasOrganizacionController_reassignPerson: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        personaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReasignarPersonaDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AsignacionOrganizacionalResponseDto'];
+        };
+      };
+      /** @description Conflicto temporal o de estado */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PersonasOrganizacionController_functionHistory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        personaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AsignacionFuncionResponseDto'][];
+        };
+      };
+      /** @description Conflicto temporal o de estado */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  AsignacionesOrganizacionController_assignPerson: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AsignarPersonaUnidadDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AsignacionOrganizacionalResponseDto'];
+        };
+      };
+      /** @description Conflicto temporal o asignación cerrada */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  AsignacionesOrganizacionController_finishPersonAssignment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        asignacionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FinalizarAsignacionDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AsignacionOrganizacionalResponseDto'];
+        };
+      };
+      /** @description Conflicto temporal o asignación cerrada */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  AsignacionesOrganizacionController_assignInstitutionalFunction: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AsignarFuncionDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AsignacionFuncionResponseDto'];
+        };
+      };
+      /** @description Conflicto temporal o asignación cerrada */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  AsignacionesOrganizacionController_finishInstitutionalFunction: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        asignacionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FinalizarAsignacionDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AsignacionFuncionResponseDto'];
+        };
+      };
+      /** @description Conflicto temporal o asignación cerrada */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  FuncionesInstitucionalesController_list: {
+    parameters: {
+      query?: {
+        page?: components['schemas']['Object'];
+        pageSize?: 10 | 25 | 50 | 100;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FuncionesPageResponseDto'];
+        };
+      };
+      /** @description Función no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, código o temporalidad */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  FuncionesInstitucionalesController_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrearFuncionDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FuncionResponseDto'];
+        };
+      };
+      /** @description Función no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, código o temporalidad */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  FuncionesInstitucionalesController_detail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        funcionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FuncionResponseDto'];
+        };
+      };
+      /** @description Función no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, código o temporalidad */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  FuncionesInstitucionalesController_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        funcionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ActualizarFuncionDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FuncionResponseDto'];
+        };
+      };
+      /** @description Función no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, código o temporalidad */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  FuncionesInstitucionalesController_activateFunction: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        funcionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VersionCommandDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FuncionResponseDto'];
+        };
+      };
+      /** @description Función no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, código o temporalidad */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  FuncionesInstitucionalesController_deactivateFunction: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        funcionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VersionCommandDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FuncionResponseDto'];
+        };
+      };
+      /** @description Función no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, código o temporalidad */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  FuncionesInstitucionalesController_people: {
+    parameters: {
+      query: {
+        page?: components['schemas']['Object'];
+        pageSize?: 10 | 25 | 50 | 100;
+        search?: string;
+        en: string;
+      };
+      header?: never;
+      path: {
+        funcionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PersonasPageResponseDto'];
+        };
+      };
+      /** @description Función no encontrada */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Conflicto de estado, versión, código o temporalidad */
+      409: {
         headers: {
           [name: string]: unknown;
         };

@@ -8,6 +8,7 @@ import { theme } from '../theme/theme';
 import { AuthenticatedShell } from './authenticated-shell';
 
 const logoutMock = vi.fn().mockResolvedValue(undefined);
+let effectivePermissions = ['seguridad.administrar'];
 vi.mock('../../features/auth/api/auth-api', () => ({ logout: () => logoutMock() }));
 vi.mock('../../features/auth/hooks/use-current-session', () => ({
   useCurrentSession: () => ({
@@ -16,14 +17,17 @@ vi.mock('../../features/auth/hooks/use-current-session', () => ({
       nombreUsuario: 'cuenta',
       persona: { personaId: 1, nombres: 'Persona', apellidos: 'Prueba' },
       roles: [{ codigo: 'administrador', nombre: 'Administrador' }],
-      permisos: ['seguridad.administrar'],
+      permisos: effectivePermissions,
       debeCambiarPassword: false,
     },
   }),
 }));
 
 describe('AuthenticatedShell', () => {
-  beforeEach(() => logoutMock.mockClear());
+  beforeEach(() => {
+    logoutMock.mockClear();
+    effectivePermissions = ['seguridad.administrar'];
+  });
 
   it('muestra sidebar, identidad actual, navegación base y ejecuta logout', async () => {
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
@@ -50,5 +54,52 @@ describe('AuthenticatedShell', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
     expect(logoutMock).toHaveBeenCalledOnce();
     expect(await screen.findByText('Login destino')).toBeInTheDocument();
+  });
+
+  it('habilita Organización exclusivamente con el permiso efectivo de consulta', () => {
+    effectivePermissions = ['organizacion.consultar'];
+    const queryClient = new QueryClient();
+    render(
+      <ThemeProvider theme={theme}>
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/panel']}>
+            <Routes>
+              <Route element={<AuthenticatedShell />}>
+                <Route path="/panel" element={<div>Panel</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    expect(screen.getByText('Organización')).toBeInTheDocument();
+    expect(screen.getByText('Unidades organizacionales')).toBeInTheDocument();
+  });
+
+  it('muestra el contexto de Organización y refuerza el submenú activo', async () => {
+    effectivePermissions = ['organizacion.consultar'];
+    const queryClient = new QueryClient();
+    render(
+      <ThemeProvider theme={theme}>
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/datos-maestros/organizacion/unidades']}>
+            <Routes>
+              <Route element={<AuthenticatedShell />}>
+                <Route
+                  path="/datos-maestros/organizacion/unidades"
+                  element={<div>Unidades de prueba</div>}
+                />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText('Datos Maestros · Organización')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
+    expect(screen.getByRole('button', { name: 'Unidades organizacionales' })).toHaveClass(
+      'Mui-selected',
+    );
   });
 });
