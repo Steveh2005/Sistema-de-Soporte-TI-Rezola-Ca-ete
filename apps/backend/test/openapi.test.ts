@@ -29,4 +29,30 @@ describe('OpenAPI', () => {
   it('no publica Swagger UI en test', async () => {
     await request(app.getHttpServer()).get('/api/docs').expect(404);
   });
+
+  it('documenta respuestas estructuradas de Organización', async () => {
+    const { body } = await request(app.getHttpServer()).get('/api/openapi.json').expect(200);
+    const schemaOf = (path: string, method = 'get', status = '200') =>
+      body.paths[path][method].responses[status].content['application/json'].schema;
+
+    expect(schemaOf('/api/v1/unidades-organizacionales').$ref).toContain('UnidadesPageResponseDto');
+    expect(schemaOf('/api/v1/unidades-organizacionales/arbol').items.$ref).toContain(
+      'UnidadResponseDto',
+    );
+    expect(schemaOf('/api/v1/unidades-organizacionales/{unidadId}/aliases').items.$ref).toContain(
+      'AliasUnidadResponseDto',
+    );
+    expect(schemaOf('/api/v1/ubicaciones-fisicas').$ref).toContain('UbicacionesPageResponseDto');
+    expect(schemaOf('/api/v1/personas').$ref).toContain('PersonasPageResponseDto');
+    expect(
+      schemaOf('/api/v1/personas/{personaId}/asignaciones-organizacionales').items.$ref,
+    ).toContain('AsignacionOrganizacionalResponseDto');
+    expect(
+      schemaOf('/api/v1/personas/{personaId}/asignaciones-funciones-institucionales').items.$ref,
+    ).toContain('AsignacionFuncionResponseDto');
+    expect(schemaOf('/api/v1/funciones-institucionales').$ref).toContain(
+      'FuncionesPageResponseDto',
+    );
+    expect(JSON.stringify(body.components.schemas)).not.toContain('Buffer');
+  });
 });

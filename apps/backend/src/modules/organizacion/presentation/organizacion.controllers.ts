@@ -53,23 +53,30 @@ import { RequirePermission } from '../../seguridad/presentation/require-permissi
 import type { AuthenticatedRequest } from '../../seguridad/presentation/security-context';
 import { SessionAuthGuard } from '../../seguridad/presentation/session-auth.guard';
 import {
+  AliasUnidadResponseDto,
   ActualizarFuncionDto,
   ActualizarUbicacionDto,
   ActualizarUnidadDto,
   AsignarFuncionDto,
   AsignarPersonaUnidadDto,
+  AsignacionFuncionResponseDto,
+  AsignacionOrganizacionalResponseDto,
   CambiarPadreDto,
   CrearFuncionDto,
   CrearUbicacionDto,
   CrearUnidadDto,
   FinalizarAsignacionDto,
   FuncionResponseDto,
+  FuncionesPageResponseDto,
   HistoricalQueryDto,
   PaginationQueryDto,
+  PersonasPageResponseDto,
   ReasignarPersonaDto,
   RegistrarAliasDto,
   UbicacionResponseDto,
+  UbicacionesPageResponseDto,
   UnidadResponseDto,
+  UnidadesPageResponseDto,
   VersionCommandDto,
 } from './organizacion.dtos';
 import { OrganizacionExceptionFilter } from './organizacion-exception.filter';
@@ -99,6 +106,7 @@ export class UnidadesOrganizacionalesController {
   @Get()
   @RequirePermission('organizacion.consultar')
   @ApiOperation({ summary: 'Lista y busca unidades organizacionales' })
+  @ApiOkResponse({ type: UnidadesPageResponseDto })
   list(@Query() query: PaginationQueryDto) {
     return this.queries.unidades(query.page, query.pageSize, query.search);
   }
@@ -106,6 +114,7 @@ export class UnidadesOrganizacionalesController {
   @Get('arbol')
   @RequirePermission('organizacion.consultar')
   @ApiOperation({ summary: 'Consulta el árbol de unidades' })
+  @ApiOkResponse({ type: UnidadResponseDto, isArray: true })
   tree() {
     return this.queries.arbolUnidades();
   }
@@ -141,6 +150,7 @@ export class UnidadesOrganizacionalesController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.estructura.administrar')
+  @ApiOkResponse({ type: UnidadResponseDto })
   changeUnitParent(
     @Param('unidadId', ParseIntPipe) id: number,
     @Body() body: CambiarPadreDto,
@@ -153,6 +163,7 @@ export class UnidadesOrganizacionalesController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.estructura.administrar')
+  @ApiOkResponse({ type: UnidadResponseDto })
   activateUnit(
     @Param('unidadId', ParseIntPipe) id: number,
     @Body() body: VersionCommandDto,
@@ -165,6 +176,7 @@ export class UnidadesOrganizacionalesController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.estructura.administrar')
+  @ApiOkResponse({ type: UnidadResponseDto })
   deactivateUnit(
     @Param('unidadId', ParseIntPipe) id: number,
     @Body() body: VersionCommandDto,
@@ -175,6 +187,7 @@ export class UnidadesOrganizacionalesController {
 
   @Get(':unidadId/aliases')
   @RequirePermission('organizacion.consultar')
+  @ApiOkResponse({ type: AliasUnidadResponseDto, isArray: true })
   aliases(@Param('unidadId', ParseIntPipe) id: number, @Query('search') search?: string) {
     return this.queries.aliases(id, search);
   }
@@ -182,6 +195,7 @@ export class UnidadesOrganizacionalesController {
   @Post(':unidadId/aliases')
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.estructura.administrar')
+  @ApiCreatedResponse({ type: AliasUnidadResponseDto })
   addUnitAlias(
     @Param('unidadId', ParseIntPipe) id: number,
     @Body() body: RegistrarAliasDto,
@@ -192,6 +206,7 @@ export class UnidadesOrganizacionalesController {
 
   @Get(':unidadId/personas')
   @RequirePermission('organizacion.consultar')
+  @ApiOkResponse({ type: PersonasPageResponseDto })
   people(@Param('unidadId', ParseIntPipe) id: number, @Query() query: HistoricalQueryDto) {
     return this.queries.personasUnidad(id, query.en, query.page, query.pageSize);
   }
@@ -216,12 +231,14 @@ export class UbicacionesFisicasController {
 
   @Get()
   @RequirePermission('organizacion.consultar')
+  @ApiOkResponse({ type: UbicacionesPageResponseDto })
   list(@Query() query: PaginationQueryDto) {
     return this.queries.ubicaciones(query.page, query.pageSize, query.search);
   }
 
   @Get('arbol')
   @RequirePermission('organizacion.consultar')
+  @ApiOkResponse({ type: UbicacionResponseDto, isArray: true })
   tree() {
     return this.queries.arbolUbicaciones();
   }
@@ -244,6 +261,7 @@ export class UbicacionesFisicasController {
   @Patch(':ubicacionId')
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.estructura.administrar')
+  @ApiOkResponse({ type: UbicacionResponseDto })
   update(
     @Param('ubicacionId', ParseIntPipe) id: number,
     @Body() body: ActualizarUbicacionDto,
@@ -256,6 +274,7 @@ export class UbicacionesFisicasController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.estructura.administrar')
+  @ApiOkResponse({ type: UbicacionResponseDto })
   changeLocationParent(
     @Param('ubicacionId', ParseIntPipe) id: number,
     @Body() body: CambiarPadreDto,
@@ -268,6 +287,7 @@ export class UbicacionesFisicasController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.estructura.administrar')
+  @ApiOkResponse({ type: UbicacionResponseDto })
   activateLocation(
     @Param('ubicacionId', ParseIntPipe) id: number,
     @Body() body: VersionCommandDto,
@@ -280,6 +300,7 @@ export class UbicacionesFisicasController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.estructura.administrar')
+  @ApiOkResponse({ type: UbicacionResponseDto })
   deactivateLocation(
     @Param('ubicacionId', ParseIntPipe) id: number,
     @Body() body: VersionCommandDto,
@@ -303,12 +324,14 @@ export class PersonasOrganizacionController {
 
   @Get('personas')
   @RequirePermission('organizacion.consultar')
+  @ApiOkResponse({ type: PersonasPageResponseDto })
   list(@Query() query: PaginationQueryDto) {
     return this.queries.personas(query.page, query.pageSize, query.search);
   }
 
   @Get('personas/:personaId/asignaciones-organizacionales')
   @RequirePermission('organizacion.consultar')
+  @ApiOkResponse({ type: AsignacionOrganizacionalResponseDto, isArray: true })
   organizationHistory(@Param('personaId', ParseIntPipe) id: number) {
     return this.queries.historialOrganizacional(id);
   }
@@ -317,6 +340,7 @@ export class PersonasOrganizacionController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.personas.asignar')
+  @ApiOkResponse({ type: AsignacionOrganizacionalResponseDto })
   reassignPerson(
     @Param('personaId', ParseIntPipe) id: number,
     @Body() body: ReasignarPersonaDto,
@@ -327,6 +351,7 @@ export class PersonasOrganizacionController {
 
   @Get('personas/:personaId/asignaciones-funciones-institucionales')
   @RequirePermission('organizacion.consultar')
+  @ApiOkResponse({ type: AsignacionFuncionResponseDto, isArray: true })
   functionHistory(@Param('personaId', ParseIntPipe) id: number) {
     return this.queries.historialFunciones(id);
   }
@@ -349,6 +374,7 @@ export class AsignacionesOrganizacionController {
   @Post('asignaciones-organizacionales')
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.personas.asignar')
+  @ApiCreatedResponse({ type: AsignacionOrganizacionalResponseDto })
   assignPerson(@Body() body: AsignarPersonaUnidadDto, @Req() request: AuthenticatedRequest) {
     return this.assignUnit.execute(body, actor(request));
   }
@@ -357,6 +383,7 @@ export class AsignacionesOrganizacionController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.personas.asignar')
+  @ApiOkResponse({ type: AsignacionOrganizacionalResponseDto })
   finishPersonAssignment(
     @Param('asignacionId', ParseIntPipe) id: number,
     @Body() body: FinalizarAsignacionDto,
@@ -368,6 +395,7 @@ export class AsignacionesOrganizacionController {
   @Post('asignaciones-funciones-institucionales')
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.funciones.asignar')
+  @ApiCreatedResponse({ type: AsignacionFuncionResponseDto })
   assignInstitutionalFunction(
     @Body() body: AsignarFuncionDto,
     @Req() request: AuthenticatedRequest,
@@ -379,6 +407,7 @@ export class AsignacionesOrganizacionController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.funciones.asignar')
+  @ApiOkResponse({ type: AsignacionFuncionResponseDto })
   finishInstitutionalFunction(
     @Param('asignacionId', ParseIntPipe) id: number,
     @Body() body: FinalizarAsignacionDto,
@@ -406,6 +435,7 @@ export class FuncionesInstitucionalesController {
 
   @Get()
   @RequirePermission('organizacion.consultar')
+  @ApiOkResponse({ type: FuncionesPageResponseDto })
   list(@Query() query: PaginationQueryDto) {
     return this.queries.funciones(query.page, query.pageSize, query.search);
   }
@@ -428,6 +458,7 @@ export class FuncionesInstitucionalesController {
   @Patch(':funcionId')
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.estructura.administrar')
+  @ApiOkResponse({ type: FuncionResponseDto })
   update(
     @Param('funcionId', ParseIntPipe) id: number,
     @Body() body: ActualizarFuncionDto,
@@ -440,6 +471,7 @@ export class FuncionesInstitucionalesController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.estructura.administrar')
+  @ApiOkResponse({ type: FuncionResponseDto })
   activateFunction(
     @Param('funcionId', ParseIntPipe) id: number,
     @Body() body: VersionCommandDto,
@@ -452,6 +484,7 @@ export class FuncionesInstitucionalesController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(CsrfGuard)
   @RequirePermission('organizacion.estructura.administrar')
+  @ApiOkResponse({ type: FuncionResponseDto })
   deactivateFunction(
     @Param('funcionId', ParseIntPipe) id: number,
     @Body() body: VersionCommandDto,
@@ -462,6 +495,7 @@ export class FuncionesInstitucionalesController {
 
   @Get(':funcionId/personas')
   @RequirePermission('organizacion.consultar')
+  @ApiOkResponse({ type: PersonasPageResponseDto })
   people(@Param('funcionId', ParseIntPipe) id: number, @Query() query: HistoricalQueryDto) {
     return this.queries.personasFuncion(id, query.en, query.page, query.pageSize);
   }

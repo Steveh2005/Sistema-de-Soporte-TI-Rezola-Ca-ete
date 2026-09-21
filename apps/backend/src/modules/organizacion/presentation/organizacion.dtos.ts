@@ -87,7 +87,7 @@ export class ActualizarUnidadDto extends VersionCommandDto {
   @MaxLength(200)
   nombreOficial?: string;
 
-  @ApiPropertyOptional({ maxLength: 30, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 30, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(30)
@@ -98,7 +98,7 @@ export class ActualizarUnidadDto extends VersionCommandDto {
   @IsIn(['NORMAL', 'ALTA', 'CRITICA', null])
   criticidadConfigurada?: 'NORMAL' | 'ALTA' | 'CRITICA' | null;
 
-  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
@@ -106,7 +106,7 @@ export class ActualizarUnidadDto extends VersionCommandDto {
 }
 
 export class CambiarPadreDto extends VersionCommandDto {
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: Number, nullable: true })
   @IsOptional()
   @IsInt()
   @Min(1)
@@ -158,7 +158,7 @@ export class ActualizarUbicacionDto extends VersionCommandDto {
   @IsIn(['SEDE', 'EDIFICIO', 'PABELLON', 'PISO', 'AMBIENTE'])
   tipoUbicacion?: 'SEDE' | 'EDIFICIO' | 'PABELLON' | 'PISO' | 'AMBIENTE';
 
-  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
@@ -259,7 +259,7 @@ export class ActualizarFuncionDto extends VersionCommandDto {
   @MaxLength(150)
   nombre?: string;
 
-  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
@@ -301,25 +301,25 @@ export class AsignarFuncionDto {
 
 export class UnidadResponseDto {
   @ApiProperty() unidadId!: number;
-  @ApiProperty({ nullable: true }) unidadPadreId!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) unidadPadreId!: number | null;
   @ApiProperty() nombreOficial!: string;
-  @ApiProperty({ nullable: true }) tipoUnidad!: string | null;
+  @ApiProperty({ type: String, nullable: true }) tipoUnidad!: string | null;
   @ApiProperty({ enum: ['NORMAL', 'ALTA', 'CRITICA'], nullable: true })
   criticidadConfigurada!: string | null;
   @ApiProperty({ enum: ['ACTIVA', 'INACTIVA'] }) estado!: string;
-  @ApiProperty({ nullable: true }) observaciones!: string | null;
+  @ApiProperty({ type: String, nullable: true }) observaciones!: string | null;
   @ApiProperty({ description: 'ROWVERSION opaca Base64URL', example: VERSION_EXAMPLE })
   version!: string;
 }
 
 export class UbicacionResponseDto {
   @ApiProperty() ubicacionId!: number;
-  @ApiProperty({ nullable: true }) ubicacionPadreId!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) ubicacionPadreId!: number | null;
   @ApiProperty() nombre!: string;
   @ApiProperty({ enum: ['SEDE', 'EDIFICIO', 'PABELLON', 'PISO', 'AMBIENTE'] })
   tipoUbicacion!: string;
   @ApiProperty({ enum: ['ACTIVA', 'INACTIVA'] }) estado!: string;
-  @ApiProperty({ nullable: true }) observaciones!: string | null;
+  @ApiProperty({ type: String, nullable: true }) observaciones!: string | null;
   @ApiProperty({ description: 'ROWVERSION opaca Base64URL', example: VERSION_EXAMPLE })
   version!: string;
 }
@@ -328,8 +328,68 @@ export class FuncionResponseDto {
   @ApiProperty() funcionId!: number;
   @ApiProperty() codigo!: string;
   @ApiProperty() nombre!: string;
-  @ApiProperty({ nullable: true }) descripcion!: string | null;
+  @ApiProperty({ type: String, nullable: true }) descripcion!: string | null;
   @ApiProperty({ enum: ['ACTIVA', 'INACTIVA'] }) estado!: string;
   @ApiProperty({ description: 'ROWVERSION opaca Base64URL', example: VERSION_EXAMPLE })
   version!: string;
+}
+
+export class PaginationMetadataDto {
+  @ApiProperty() page!: number;
+  @ApiProperty() pageSize!: number;
+  @ApiProperty() totalItems!: number;
+  @ApiProperty() totalPages!: number;
+}
+
+export class UnidadesPageResponseDto {
+  @ApiProperty({ type: () => [UnidadResponseDto] }) items!: UnidadResponseDto[];
+  @ApiProperty({ type: () => PaginationMetadataDto }) pagination!: PaginationMetadataDto;
+}
+
+export class UbicacionesPageResponseDto {
+  @ApiProperty({ type: () => [UbicacionResponseDto] }) items!: UbicacionResponseDto[];
+  @ApiProperty({ type: () => PaginationMetadataDto }) pagination!: PaginationMetadataDto;
+}
+
+export class FuncionesPageResponseDto {
+  @ApiProperty({ type: () => [FuncionResponseDto] }) items!: FuncionResponseDto[];
+  @ApiProperty({ type: () => PaginationMetadataDto }) pagination!: PaginationMetadataDto;
+}
+
+export class AliasUnidadResponseDto {
+  @ApiProperty() aliasId!: number;
+  @ApiProperty() unidadId!: number;
+  @ApiProperty() alias!: string;
+}
+
+export class PersonaResumenResponseDto {
+  @ApiProperty() personaId!: number;
+  @ApiProperty() nombres!: string;
+  @ApiProperty() apellidos!: string;
+  @ApiProperty({ enum: ['ACTIVO', 'INACTIVO'] }) estado!: string;
+}
+
+export class PersonasPageResponseDto {
+  @ApiProperty({ type: () => [PersonaResumenResponseDto] }) items!: PersonaResumenResponseDto[];
+  @ApiProperty({ type: () => PaginationMetadataDto }) pagination!: PaginationMetadataDto;
+}
+
+export class AsignacionOrganizacionalResponseDto {
+  @ApiProperty() asignacionId!: number;
+  @ApiProperty() personaId!: number;
+  @ApiProperty() unidadId!: number;
+  @ApiProperty({ type: String, nullable: true }) cargoReferencia!: string | null;
+  @ApiProperty({ format: 'date-time' }) vigenteDesde!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) vigenteHasta!: string | null;
+  @ApiProperty({ type: String, nullable: true }) observaciones!: string | null;
+}
+
+export class AsignacionFuncionResponseDto {
+  @ApiProperty() asignacionId!: number;
+  @ApiProperty() personaId!: number;
+  @ApiProperty() funcionId!: number;
+  @ApiProperty({ enum: ['TITULAR', 'ENCARGADO', 'SUPLENTE'] }) modalidad!: string;
+  @ApiProperty({ format: 'date-time' }) vigenteDesde!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) vigenteHasta!: string | null;
+  @ApiProperty({ type: String, nullable: true }) observaciones!: string | null;
 }
