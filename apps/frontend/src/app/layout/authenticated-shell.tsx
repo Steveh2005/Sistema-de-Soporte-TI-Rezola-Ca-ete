@@ -385,7 +385,7 @@ export function AuthenticatedShell(): React.JSX.Element {
       >
         {sidebar}
       </Drawer>
-      <Box sx={{ flex: 1, minWidth: 0, ml: { md: `${theme.custom.layout.sidebarWidth}px` } }}>
+      <Box data-testid="authenticated-shell-content" sx={{ flex: 1, minWidth: 0 }}>
         <AppBar
           position="sticky"
           color="inherit"

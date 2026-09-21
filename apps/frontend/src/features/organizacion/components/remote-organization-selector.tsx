@@ -41,18 +41,18 @@ export function RemoteOrganizationSelector({
     queryKey: ['organizacion', 'selector', kind, search],
     queryFn: async ({ signal }) => {
       if (kind === 'unidad') {
-        const response = await organizacionApi.unidades(1, 15, search || undefined, signal);
+        const response = await organizacionApi.unidades(1, 25, search || undefined, signal);
         return response.items
           .filter((item) => item.unidadId !== excludeId && item.estado === 'ACTIVA')
           .map((item) => ({ id: item.unidadId, label: item.nombreOficial }));
       }
       if (kind === 'ubicacion') {
-        const response = await organizacionApi.ubicaciones(1, 15, search || undefined, signal);
+        const response = await organizacionApi.ubicaciones(1, 25, search || undefined, signal);
         return response.items
           .filter((item) => item.ubicacionId !== excludeId && item.estado === 'ACTIVA')
           .map((item) => ({ id: item.ubicacionId, label: item.nombre }));
       }
-      const response = await organizacionApi.funciones(1, 15, search || undefined, signal);
+      const response = await organizacionApi.funciones(1, 25, search || undefined, signal);
       return response.items
         .filter((item) => item.estado === 'ACTIVA')
         .map((item) => ({

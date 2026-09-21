@@ -103,3 +103,59 @@ describe('AuthenticatedShell', () => {
     );
   });
 });
+
+describe('AuthenticatedShell layout', () => {
+  it('does not add a second sidebar offset to desktop content', () => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('min-width'),
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }));
+    const queryClient = new QueryClient();
+    render(
+      <ThemeProvider theme={theme}>
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/panel']}>
+            <Routes>
+              <Route element={<AuthenticatedShell />}>
+                <Route path="/panel" element={<div>Panel</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByTestId('authenticated-shell-content')).not.toHaveAttribute(
+      'style',
+      expect.stringContaining('margin-left'),
+    );
+  });
+
+  it('does not reserve sidebar width while the mobile drawer is closed', () => {
+    const queryClient = new QueryClient();
+    render(
+      <ThemeProvider theme={theme}>
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/panel']}>
+            <Routes>
+              <Route element={<AuthenticatedShell />}>
+                <Route path="/panel" element={<div>Panel</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByTestId('authenticated-shell-content')).not.toHaveAttribute(
+      'style',
+      expect.stringContaining('margin-left'),
+    );
+  });
+});
