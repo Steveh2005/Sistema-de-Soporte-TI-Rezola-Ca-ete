@@ -29,6 +29,7 @@ import { organizacionKeys } from '../api/organizacion-query-keys';
 import { CommandDialog } from '../components/command-dialog';
 import { EntityFormDialog } from '../components/entity-form-dialog';
 import { EmptyState, ErrorState, LoadingState } from '../components/page-state';
+import { OrganizationChart } from '../components/organization-chart';
 import { OrganizationTree } from '../components/organization-tree';
 import { RemoteOrganizationSelector } from '../components/remote-organization-selector';
 import { FunctionPeopleDialog } from '../components/function-people-dialog';
@@ -131,7 +132,7 @@ export default function CatalogPage({ kind }: { kind: Kind }): React.JSX.Element
       kind === 'unidad'
         ? (organizacionApi.arbolUnidades(signal) as Promise<Entity[]>)
         : (organizacionApi.arbolUbicaciones(signal) as Promise<Entity[]>),
-    enabled: permissions.consultar && kind !== 'funcion' && tab === 1,
+    enabled: permissions.consultar && kind !== 'funcion' && tab > 0,
   });
 
   const mutation = useMutation({
@@ -390,9 +391,12 @@ export default function CatalogPage({ kind }: { kind: Kind }): React.JSX.Element
         <Tabs value={tab} onChange={(_, value: number) => setTab(value)}>
           <Tab label="Listado" />
           <Tab label="Árbol" icon={<AccountTreeOutlined />} iconPosition="start" />
+          {kind === 'unidad' ? (
+            <Tab label="Organigrama" icon={<AccountTreeOutlined />} iconPosition="start" />
+          ) : null}
         </Tabs>
       )}
-      {tab === 1 && kind !== 'funcion' ? (
+      {tab > 0 && kind !== 'funcion' ? (
         tree.isLoading ? (
           <LoadingState />
         ) : tree.isError ? (
@@ -400,23 +404,39 @@ export default function CatalogPage({ kind }: { kind: Kind }): React.JSX.Element
         ) : (
           <Card variant="outlined">
             <CardContent>
-              <OrganizationTree
-                nodes={(tree.data ?? []).map((item) =>
-                  kind === 'unidad'
-                    ? {
-                        id: (item as Unidad).unidadId,
-                        parentId: (item as Unidad).unidadPadreId,
-                        label: (item as Unidad).nombreOficial,
-                        detail: (item as Unidad).estado,
-                      }
-                    : {
-                        id: (item as Ubicacion).ubicacionId,
-                        parentId: (item as Ubicacion).ubicacionPadreId,
-                        label: (item as Ubicacion).nombre,
-                        detail: (item as Ubicacion).tipoUbicacion,
-                      },
-                )}
-              />
+              {kind === 'unidad' && tab === 2 ? (
+                <OrganizationChart
+                  nodes={(tree.data ?? []).map((item) => {
+                    const unit = item as Unidad;
+                    return {
+                      id: unit.unidadId,
+                      parentId: unit.unidadPadreId,
+                      nombre: unit.nombreOficial,
+                      estado: unit.estado,
+                      tipo: unit.tipoUnidad,
+                      criticidad: unit.criticidadConfigurada,
+                    };
+                  })}
+                />
+              ) : (
+                <OrganizationTree
+                  nodes={(tree.data ?? []).map((item) =>
+                    kind === 'unidad'
+                      ? {
+                          id: (item as Unidad).unidadId,
+                          parentId: (item as Unidad).unidadPadreId,
+                          label: (item as Unidad).nombreOficial,
+                          detail: (item as Unidad).estado,
+                        }
+                      : {
+                          id: (item as Ubicacion).ubicacionId,
+                          parentId: (item as Ubicacion).ubicacionPadreId,
+                          label: (item as Ubicacion).nombre,
+                          detail: (item as Ubicacion).tipoUbicacion,
+                        },
+                  )}
+                />
+              )}
             </CardContent>
           </Card>
         )

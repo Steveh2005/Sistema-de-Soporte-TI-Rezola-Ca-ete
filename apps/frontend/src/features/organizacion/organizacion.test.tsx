@@ -100,6 +100,33 @@ describe('Organización — Suite Integral de Pruebas', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Unidad de Estadística e Informática' }));
       expect(select).toHaveBeenCalledWith(2);
     });
+
+    it('habilita Organigrama con el mismo endpoint del Árbol y muestra su error', async () => {
+      vi.spyOn(organizacionApi, 'unidades').mockResolvedValue({
+        items: [],
+        pagination: { page: 1, pageSize: 25, totalItems: 0, totalPages: 0 },
+      });
+      const tree = vi.spyOn(organizacionApi, 'arbolUnidades').mockResolvedValue([]);
+      renderWithProviders(<CatalogPage kind="unidad" />);
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Organigrama' }));
+      expect(
+        await screen.findByText('No hay unidades organizacionales para representar.'),
+      ).toBeInTheDocument();
+      expect(tree).toHaveBeenCalled();
+    });
+
+    it('muestra error si la consulta de Organigrama falla', async () => {
+      vi.spyOn(organizacionApi, 'unidades').mockResolvedValue({
+        items: [],
+        pagination: { page: 1, pageSize: 25, totalItems: 0, totalPages: 0 },
+      });
+      vi.spyOn(organizacionApi, 'arbolUnidades').mockRejectedValue(new ApiError(500, 'Error'));
+      renderWithProviders(<CatalogPage kind="unidad" />);
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Organigrama' }));
+      expect(await screen.findByText('No fue posible cargar la información.')).toBeInTheDocument();
+    });
   });
 
   describe('Catálogo de Unidades y Permisos de Estructura', () => {
