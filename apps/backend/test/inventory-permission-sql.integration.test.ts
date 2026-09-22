@@ -11,7 +11,10 @@ const rootMigrationsDirectory = resolve(process.cwd(), 'database/migrations');
 const migrationsDirectory = existsSync(rootMigrationsDirectory)
   ? rootMigrationsDirectory
   : resolve(process.cwd(), '../../database/migrations');
-const migrationId = '000310_seed_permiso_inventario_bienes_actualizar.sql';
+const migrationIds = [
+  '000310_seed_permiso_inventario_bienes_actualizar.sql',
+  '000320_seed_permisos_inventario_bienes_base.sql',
+] as const;
 
 type Row = Record<string, unknown>;
 
@@ -31,7 +34,7 @@ function connectionConfig(): sql.config {
   };
 }
 
-integration('seed SQL del permiso de actualización de Bienes', () => {
+integration('seeds SQL de permisos de Bienes', () => {
   let pool: sql.ConnectionPool;
 
   beforeAll(async () => {
@@ -43,19 +46,30 @@ integration('seed SQL del permiso de actualización de Bienes', () => {
     await pool?.close();
   });
 
-  it('crea un único permiso activo y lo asigna al rol técnico administrador', async () => {
+  it('crea un único permiso activo por código y lo asigna al rol técnico administrador', async () => {
     const result = await pool.request().query(`
       SELECT p.permiso_id, p.codigo, p.nombre, p.ambito_funcional, p.estado,
-             COUNT(*) OVER () AS total
+             COUNT(*) OVER (PARTITION BY p.codigo) AS total
       FROM seg.permiso p
-      WHERE p.codigo = 'inventario.bienes.actualizar';
+      WHERE p.codigo IN (
+        'inventario.bienes.consultar',
+        'inventario.bienes.crear',
+        'inventario.bienes.actualizar'
+      )
+      ORDER BY p.codigo;
 
-      SELECT COUNT(*) AS asignaciones
+      SELECT p.codigo, COUNT(*) AS asignaciones
       FROM seg.rol_permiso rp
       INNER JOIN seg.rol_sistema r ON r.rol_sistema_id = rp.rol_sistema_id
       INNER JOIN seg.permiso p ON p.permiso_id = rp.permiso_id
       WHERE r.codigo = 'administrador'
-        AND p.codigo = 'inventario.bienes.actualizar';
+        AND p.codigo IN (
+          'inventario.bienes.consultar',
+          'inventario.bienes.crear',
+          'inventario.bienes.actualizar'
+        )
+      GROUP BY p.codigo
+      ORDER BY p.codigo;
     `);
     const recordsets = result.recordsets as unknown as Row[][];
     expect(recordsets[0]!).toEqual([
@@ -66,20 +80,42 @@ integration('seed SQL del permiso de actualización de Bienes', () => {
         estado: 'ACTIVO',
         total: 1,
       }),
+      expect.objectContaining({
+        codigo: 'inventario.bienes.consultar',
+        nombre: 'Consultar bienes tecnológicos',
+        ambito_funcional: 'inventario',
+        estado: 'ACTIVO',
+        total: 1,
+      }),
+      expect.objectContaining({
+        codigo: 'inventario.bienes.crear',
+        nombre: 'Crear bienes tecnológicos',
+        ambito_funcional: 'inventario',
+        estado: 'ACTIVO',
+        total: 1,
+      }),
     ]);
-    expect(recordsets[1]!).toEqual([{ asignaciones: 1 }]);
+    expect(recordsets[1]!).toEqual([
+      { codigo: 'inventario.bienes.actualizar', asignaciones: 1 },
+      { codigo: 'inventario.bienes.consultar', asignaciones: 1 },
+      { codigo: 'inventario.bienes.crear', asignaciones: 1 },
+    ]);
   });
 
-  it('registra la migration con su checksum SHA-256 y permite reejecutar el runner', async () => {
-    const ledger = await pool.request().input('migrationId', sql.VarChar(255), migrationId).query(`
-        SELECT migration_id, checksum_sha256
-        FROM dbo.schema_migration
-        WHERE migration_id = @migrationId;
-      `);
-    expect(ledger.recordset).toHaveLength(1);
-    const bytes = await readFile(resolve(migrationsDirectory, migrationId));
-    expect(Buffer.from(ledger.recordset[0].checksum_sha256)).toEqual(
-      createHash('sha256').update(bytes).digest(),
-    );
+  it('registra ambas migrations con sus checksums SHA-256', async () => {
+    const ledger = await pool.request().query(`
+      SELECT migration_id, checksum_sha256
+      FROM dbo.schema_migration
+      WHERE migration_id IN (
+        '000310_seed_permiso_inventario_bienes_actualizar.sql',
+        '000320_seed_permisos_inventario_bienes_base.sql'
+      )
+      ORDER BY migration_id;
+    `);
+    expect(ledger.recordset.map(({ migration_id }) => migration_id)).toEqual(migrationIds);
+    for (const row of ledger.recordset) {
+      const bytes = await readFile(resolve(migrationsDirectory, row.migration_id));
+      expect(Buffer.from(row.checksum_sha256)).toEqual(createHash('sha256').update(bytes).digest());
+    }
   });
 });
