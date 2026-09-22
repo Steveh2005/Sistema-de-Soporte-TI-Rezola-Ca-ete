@@ -16,6 +16,9 @@ const migrationIds = [
   '000190_create_inv_marca.sql',
   '000200_create_inv_unidad_medida.sql',
   '000210_create_inv_caracteristica_tecnica.sql',
+  '000220_create_inv_modelo_tecnologico.sql',
+  '000230_create_inv_tipo_elemento_caracteristica.sql',
+  '000240_create_inv_opcion_caracteristica.sql',
 ] as const;
 
 function connectionConfig(): sql.config {
@@ -34,9 +37,11 @@ function connectionConfig(): sql.config {
   };
 }
 
-integration('persistencia SQL de catálogos base de Inventario', () => {
+integration('persistencia SQL de configuración de Inventario', () => {
   const tag = `INV_CAT_${randomBytes(6).toString('hex').toUpperCase()}`;
   let pool: sql.ConnectionPool;
+  let tipoId: number;
+  let marcaId: number;
   let unidadMedidaId: number;
   let caracteristicaId: number;
 
@@ -48,6 +53,14 @@ integration('persistencia SQL de catálogos base de Inventario', () => {
   afterAll(async () => {
     if (!pool) return;
     await pool.request().input('tag', sql.VarChar(100), tag).query(`
+      DELETE FROM inv.opcion_caracteristica WHERE codigo LIKE @tag + '%';
+      DELETE tec
+      FROM inv.tipo_elemento_caracteristica tec
+      INNER JOIN inv.tipo_elemento_tecnologico t
+        ON t.tipo_elemento_tecnologico_id = tec.tipo_elemento_tecnologico_id
+      WHERE t.codigo LIKE @tag + '%';
+      DELETE FROM inv.modelo_tecnologico
+      WHERE denominacion LIKE @tag + N'%';
       DELETE FROM inv.caracteristica_tecnica WHERE codigo LIKE @tag + '%';
       DELETE FROM inv.unidad_medida WHERE codigo LIKE @tag + '%';
       DELETE FROM inv.tipo_elemento_tecnologico WHERE codigo LIKE @tag + '%';
@@ -56,11 +69,11 @@ integration('persistencia SQL de catálogos base de Inventario', () => {
     await pool.close();
   }, 30_000);
 
-  it('registra 000180–000210 en orden con checksums SHA-256 y deja el bloque sin pendientes', async () => {
+  it('registra 000180–000240 en orden con checksums SHA-256 y deja el bloque sin pendientes', async () => {
     const ledger = await pool.request().query(`
       SELECT migration_id, checksum_sha256
       FROM dbo.schema_migration
-      WHERE migration_id >= '000180' AND migration_id <= '000210_create_inv_caracteristica_tecnica.sql'
+      WHERE migration_id >= '000180' AND migration_id <= '000240_create_inv_opcion_caracteristica.sql'
       ORDER BY migration_id;
     `);
     expect(ledger.recordset.map(({ migration_id }) => migration_id)).toEqual(migrationIds);
@@ -70,7 +83,7 @@ integration('persistencia SQL de catálogos base de Inventario', () => {
     }
   });
 
-  it('crea las cuatro tablas con PK, tipos, defaults, índices y rowversion documentados', async () => {
+  it('crea las siete tablas con PK, tipos, defaults, índices y rowversion documentados', async () => {
     const schema = await pool.request().query(`
       SELECT t.name AS table_name, c.name AS column_name, ty.name AS type_name,
              c.max_length, c.is_nullable, c.is_identity
@@ -79,7 +92,8 @@ integration('persistencia SQL de catálogos base de Inventario', () => {
       INNER JOIN sys.columns c ON c.object_id = t.object_id
       INNER JOIN sys.types ty ON ty.user_type_id = c.user_type_id
       WHERE s.name = 'inv' AND t.name IN (
-        'tipo_elemento_tecnologico', 'marca', 'unidad_medida', 'caracteristica_tecnica'
+        'tipo_elemento_tecnologico', 'marca', 'unidad_medida', 'caracteristica_tecnica',
+        'modelo_tecnologico', 'tipo_elemento_caracteristica', 'opcion_caracteristica'
       );
     `);
     const expected = [
@@ -87,6 +101,8 @@ integration('persistencia SQL de catálogos base de Inventario', () => {
       ['marca', 'marca_id'],
       ['unidad_medida', 'unidad_medida_id'],
       ['caracteristica_tecnica', 'caracteristica_tecnica_id'],
+      ['modelo_tecnologico', 'modelo_tecnologico_id'],
+      ['opcion_caracteristica', 'opcion_caracteristica_id'],
     ];
     for (const [table, identity] of expected) {
       const id = schema.recordset.find(
@@ -112,23 +128,46 @@ integration('persistencia SQL de catálogos base de Inventario', () => {
         'ix_tipo_elemento_tecnologico_nombre', 'pk_marca', 'uq_marca_nombre',
         'pk_unidad_medida', 'uq_unidad_medida_codigo', 'ix_unidad_medida_nombre',
         'pk_caracteristica_tecnica', 'uq_caracteristica_tecnica_codigo',
-        'ix_caracteristica_tecnica_nombre', 'ix_caracteristica_tecnica_unidad_medida'
+        'ix_caracteristica_tecnica_nombre', 'ix_caracteristica_tecnica_unidad_medida',
+        'pk_modelo_tecnologico', 'uq_modelo_tecnologico_tipo_marca_denominacion',
+        'uq_modelo_tecnologico_id_tipo_marca', 'ix_modelo_tecnologico_marca_denominacion',
+        'pk_tipo_elemento_caracteristica', 'ix_tipo_elemento_caracteristica_tipo_estado_orden',
+        'pk_opcion_caracteristica', 'uq_opcion_caracteristica_caracteristica_codigo',
+        'uq_opcion_caracteristica_id_caracteristica'
       );
     `);
     expect(indexes.recordset.map(({ name }) => name).sort()).toEqual([
       'ix_caracteristica_tecnica_nombre',
       'ix_caracteristica_tecnica_unidad_medida',
+      'ix_modelo_tecnologico_marca_denominacion',
+      'ix_tipo_elemento_caracteristica_tipo_estado_orden',
       'ix_tipo_elemento_tecnologico_nombre',
       'ix_unidad_medida_nombre',
       'pk_caracteristica_tecnica',
       'pk_marca',
+      'pk_modelo_tecnologico',
+      'pk_opcion_caracteristica',
+      'pk_tipo_elemento_caracteristica',
       'pk_tipo_elemento_tecnologico',
       'pk_unidad_medida',
       'uq_caracteristica_tecnica_codigo',
       'uq_marca_nombre',
+      'uq_modelo_tecnologico_id_tipo_marca',
+      'uq_modelo_tecnologico_tipo_marca_denominacion',
+      'uq_opcion_caracteristica_caracteristica_codigo',
+      'uq_opcion_caracteristica_id_caracteristica',
       'uq_tipo_elemento_tecnologico_codigo',
       'uq_unidad_medida_codigo',
     ]);
+    const oldIndex = await pool.request().query(`
+      SELECT 1 AS exists_old_index
+      FROM sys.indexes i
+      INNER JOIN sys.tables t ON t.object_id = i.object_id
+      INNER JOIN sys.schemas s ON s.schema_id = t.schema_id
+      WHERE s.name = 'inv' AND t.name = 'tipo_elemento_caracteristica'
+        AND i.name = 'ix_tipo_elemento_caracteristica_tipo_orden';
+    `);
+    expect(oldIndex.recordset).toHaveLength(0);
   });
 
   it('aplica defaults, unicidad y CHECK de estado en los catálogos', async () => {
@@ -152,6 +191,8 @@ integration('persistencia SQL de catálogos base de Inventario', () => {
       expect(value).toMatchObject({ estado: 'ACTIVO' });
       expect(Buffer.from(value.row_version)).toHaveLength(8);
     }
+    tipoId = tipo.recordset[0].tipo_elemento_tecnologico_id;
+    marcaId = marca.recordset[0].marca_id;
     unidadMedidaId = unidadMedida.recordset[0].unidad_medida_id;
     await expect(
       pool.request().input('tag', sql.VarChar(100), tag).query(`
@@ -217,5 +258,263 @@ integration('persistencia SQL de catálogos base de Inventario', () => {
       WHERE caracteristica_tecnica_id = @id;
     `);
     expect(Buffer.from(updated.recordset[0].row_version)).not.toEqual(initialVersion);
+  });
+
+  it('protege ModeloTecnologico por FKs, unicidad, clave candidata y rowversion', async () => {
+    const created = await pool
+      .request()
+      .input('tipoId', sql.Int, tipoId)
+      .input('marcaId', sql.Int, marcaId)
+      .input('denominacion', sql.NVarChar(200), `${tag}_MODELO`).query(`
+        INSERT INTO inv.modelo_tecnologico
+          (tipo_elemento_tecnologico_id, marca_id, denominacion)
+        OUTPUT inserted.modelo_tecnologico_id, inserted.estado, inserted.row_version
+        VALUES (@tipoId, @marcaId, @denominacion);
+      `);
+    const modeloId = created.recordset[0].modelo_tecnologico_id;
+    const initialVersion = Buffer.from(created.recordset[0].row_version);
+    expect(created.recordset[0].estado).toBe('ACTIVO');
+    await expect(
+      pool
+        .request()
+        .input('tipoId', sql.Int, tipoId)
+        .input('marcaId', sql.Int, marcaId)
+        .input('denominacion', sql.NVarChar(200), `${tag}_MODELO`).query(`
+          INSERT INTO inv.modelo_tecnologico
+            (tipo_elemento_tecnologico_id, marca_id, denominacion)
+          VALUES (@tipoId, @marcaId, @denominacion);
+        `),
+    ).rejects.toThrow(/uq_modelo_tecnologico_tipo_marca_denominacion/i);
+    await expect(
+      pool.request().input('marcaId', sql.Int, marcaId).query(`
+        INSERT INTO inv.modelo_tecnologico
+          (tipo_elemento_tecnologico_id, marca_id, denominacion)
+        VALUES (-2147483648, @marcaId, N'FK inválida');
+      `),
+    ).rejects.toThrow(/fk_modelo_tecnologico_tipo/i);
+    await expect(
+      pool.request().input('tipoId', sql.Int, tipoId).query(`
+        INSERT INTO inv.modelo_tecnologico
+          (tipo_elemento_tecnologico_id, marca_id, denominacion)
+        VALUES (@tipoId, -2147483648, N'FK inválida');
+      `),
+    ).rejects.toThrow(/fk_modelo_tecnologico_marca/i);
+    await expect(
+      pool.request().input('tipoId', sql.Int, tipoId).input('marcaId', sql.Int, marcaId).query(`
+        INSERT INTO inv.modelo_tecnologico
+          (tipo_elemento_tecnologico_id, marca_id, denominacion, estado)
+        VALUES (@tipoId, @marcaId, N'Estado inválido', 'ACTIVA');
+      `),
+    ).rejects.toThrow(/ck_modelo_tecnologico_estado/i);
+    const updated = await pool.request().input('modeloId', sql.Int, modeloId).query(`
+      UPDATE inv.modelo_tecnologico SET denominacion = denominacion + N'_ACTUALIZADO'
+      OUTPUT inserted.row_version
+      WHERE modelo_tecnologico_id = @modeloId;
+    `);
+    expect(Buffer.from(updated.recordset[0].row_version)).not.toEqual(initialVersion);
+  });
+
+  it('protege TipoElementoCaracteristica por PK compuesta, FKs, defaults y checks', async () => {
+    const created = await pool
+      .request()
+      .input('tipoId', sql.Int, tipoId)
+      .input('caracteristicaId', sql.Int, caracteristicaId).query(`
+        INSERT INTO inv.tipo_elemento_caracteristica
+          (tipo_elemento_tecnologico_id, caracteristica_tecnica_id)
+        OUTPUT inserted.es_obligatoria, inserted.participa_diferenciacion_componente,
+               inserted.orden, inserted.estado, inserted.row_version
+        VALUES (@tipoId, @caracteristicaId);
+      `);
+    expect(created.recordset[0]).toMatchObject({
+      es_obligatoria: false,
+      participa_diferenciacion_componente: false,
+      orden: 1,
+      estado: 'ACTIVO',
+    });
+    expect(Buffer.from(created.recordset[0].row_version)).toHaveLength(8);
+    const characteristicForChecks = await pool.request().input('tag', sql.VarChar(100), tag).query(`
+        INSERT INTO inv.caracteristica_tecnica(codigo, nombre, tipo_valor)
+        OUTPUT inserted.caracteristica_tecnica_id
+        VALUES (@tag + '_CHECKS', N'Característica para checks', 'TEXTO');
+      `);
+    const characteristicForChecksId =
+      characteristicForChecks.recordset[0].caracteristica_tecnica_id;
+    await expect(
+      pool
+        .request()
+        .input('tipoId', sql.Int, tipoId)
+        .input('caracteristicaId', sql.Int, caracteristicaId).query(`
+          INSERT INTO inv.tipo_elemento_caracteristica
+            (tipo_elemento_tecnologico_id, caracteristica_tecnica_id)
+          VALUES (@tipoId, @caracteristicaId);
+        `),
+    ).rejects.toThrow(/pk_tipo_elemento_caracteristica/i);
+    await expect(
+      pool.request().input('caracteristicaId', sql.Int, caracteristicaId).query(`
+        INSERT INTO inv.tipo_elemento_caracteristica
+          (tipo_elemento_tecnologico_id, caracteristica_tecnica_id)
+        VALUES (-2147483648, @caracteristicaId);
+      `),
+    ).rejects.toThrow(/fk_tipo_elemento_caracteristica_tipo/i);
+    await expect(
+      pool.request().input('tipoId', sql.Int, tipoId).query(`
+        INSERT INTO inv.tipo_elemento_caracteristica
+          (tipo_elemento_tecnologico_id, caracteristica_tecnica_id)
+        VALUES (@tipoId, -2147483648);
+      `),
+    ).rejects.toThrow(/fk_tipo_elemento_caracteristica_caracteristica/i);
+    await expect(
+      pool
+        .request()
+        .input('tipoId', sql.Int, tipoId)
+        .input('caracteristicaId', sql.Int, characteristicForChecksId).query(`
+          INSERT INTO inv.tipo_elemento_caracteristica
+            (tipo_elemento_tecnologico_id, caracteristica_tecnica_id, orden)
+          VALUES (@tipoId, @caracteristicaId, 0);
+        `),
+    ).rejects.toThrow(/ck_tipo_elemento_caracteristica_orden/i);
+    await expect(
+      pool
+        .request()
+        .input('tipoId', sql.Int, tipoId)
+        .input('caracteristicaId', sql.Int, characteristicForChecksId).query(`
+          INSERT INTO inv.tipo_elemento_caracteristica
+            (tipo_elemento_tecnologico_id, caracteristica_tecnica_id, estado)
+          VALUES (@tipoId, @caracteristicaId, 'ACTIVA');
+        `),
+    ).rejects.toThrow(/ck_tipo_elemento_caracteristica_estado/i);
+  });
+
+  it('protege OpcionCaracteristica por FK, unicidad, clave candidata, checks y rowversion', async () => {
+    const created = await pool
+      .request()
+      .input('caracteristicaId', sql.Int, caracteristicaId)
+      .input('codigo', sql.VarChar(100), `${tag}_OPCION`).query(`
+        INSERT INTO inv.opcion_caracteristica(caracteristica_tecnica_id, codigo, nombre)
+        OUTPUT inserted.opcion_caracteristica_id, inserted.estado, inserted.row_version
+        VALUES (@caracteristicaId, @codigo, N'Opción de prueba');
+      `);
+    const opcionId = created.recordset[0].opcion_caracteristica_id;
+    const initialVersion = Buffer.from(created.recordset[0].row_version);
+    expect(created.recordset[0].estado).toBe('ACTIVO');
+    await expect(
+      pool
+        .request()
+        .input('caracteristicaId', sql.Int, caracteristicaId)
+        .input('codigo', sql.VarChar(100), `${tag}_OPCION`).query(`
+          INSERT INTO inv.opcion_caracteristica(caracteristica_tecnica_id, codigo, nombre)
+          VALUES (@caracteristicaId, @codigo, N'Duplicada');
+        `),
+    ).rejects.toThrow(/uq_opcion_caracteristica_caracteristica_codigo/i);
+    await expect(
+      pool.request().input('codigo', sql.VarChar(100), `${tag}_FK_INVALIDA`).query(`
+        INSERT INTO inv.opcion_caracteristica(caracteristica_tecnica_id, codigo, nombre)
+        VALUES (-2147483648, @codigo, N'Inválida');
+      `),
+    ).rejects.toThrow(/fk_opcion_caracteristica_caracteristica/i);
+    await expect(
+      pool.request().input('caracteristicaId', sql.Int, caracteristicaId).query(`
+        INSERT INTO inv.opcion_caracteristica(caracteristica_tecnica_id, codigo, nombre)
+        VALUES (@caracteristicaId, '   ', N'Inválida');
+      `),
+    ).rejects.toThrow(/ck_opcion_caracteristica_codigo_no_vacio/i);
+    await expect(
+      pool
+        .request()
+        .input('caracteristicaId', sql.Int, caracteristicaId)
+        .input('codigo', sql.VarChar(100), `${tag}_NOMBRE_VACIO`).query(`
+          INSERT INTO inv.opcion_caracteristica(caracteristica_tecnica_id, codigo, nombre)
+          VALUES (@caracteristicaId, @codigo, N'   ');
+        `),
+    ).rejects.toThrow(/ck_opcion_caracteristica_nombre_no_vacio/i);
+    await expect(
+      pool
+        .request()
+        .input('caracteristicaId', sql.Int, caracteristicaId)
+        .input('codigo', sql.VarChar(100), `${tag}_ESTADO_INVALIDO`).query(`
+          INSERT INTO inv.opcion_caracteristica(caracteristica_tecnica_id, codigo, nombre, estado)
+          VALUES (@caracteristicaId, @codigo, N'Inválida', 'ACTIVA');
+        `),
+    ).rejects.toThrow(/ck_opcion_caracteristica_estado/i);
+    const updated = await pool.request().input('opcionId', sql.Int, opcionId).query(`
+      UPDATE inv.opcion_caracteristica SET nombre = N'Opción actualizada'
+      OUTPUT inserted.row_version
+      WHERE opcion_caracteristica_id = @opcionId;
+    `);
+    expect(Buffer.from(updated.recordset[0].row_version)).not.toEqual(initialVersion);
+  });
+
+  it('declara las claves candidatas compuestas y FKs sin cascade', async () => {
+    const indexes = await pool.request().query(`
+      SELECT i.name, ic.key_ordinal, c.name AS column_name
+      FROM sys.indexes i
+      INNER JOIN sys.index_columns ic
+        ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+      INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+      INNER JOIN sys.tables t ON t.object_id = i.object_id
+      INNER JOIN sys.schemas s ON s.schema_id = t.schema_id
+      WHERE s.name = 'inv' AND i.name IN (
+        'uq_modelo_tecnologico_id_tipo_marca',
+        'uq_opcion_caracteristica_id_caracteristica',
+        'ix_tipo_elemento_caracteristica_tipo_estado_orden'
+      ) AND ic.key_ordinal > 0
+      ORDER BY i.name, ic.key_ordinal;
+    `);
+    expect(indexes.recordset).toEqual([
+      {
+        name: 'ix_tipo_elemento_caracteristica_tipo_estado_orden',
+        key_ordinal: 1,
+        column_name: 'tipo_elemento_tecnologico_id',
+      },
+      {
+        name: 'ix_tipo_elemento_caracteristica_tipo_estado_orden',
+        key_ordinal: 2,
+        column_name: 'estado',
+      },
+      {
+        name: 'ix_tipo_elemento_caracteristica_tipo_estado_orden',
+        key_ordinal: 3,
+        column_name: 'orden',
+      },
+      {
+        name: 'uq_modelo_tecnologico_id_tipo_marca',
+        key_ordinal: 1,
+        column_name: 'modelo_tecnologico_id',
+      },
+      {
+        name: 'uq_modelo_tecnologico_id_tipo_marca',
+        key_ordinal: 2,
+        column_name: 'tipo_elemento_tecnologico_id',
+      },
+      { name: 'uq_modelo_tecnologico_id_tipo_marca', key_ordinal: 3, column_name: 'marca_id' },
+      {
+        name: 'uq_opcion_caracteristica_id_caracteristica',
+        key_ordinal: 1,
+        column_name: 'opcion_caracteristica_id',
+      },
+      {
+        name: 'uq_opcion_caracteristica_id_caracteristica',
+        key_ordinal: 2,
+        column_name: 'caracteristica_tecnica_id',
+      },
+    ]);
+    const foreignKeys = await pool.request().query(`
+      SELECT fk.name, fk.delete_referential_action, fk.update_referential_action
+      FROM sys.foreign_keys fk
+      INNER JOIN sys.tables t ON t.object_id = fk.parent_object_id
+      INNER JOIN sys.schemas s ON s.schema_id = t.schema_id
+      WHERE s.name = 'inv' AND fk.name IN (
+        'fk_modelo_tecnologico_tipo', 'fk_modelo_tecnologico_marca',
+        'fk_tipo_elemento_caracteristica_tipo', 'fk_tipo_elemento_caracteristica_caracteristica',
+        'fk_opcion_caracteristica_caracteristica'
+      );
+    `);
+    expect(foreignKeys.recordset).toHaveLength(5);
+    for (const foreignKey of foreignKeys.recordset) {
+      expect(foreignKey).toMatchObject({
+        delete_referential_action: 0,
+        update_referential_action: 0,
+      });
+    }
   });
 });
