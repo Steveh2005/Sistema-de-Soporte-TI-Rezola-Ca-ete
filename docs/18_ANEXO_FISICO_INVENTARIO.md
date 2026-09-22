@@ -103,7 +103,7 @@ FK: Unidad de Medida → `inv.unidad_medida(unidad_medida_id)`. CHECK adicional:
 | `estado` | `VARCHAR(10)` | No | `DEFAULT 'ACTIVO'`; `CHECK ('ACTIVO','INACTIVO')` |
 | `row_version` | `ROWVERSION` | No | concurrencia |
 
-PK: `pk_tipo_elemento_caracteristica (tipo_elemento_tecnologico_id, caracteristica_tecnica_id)`. FKs a `inv.tipo_elemento_tecnologico` y `inv.caracteristica_tecnica`. Índice: `ix_tipo_elemento_caracteristica_tipo_orden (tipo_elemento_tecnologico_id, orden)`. Sin DELETE.
+PK: `pk_tipo_elemento_caracteristica (tipo_elemento_tecnologico_id, caracteristica_tecnica_id)`. FKs a `inv.tipo_elemento_tecnologico` y `inv.caracteristica_tecnica`. Índice: `ix_tipo_elemento_caracteristica_tipo_estado_orden (tipo_elemento_tecnologico_id, estado, orden)`. Sin DELETE.
 
 ### 2.7 `inv.opcion_caracteristica`
 
