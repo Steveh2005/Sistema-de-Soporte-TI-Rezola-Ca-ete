@@ -37,7 +37,7 @@
     },
     {
       "path": "docs/04_MODELO_FISICO_SQLSERVER.md",
-      "sha256": "02f0b9dae5817d5f6b5d7b5c7e93ae68a871109875f06652ac6797bf0c8cbaf6"
+      "sha256": "eeb6e67c0a16a8e9755c1f0bdf89defba22a1a4a5470305da433c78d926d6bcc"
     },
     {
       "path": "docs/05_REGLAS_INTEGRIDAD_BD.md",
@@ -61,7 +61,7 @@
     },
     {
       "path": "docs/10_SEGURIDAD_ROLES_PERMISOS.md",
-      "sha256": "65f3de6fe79b902f8295ebeb00ec83519b6b2f1b5e517a0dcaed4006fee4abed"
+      "sha256": "23c21035085304b827548d0ae5e0848ad0e0bfb61a283c2df459f3aed681c484"
     },
     {
       "path": "docs/11_DOCUMENTOS_Y_FIRMA.md",

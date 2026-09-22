@@ -99,19 +99,19 @@ Código UNIQUE, nombre, descripción, estado, rowversion.
 Nombre canónico, descripción, estado, rowversion.
 
 ### `inv.modelo_tecnologico`
-Tipo + Marca + denominación. UNIQUE Tipo+Marca+Denominación. Candidate key `(modelo_id,tipo_id,marca_id)`.
+Tipo + Marca + denominación. UNIQUE Tipo+Marca+Denominación. Candidate key `(modelo_tecnologico_id,tipo_elemento_tecnologico_id,marca_id)`.
 
 ### `inv.unidad_medida`
-Código UNIQUE, nombre, símbolo, descripción, estado.
+Código UNIQUE, nombre, símbolo, descripción, estado, rowversion.
 
 ### `inv.caracteristica_tecnica`
-Código UNIQUE, nombre, descripción, `tipo_valor` (`TEXTO`,`ENTERO`,`DECIMAL`,`BOOLEANO`,`FECHA`,`OPCION`), UnidadMedida opcional, estado.
+Código UNIQUE, nombre, descripción, `tipo_valor` (`TEXTO`,`ENTERO`,`DECIMAL`,`BOOLEANO`,`FECHA`,`OPCION`), UnidadMedida opcional solo para `ENTERO`/`DECIMAL`, estado, rowversion.
 
 ### `inv.tipo_elemento_caracteristica`
-PK compuesta Tipo+Característica; `es_obligatoria`, `participa_diferenciacion_componente`, orden, estado.
+PK compuesta Tipo+Característica; `es_obligatoria`, `participa_diferenciacion_componente`, orden, estado, rowversion.
 
 ### `inv.opcion_caracteristica`
-Característica + código; UNIQUE Característica+Código.
+Característica + código; UNIQUE Característica+Código, estado, rowversion.
 
 ### `inv.bien_tecnologico`
 - Tipo requerido; Marca/Modelo opcionales y coherentes.
@@ -127,16 +127,16 @@ Característica + código; UNIQUE Característica+Código.
 Bien + Característica; columnas tipadas texto/entero/decimal/booleano/fecha/opción; CHECK exactamente un valor; UNIQUE Bien+Característica.
 
 ### `inv.tipo_identificador_bien`
-Código UNIQUE, nombre, `usa_periodo_anual BIT`, estado.
+Código UNIQUE, nombre, `alcance_unicidad` (`NINGUNA`,`GLOBAL`), estado, rowversion.
 
 ### `inv.identificador_bien`
-Bien, Tipo, año opcional, valor, vigencia. UNIQUE semántico Tipo+Año+Valor; UNIQUE filtrado Bien+Tipo vigente.
+Bien, Tipo, valor, `vigente_desde`, `vigente_hasta`, rowversion. UNIQUE filtrado Bien+Tipo vigente; el alcance `GLOBAL` se valida transaccionalmente por Tipo+Valor y no permite reutilización histórica entre Bienes.
 
 ### `inv.asignacion_bien`
 Bien, modalidad, Unidad, Persona condicional, vigencia, observaciones, rowversion. UNIQUE filtrado Bien abierto.
 
 ### `inv.movimiento_bien`
-Bien, tipo cerrado, `fecha_efectiva`, `fecha_registro`, custodias/ubicaciones origen-destino, motivo, observaciones, estado `EFECTIVO`/`ANULADO`, datos de anulación.
+Bien, secuencia, tipo cerrado, `fecha_efectiva`, `fecha_registro`, Unidad/Ubicación origen-destino, motivo y observaciones. Es append-only, sin `ROWVERSION`, Persona, estado `EFECTIVO`/`ANULADO` ni datos de anulación; el estado físico actual se deriva del destino del movimiento de mayor secuencia.
 
 ## 5. Soporte y atención técnica
 

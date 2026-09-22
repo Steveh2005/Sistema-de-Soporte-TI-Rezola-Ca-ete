@@ -88,8 +88,9 @@ Convención `lowercase.dot.notation` con dominio en español.
 
 Ejemplos:
 
-- `inventario.bienes.consultar`
-- `inventario.bienes.crear`
+- `inventario.bienes.consultar`: consultas de Bienes y catálogos/configuración asociados.
+- `inventario.bienes.crear`: alta de Bien.
+- `inventario.bienes.actualizar`: modificación de Bien y sus características.
 - `soporte.incidencias.atender`
 - `mantenimiento.confirmar`
 - `documentos.firmar`
