@@ -45,6 +45,28 @@ describe('RemoteOrganizationSelector', () => {
     expect(screen.queryByText('Error al buscar opciones.')).not.toBeInTheDocument();
   });
 
+  it('never uses the synthetic root option as remote search text', async () => {
+    const units = vi.spyOn(organizacionApi, 'unidades').mockResolvedValue(page() as never);
+    const user = userEvent.setup();
+    renderSelector();
+
+    await waitFor(() => expect(units).toHaveBeenCalledWith(1, 25, undefined, expect.anything()));
+    await user.click(screen.getByRole('combobox', { name: 'Unidad padre' }));
+    await user.click(await screen.findByRole('option', { name: 'Sin padre / raíz' }));
+    await new Promise((resolve) => window.setTimeout(resolve, 300));
+
+    expect(units).not.toHaveBeenCalledWith(1, 25, 'Sin padre / raíz', expect.anything());
+  });
+
+  it('uses actual typed text as the remote search criterion', async () => {
+    const units = vi.spyOn(organizacionApi, 'unidades').mockResolvedValue(page() as never);
+    const user = userEvent.setup();
+    renderSelector();
+
+    await user.type(screen.getByRole('combobox', { name: 'Unidad padre' }), 'adm');
+    await waitFor(() => expect(units).toHaveBeenCalledWith(1, 25, 'adm', expect.anything()));
+  });
+
   it('shows a lookup error only when the request actually fails', async () => {
     vi.spyOn(organizacionApi, 'unidades').mockRejectedValue(new ApiError(500, 'Network failure'));
     renderSelector();

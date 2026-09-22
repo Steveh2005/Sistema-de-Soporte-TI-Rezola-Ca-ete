@@ -176,6 +176,26 @@ integration('Organización SQL/API end-to-end', () => {
     expect(forbidden.body.error.code).toBe('PERMISO_DENEGADO');
   });
 
+  it('pagina Unidades con y sin un criterio de busqueda', async () => {
+    const withoutSearch = await agent
+      .get('/api/v1/unidades-organizacionales?page=1&pageSize=25')
+      .expect(200);
+    expect(withoutSearch.body.pagination).toMatchObject({ page: 1, pageSize: 25 });
+
+    const withSearch = await agent
+      .get('/api/v1/unidades-organizacionales?page=1&pageSize=25&search=a')
+      .expect(200);
+    expect(withSearch.body).toMatchObject({
+      items: expect.any(Array),
+      pagination: {
+        page: 1,
+        pageSize: 25,
+        totalItems: expect.any(Number),
+        totalPages: expect.any(Number),
+      },
+    });
+  });
+
   it('crea, actualiza y protege ROWVERSION y jerarquía de Unidades', async () => {
     const root = await agent
       .post('/api/v1/unidades-organizacionales')

@@ -282,9 +282,9 @@ export class TypeOrmUnidadOrganizacionalRepository implements UnidadOrganizacion
       .take(pageSize);
     if (search) {
       query.where(
-        `(unidad.nombreOficial LIKE :search OR EXISTS (
+        `(unidad.nombre_oficial LIKE :search OR EXISTS (
           SELECT 1 FROM org.alias_unidad_organizacional alias
-          WHERE alias.unidad_organizacional_id = unidad.unidadOrganizacionalId
+          WHERE alias.unidad_organizacional_id = unidad.unidad_organizacional_id
             AND alias.alias LIKE :search))`,
         { search: `%${search}%` },
       );

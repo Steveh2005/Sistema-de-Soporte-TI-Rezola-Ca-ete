@@ -5,6 +5,7 @@ import { organizacionApi } from '../api/organizacion-api';
 
 type SelectorKind = 'unidad' | 'ubicacion' | 'funcion';
 type Option = { id: number; label: string };
+const ROOT_OPTION: Option = { id: 0, label: 'Sin padre / raíz' };
 
 export function RemoteOrganizationSelector({
   kind,
@@ -94,10 +95,9 @@ export function RemoteOrganizationSelector({
         singleQuery.data ??
         (value ? { id: value, label: 'Selección actual no disponible' } : null));
 
-  const selected =
-    value === null ? (allowRoot ? { id: 0, label: 'Sin padre / raíz' } : null) : known;
+  const selected = value === null ? (allowRoot ? ROOT_OPTION : null) : known;
 
-  const baseOptions = allowRoot ? [{ id: 0, label: 'Sin padre / raíz' }, ...options] : options;
+  const baseOptions = allowRoot ? [ROOT_OPTION, ...options] : options;
   const visible =
     known && known.id !== 0 && !baseOptions.some((o) => o.id === known.id)
       ? [...baseOptions, known]
@@ -110,7 +110,9 @@ export function RemoteOrganizationSelector({
       loading={result.isLoading || singleQuery.isLoading}
       disabled={disabled}
       inputValue={input}
-      onInputChange={(_, next) => setInput(next)}
+      onInputChange={(_, next, reason) => {
+        setInput(allowRoot && reason !== 'input' && next === ROOT_OPTION.label ? '' : next);
+      }}
       onChange={(_, option) => onChange(!option || option.id === 0 ? null : option.id)}
       isOptionEqualToValue={(option, current) => option.id === current.id}
       noOptionsText={result.isError ? 'No fue posible consultar opciones' : 'Sin resultados'}
