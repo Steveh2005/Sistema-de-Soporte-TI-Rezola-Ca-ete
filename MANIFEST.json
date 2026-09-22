@@ -37,7 +37,7 @@
     },
     {
       "path": "docs/04_MODELO_FISICO_SQLSERVER.md",
-      "sha256": "b30c49c2798c4396ab4844184324b215deb5b66bdaf8e6f9fe70c175d1918bdc"
+      "sha256": "02f0b9dae5817d5f6b5d7b5c7e93ae68a871109875f06652ac6797bf0c8cbaf6"
     },
     {
       "path": "docs/05_REGLAS_INTEGRIDAD_BD.md",
@@ -90,6 +90,10 @@
     {
       "path": "docs/17_ANEXO_FISICO_ORGANIZACION.md",
       "sha256": "547475c541a1449f7329c8f11444fa682f6d3cae8c77cec121f95acef6347314"
+    },
+    {
+      "path": "docs/18_ANEXO_FISICO_INVENTARIO.md",
+      "sha256": "b368c458e226ba8b57635561363f66afec4ded58694469e342b6ce0f11e600e4"
     }
   ]
 }

@@ -115,7 +115,7 @@ Característica + código; UNIQUE Característica+Código.
 
 ### `inv.bien_tecnologico`
 - Tipo requerido; Marca/Modelo opcionales y coherentes.
-- descripción institucional, serie, color, fecha adquisición.
+- descripción institucional, color, fecha adquisición. La serie no es columna del Bien: se registra como IdentificadorBien del TipoIdentificadorBien `SERIE` cuando corresponda.
 - condición: `OPERATIVO`,`INOPERATIVO`.
 - estado técnico: `BUENO`,`REGULAR`,`MALO_POR_REPARAR`,`MALO_PARA_BAJA`.
 - situación patrimonial: `ACTIVO`,`BAJA_RECOMENDADA`.
