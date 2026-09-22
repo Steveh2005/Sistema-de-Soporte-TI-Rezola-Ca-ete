@@ -24,6 +24,11 @@ describe('OpenAPI', () => {
     expect(response.body.paths).toHaveProperty('/api/v1/auth/logout');
     expect(response.body.paths).toHaveProperty('/api/v1/auth/me');
     expect(response.body.components.schemas.LiveResponseDto.properties.status).toBeDefined();
+    expect(response.body.components.schemas.SesionActualResponseDto.properties).toMatchObject({
+      cuentaId: { type: 'number' },
+      nombreUsuario: { type: 'string' },
+      debeCambiarPassword: { type: 'boolean' },
+    });
   });
 
   it('no publica Swagger UI en test', async () => {
