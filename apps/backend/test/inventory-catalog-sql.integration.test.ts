@@ -19,6 +19,10 @@ const migrationIds = [
   '000220_create_inv_modelo_tecnologico.sql',
   '000230_create_inv_tipo_elemento_caracteristica.sql',
   '000240_create_inv_opcion_caracteristica.sql',
+  '000250_create_inv_bien_tecnologico.sql',
+  '000260_create_inv_valor_caracteristica_bien.sql',
+  '000270_create_inv_tipo_identificador_bien.sql',
+  '000280_create_inv_identificador_bien.sql',
 ] as const;
 
 function connectionConfig(): sql.config {
@@ -44,6 +48,11 @@ integration('persistencia SQL de configuración de Inventario', () => {
   let marcaId: number;
   let unidadMedidaId: number;
   let caracteristicaId: number;
+  let modeloId: number;
+  let opcionId: number;
+  let bienId: number;
+  let bienSinModeloId: number;
+  let tipoIdentificadorId: number;
 
   beforeAll(async () => {
     expect(process.env.MIGRATION_SQL_DATABASE).toBe('REZOLA_SOPORTE_TI_DEV');
@@ -53,6 +62,16 @@ integration('persistencia SQL de configuración de Inventario', () => {
   afterAll(async () => {
     if (!pool) return;
     await pool.request().input('tag', sql.VarChar(100), tag).query(`
+      DELETE ib
+      FROM inv.identificador_bien ib
+      INNER JOIN inv.bien_tecnologico b ON b.bien_tecnologico_id = ib.bien_tecnologico_id
+      WHERE b.descripcion_institucional LIKE @tag + N'%';
+      DELETE vcb
+      FROM inv.valor_caracteristica_bien vcb
+      INNER JOIN inv.bien_tecnologico b ON b.bien_tecnologico_id = vcb.bien_tecnologico_id
+      WHERE b.descripcion_institucional LIKE @tag + N'%';
+      DELETE FROM inv.bien_tecnologico WHERE descripcion_institucional LIKE @tag + N'%';
+      DELETE FROM inv.tipo_identificador_bien WHERE codigo LIKE @tag + '%';
       DELETE FROM inv.opcion_caracteristica WHERE codigo LIKE @tag + '%';
       DELETE tec
       FROM inv.tipo_elemento_caracteristica tec
@@ -69,11 +88,11 @@ integration('persistencia SQL de configuración de Inventario', () => {
     await pool.close();
   }, 30_000);
 
-  it('registra 000180–000240 en orden con checksums SHA-256 y deja el bloque sin pendientes', async () => {
+  it('registra 000180–000280 en orden con checksums SHA-256 y deja el bloque sin pendientes', async () => {
     const ledger = await pool.request().query(`
       SELECT migration_id, checksum_sha256
       FROM dbo.schema_migration
-      WHERE migration_id >= '000180' AND migration_id <= '000240_create_inv_opcion_caracteristica.sql'
+      WHERE migration_id >= '000180' AND migration_id <= '000280_create_inv_identificador_bien.sql'
       ORDER BY migration_id;
     `);
     expect(ledger.recordset.map(({ migration_id }) => migration_id)).toEqual(migrationIds);
@@ -93,7 +112,9 @@ integration('persistencia SQL de configuración de Inventario', () => {
       INNER JOIN sys.types ty ON ty.user_type_id = c.user_type_id
       WHERE s.name = 'inv' AND t.name IN (
         'tipo_elemento_tecnologico', 'marca', 'unidad_medida', 'caracteristica_tecnica',
-        'modelo_tecnologico', 'tipo_elemento_caracteristica', 'opcion_caracteristica'
+        'modelo_tecnologico', 'tipo_elemento_caracteristica', 'opcion_caracteristica',
+        'bien_tecnologico', 'valor_caracteristica_bien', 'tipo_identificador_bien',
+        'identificador_bien'
       );
     `);
     const expected = [
@@ -103,6 +124,10 @@ integration('persistencia SQL de configuración de Inventario', () => {
       ['caracteristica_tecnica', 'caracteristica_tecnica_id'],
       ['modelo_tecnologico', 'modelo_tecnologico_id'],
       ['opcion_caracteristica', 'opcion_caracteristica_id'],
+      ['bien_tecnologico', 'bien_tecnologico_id'],
+      ['valor_caracteristica_bien', 'valor_caracteristica_bien_id'],
+      ['tipo_identificador_bien', 'tipo_identificador_bien_id'],
+      ['identificador_bien', 'identificador_bien_id'],
     ];
     for (const [table, identity] of expected) {
       const id = schema.recordset.find(
@@ -271,7 +296,7 @@ integration('persistencia SQL de configuración de Inventario', () => {
         OUTPUT inserted.modelo_tecnologico_id, inserted.estado, inserted.row_version
         VALUES (@tipoId, @marcaId, @denominacion);
       `);
-    const modeloId = created.recordset[0].modelo_tecnologico_id;
+    modeloId = created.recordset[0].modelo_tecnologico_id;
     const initialVersion = Buffer.from(created.recordset[0].row_version);
     expect(created.recordset[0].estado).toBe('ACTIVO');
     await expect(
@@ -394,7 +419,7 @@ integration('persistencia SQL de configuración de Inventario', () => {
         OUTPUT inserted.opcion_caracteristica_id, inserted.estado, inserted.row_version
         VALUES (@caracteristicaId, @codigo, N'Opción de prueba');
       `);
-    const opcionId = created.recordset[0].opcion_caracteristica_id;
+    opcionId = created.recordset[0].opcion_caracteristica_id;
     const initialVersion = Buffer.from(created.recordset[0].row_version);
     expect(created.recordset[0].estado).toBe('ACTIVO');
     await expect(
@@ -442,6 +467,356 @@ integration('persistencia SQL de configuración de Inventario', () => {
       WHERE opcion_caracteristica_id = @opcionId;
     `);
     expect(Buffer.from(updated.recordset[0].row_version)).not.toEqual(initialVersion);
+  });
+
+  it('protege BienTecnologico por FKs simples y compuesta, checks, defaults y rowversion', async () => {
+    const created = await pool
+      .request()
+      .input('tipoId', sql.Int, tipoId)
+      .input('marcaId', sql.Int, marcaId)
+      .input('modeloId', sql.Int, modeloId)
+      .input('descripcion', sql.NVarChar(500), `${tag}_BIEN_MODELO`).query(`
+        INSERT INTO inv.bien_tecnologico
+          (tipo_elemento_tecnologico_id, marca_id, modelo_tecnologico_id,
+           descripcion_institucional, condicion, estado_tecnico, estado_patrimonial)
+        OUTPUT inserted.bien_tecnologico_id, inserted.estado_validacion, inserted.row_version
+        VALUES (@tipoId, @marcaId, @modeloId, @descripcion,
+                'OPERATIVO', 'BUENO', 'ACTIVO');
+      `);
+    bienId = created.recordset[0].bien_tecnologico_id;
+    const initialVersion = Buffer.from(created.recordset[0].row_version);
+    expect(created.recordset[0].estado_validacion).toBe('PENDIENTE_VALIDACION');
+
+    const withoutModel = await pool
+      .request()
+      .input('tipoId', sql.Int, tipoId)
+      .input('descripcion', sql.NVarChar(500), `${tag}_BIEN_SIN_MODELO`).query(`
+        INSERT INTO inv.bien_tecnologico
+          (tipo_elemento_tecnologico_id, marca_id, modelo_tecnologico_id,
+           descripcion_institucional, condicion, estado_tecnico, estado_patrimonial)
+        OUTPUT inserted.bien_tecnologico_id
+        VALUES (@tipoId, NULL, NULL, @descripcion,
+                'INOPERATIVO', 'REGULAR', 'BAJA_RECOMENDADA');
+      `);
+    bienSinModeloId = withoutModel.recordset[0].bien_tecnologico_id;
+
+    const brandMismatch = await pool.request().input('tag', sql.VarChar(100), tag).query(`
+      INSERT INTO inv.marca(nombre) OUTPUT inserted.marca_id
+      VALUES (@tag + N'_MARCA_INCOHERENTE');
+    `);
+    const brandMismatchId = brandMismatch.recordset[0].marca_id;
+    const typeMismatch = await pool.request().input('tag', sql.VarChar(100), tag).query(`
+      INSERT INTO inv.tipo_elemento_tecnologico(codigo, nombre)
+      OUTPUT inserted.tipo_elemento_tecnologico_id
+      VALUES (@tag + '_TIPO_INCOHERENTE', N'Tipo incoherente');
+    `);
+    const typeMismatchId = typeMismatch.recordset[0].tipo_elemento_tecnologico_id;
+    await expect(
+      pool
+        .request()
+        .input('tipoId', sql.Int, tipoId)
+        .input('modeloId', sql.Int, modeloId)
+        .input('descripcion', sql.NVarChar(500), `${tag}_BIEN_INCOHERENTE`).query(`
+          INSERT INTO inv.bien_tecnologico
+            (tipo_elemento_tecnologico_id, marca_id, modelo_tecnologico_id,
+             descripcion_institucional, condicion, estado_tecnico, estado_patrimonial)
+          VALUES (@tipoId, ${brandMismatchId}, @modeloId, @descripcion,
+                  'OPERATIVO', 'BUENO', 'ACTIVO');
+        `),
+    ).rejects.toThrow(/fk_bien_tecnologico_modelo_tipo_marca/i);
+    await expect(
+      pool
+        .request()
+        .input('marcaId', sql.Int, marcaId)
+        .input('modeloId', sql.Int, modeloId)
+        .input('descripcion', sql.NVarChar(500), `${tag}_BIEN_TIPO_INCOHERENTE`).query(`
+          INSERT INTO inv.bien_tecnologico
+            (tipo_elemento_tecnologico_id, marca_id, modelo_tecnologico_id,
+             descripcion_institucional, condicion, estado_tecnico, estado_patrimonial)
+          VALUES (${typeMismatchId}, @marcaId, @modeloId, @descripcion,
+                  'OPERATIVO', 'BUENO', 'ACTIVO');
+        `),
+    ).rejects.toThrow(/fk_bien_tecnologico_modelo_tipo_marca/i);
+    await expect(
+      pool
+        .request()
+        .input('tipoId', sql.Int, tipoId)
+        .input('modeloId', sql.Int, modeloId)
+        .input('descripcion', sql.NVarChar(500), `${tag}_BIEN_SIN_MARCA`).query(`
+          INSERT INTO inv.bien_tecnologico
+            (tipo_elemento_tecnologico_id, marca_id, modelo_tecnologico_id,
+             descripcion_institucional, condicion, estado_tecnico, estado_patrimonial)
+          VALUES (@tipoId, NULL, @modeloId, @descripcion,
+                  'OPERATIVO', 'BUENO', 'ACTIVO');
+        `),
+    ).rejects.toThrow(/ck_bien_tecnologico_modelo_requiere_marca/i);
+    await pool
+      .request()
+      .input('tipoId', sql.Int, tipoId)
+      .input('marcaId', sql.Int, marcaId)
+      .input('descripcion', sql.NVarChar(500), `${tag}_BIEN_MARCA_SIN_MODELO`).query(`
+        INSERT INTO inv.bien_tecnologico
+          (tipo_elemento_tecnologico_id, marca_id, modelo_tecnologico_id,
+           descripcion_institucional, condicion, estado_tecnico, estado_patrimonial)
+        VALUES (@tipoId, @marcaId, NULL, @descripcion,
+                'OPERATIVO', 'BUENO', 'ACTIVO');
+      `);
+    const checks: Array<[string, string, RegExp]> = [
+      ['condicion', "'FUERA_SERVICIO'", /ck_bien_tecnologico_condicion/i],
+      ['estado_tecnico', "'EXCELENTE'", /ck_bien_tecnologico_estado_tecnico/i],
+      ['estado_patrimonial', "'BAJA'", /ck_bien_tecnologico_estado_patrimonial/i],
+      ['estado_validacion', "'EN_REVISION'", /ck_bien_tecnologico_estado_validacion/i],
+    ];
+    for (const [column, value, constraint] of checks) {
+      await expect(
+        pool
+          .request()
+          .input('tipoId', sql.Int, tipoId)
+          .input('descripcion', sql.NVarChar(500), `${tag}_${column}`).query(`
+            INSERT INTO inv.bien_tecnologico
+              (tipo_elemento_tecnologico_id, descripcion_institucional,
+               condicion, estado_tecnico, estado_patrimonial, estado_validacion)
+            VALUES (@tipoId, @descripcion, 'OPERATIVO', 'BUENO', 'ACTIVO',
+                    ${column === 'estado_validacion' ? value : "'PENDIENTE_VALIDACION'"});
+            UPDATE inv.bien_tecnologico SET ${column} = ${value}
+            WHERE descripcion_institucional = @descripcion;
+          `),
+      ).rejects.toThrow(constraint);
+    }
+    const updated = await pool.request().input('bienId', sql.Int, bienId).query(`
+      UPDATE inv.bien_tecnologico SET color = N'Negro'
+      OUTPUT inserted.row_version
+      WHERE bien_tecnologico_id = @bienId;
+    `);
+    expect(Buffer.from(updated.recordset[0].row_version)).not.toEqual(initialVersion);
+  });
+
+  it('protege ValorCaracteristicaBien y no impone tipo_valor entre tablas', async () => {
+    const decimalValue = await pool
+      .request()
+      .input('bienId', sql.Int, bienId)
+      .input('caracteristicaId', sql.Int, caracteristicaId).query(`
+        INSERT INTO inv.valor_caracteristica_bien
+          (bien_tecnologico_id, caracteristica_tecnica_id, valor_decimal)
+        OUTPUT inserted.valor_caracteristica_bien_id, inserted.valor_decimal, inserted.row_version
+        VALUES (@bienId, @caracteristicaId, CAST(123.4567 AS DECIMAL(18,4)));
+      `);
+    expect(decimalValue.recordset[0].valor_decimal).toBe(123.4567);
+    expect(Buffer.from(decimalValue.recordset[0].row_version)).toHaveLength(8);
+    await expect(
+      pool
+        .request()
+        .input('bienId', sql.Int, bienId)
+        .input('caracteristicaId', sql.Int, caracteristicaId).query(`
+          INSERT INTO inv.valor_caracteristica_bien
+            (bien_tecnologico_id, caracteristica_tecnica_id, valor_entero)
+          VALUES (@bienId, @caracteristicaId, 1);
+        `),
+    ).rejects.toThrow(/uq_valor_caracteristica_bien_bien_caracteristica/i);
+
+    const zeroCharacteristic = await pool.request().input('tag', sql.VarChar(100), tag).query(`
+      INSERT INTO inv.caracteristica_tecnica(codigo, nombre, tipo_valor)
+      OUTPUT inserted.caracteristica_tecnica_id
+      VALUES (@tag + '_VALOR_CERO', N'Valor cero', 'TEXTO');
+    `);
+    const twoCharacteristic = await pool.request().input('tag', sql.VarChar(100), tag).query(`
+      INSERT INTO inv.caracteristica_tecnica(codigo, nombre, tipo_valor)
+      OUTPUT inserted.caracteristica_tecnica_id
+      VALUES (@tag + '_VALOR_DOS', N'Valor dos', 'TEXTO');
+    `);
+    const crossTypeCharacteristic = await pool.request().input('tag', sql.VarChar(100), tag).query(`
+      INSERT INTO inv.caracteristica_tecnica(codigo, nombre, tipo_valor)
+      OUTPUT inserted.caracteristica_tecnica_id
+      VALUES (@tag + '_CRUZADA', N'Valor cruzado', 'TEXTO');
+    `);
+    const booleanCharacteristic = await pool.request().input('tag', sql.VarChar(100), tag).query(`
+      INSERT INTO inv.caracteristica_tecnica(codigo, nombre, tipo_valor)
+      OUTPUT inserted.caracteristica_tecnica_id
+      VALUES (@tag + '_BOOLEANO', N'Valor booleano', 'BOOLEANO');
+    `);
+    await expect(
+      pool
+        .request()
+        .input('bienId', sql.Int, bienId)
+        .input(
+          'caracteristicaId',
+          sql.Int,
+          zeroCharacteristic.recordset[0].caracteristica_tecnica_id,
+        ).query(`
+          INSERT INTO inv.valor_caracteristica_bien(bien_tecnologico_id, caracteristica_tecnica_id)
+          VALUES (@bienId, @caracteristicaId);
+        `),
+    ).rejects.toThrow(/ck_valor_caracteristica_bien_exacto_un_valor/i);
+    await expect(
+      pool
+        .request()
+        .input('bienId', sql.Int, bienId)
+        .input(
+          'caracteristicaId',
+          sql.Int,
+          twoCharacteristic.recordset[0].caracteristica_tecnica_id,
+        ).query(`
+          INSERT INTO inv.valor_caracteristica_bien
+            (bien_tecnologico_id, caracteristica_tecnica_id, valor_texto, valor_entero)
+          VALUES (@bienId, @caracteristicaId, N'dos', 2);
+        `),
+    ).rejects.toThrow(/ck_valor_caracteristica_bien_exacto_un_valor/i);
+    await pool
+      .request()
+      .input('bienId', sql.Int, bienId)
+      .input(
+        'caracteristicaId',
+        sql.Int,
+        crossTypeCharacteristic.recordset[0].caracteristica_tecnica_id,
+      ).query(`
+        INSERT INTO inv.valor_caracteristica_bien
+          (bien_tecnologico_id, caracteristica_tecnica_id, valor_decimal)
+        VALUES (@bienId, @caracteristicaId, CAST(1.0000 AS DECIMAL(18,4)));
+      `);
+    const booleanZero = await pool
+      .request()
+      .input('bienId', sql.Int, bienSinModeloId)
+      .input(
+        'caracteristicaId',
+        sql.Int,
+        booleanCharacteristic.recordset[0].caracteristica_tecnica_id,
+      ).query(`
+        INSERT INTO inv.valor_caracteristica_bien
+          (bien_tecnologico_id, caracteristica_tecnica_id, valor_booleano)
+        OUTPUT inserted.valor_booleano
+        VALUES (@bienId, @caracteristicaId, 0);
+      `);
+    expect(booleanZero.recordset[0].valor_booleano).toBe(false);
+    await pool
+      .request()
+      .input('bienId', sql.Int, bienSinModeloId)
+      .input('caracteristicaId', sql.Int, caracteristicaId)
+      .input('opcionId', sql.Int, opcionId).query(`
+        INSERT INTO inv.valor_caracteristica_bien
+          (bien_tecnologico_id, caracteristica_tecnica_id, opcion_caracteristica_id)
+        VALUES (@bienId, @caracteristicaId, @opcionId);
+      `);
+    await expect(
+      pool
+        .request()
+        .input('bienId', sql.Int, bienId)
+        .input(
+          'caracteristicaId',
+          sql.Int,
+          zeroCharacteristic.recordset[0].caracteristica_tecnica_id,
+        )
+        .input('opcionId', sql.Int, opcionId).query(`
+          INSERT INTO inv.valor_caracteristica_bien
+            (bien_tecnologico_id, caracteristica_tecnica_id, opcion_caracteristica_id)
+          VALUES (@bienId, @caracteristicaId, @opcionId);
+        `),
+    ).rejects.toThrow(/fk_valor_caracteristica_bien_opcion_caracteristica/i);
+  });
+
+  it('protege TipoIdentificadorBien e IdentificadorBien con temporalidad e índice no único GLOBAL', async () => {
+    const tipoIdentificador = await pool.request().input('tag', sql.VarChar(100), tag).query(`
+      INSERT INTO inv.tipo_identificador_bien(codigo, nombre)
+      OUTPUT inserted.tipo_identificador_bien_id, inserted.alcance_unicidad,
+             inserted.estado, inserted.row_version
+      VALUES (@tag + '_IDENTIFICADOR', N'Identificador de prueba');
+    `);
+    tipoIdentificadorId = tipoIdentificador.recordset[0].tipo_identificador_bien_id;
+    expect(tipoIdentificador.recordset[0]).toMatchObject({
+      alcance_unicidad: 'NINGUNA',
+      estado: 'ACTIVO',
+    });
+    expect(Buffer.from(tipoIdentificador.recordset[0].row_version)).toHaveLength(8);
+    await expect(
+      pool.request().input('tag', sql.VarChar(100), tag).query(`
+        INSERT INTO inv.tipo_identificador_bien(codigo, nombre, alcance_unicidad)
+        VALUES (@tag + '_ALCANCE_INVALIDO', N'Inválido', 'POR_UNIDAD');
+      `),
+    ).rejects.toThrow(/ck_tipo_identificador_bien_alcance_unicidad/i);
+    await expect(
+      pool.request().input('tag', sql.VarChar(100), tag).query(`
+        INSERT INTO inv.tipo_identificador_bien(codigo, nombre, estado)
+        VALUES (@tag + '_ESTADO_INVALIDO', N'Inválido', 'ACTIVA');
+      `),
+    ).rejects.toThrow(/ck_tipo_identificador_bien_estado/i);
+    await expect(
+      pool.request().input('bienId', sql.Int, bienId).input('tipoId', sql.Int, tipoIdentificadorId)
+        .query(`
+          INSERT INTO inv.identificador_bien
+            (bien_tecnologico_id, tipo_identificador_bien_id, valor, vigente_desde)
+          VALUES (@bienId, @tipoId, '', '2025-01-01T00:00:00');
+        `),
+    ).rejects.toThrow(/ck_identificador_bien_valor_no_vacio/i);
+    await expect(
+      pool.request().input('bienId', sql.Int, bienId).input('tipoId', sql.Int, tipoIdentificadorId)
+        .query(`
+          INSERT INTO inv.identificador_bien
+            (bien_tecnologico_id, tipo_identificador_bien_id, valor, vigente_desde)
+          VALUES (@bienId, @tipoId, '   ', '2025-01-01T00:00:00');
+        `),
+    ).rejects.toThrow(/ck_identificador_bien_valor_no_vacio/i);
+    const current = await pool
+      .request()
+      .input('bienId', sql.Int, bienId)
+      .input('tipoId', sql.Int, tipoIdentificadorId).query(`
+        INSERT INTO inv.identificador_bien
+          (bien_tecnologico_id, tipo_identificador_bien_id, valor, vigente_desde)
+        OUTPUT inserted.identificador_bien_id, inserted.row_version
+        VALUES (@bienId, @tipoId, 'VALOR_COMPARTIDO', CAST('2025-01-01T10:20:30' AS DATETIME2(0)));
+      `);
+    expect(Buffer.from(current.recordset[0].row_version)).toHaveLength(8);
+    await pool
+      .request()
+      .input('bienId', sql.Int, bienId)
+      .input('tipoId', sql.Int, tipoIdentificadorId).query(`
+        INSERT INTO inv.identificador_bien
+          (bien_tecnologico_id, tipo_identificador_bien_id, valor, vigente_desde, vigente_hasta)
+        VALUES (@bienId, @tipoId, 'VALOR_HISTORICO', '2024-01-01T00:00:00', '2024-02-01T00:00:00');
+      `);
+    await expect(
+      pool.request().input('bienId', sql.Int, bienId).input('tipoId', sql.Int, tipoIdentificadorId)
+        .query(`
+          INSERT INTO inv.identificador_bien
+            (bien_tecnologico_id, tipo_identificador_bien_id, valor, vigente_desde)
+          VALUES (@bienId, @tipoId, 'OTRO_ABIERTO', '2026-01-01T00:00:00');
+        `),
+    ).rejects.toThrow(/ux_identificador_bien_abierto/i);
+    await expect(
+      pool
+        .request()
+        .input('bienId', sql.Int, bienSinModeloId)
+        .input('tipoId', sql.Int, tipoIdentificadorId).query(`
+          INSERT INTO inv.identificador_bien
+            (bien_tecnologico_id, tipo_identificador_bien_id, valor, vigente_desde, vigente_hasta)
+          VALUES (@bienId, @tipoId, 'INTERVALO_INVALIDO', '2025-02-01T00:00:00', '2025-01-01T00:00:00');
+        `),
+    ).rejects.toThrow(/ck_identificador_bien_vigencia/i);
+    await pool
+      .request()
+      .input('bienId', sql.Int, bienSinModeloId)
+      .input('tipoId', sql.Int, tipoIdentificadorId).query(`
+        INSERT INTO inv.identificador_bien
+          (bien_tecnologico_id, tipo_identificador_bien_id, valor, vigente_desde, vigente_hasta)
+        VALUES (@bienId, @tipoId, 'VALOR_COMPARTIDO', '2024-01-01T00:00:00', '2024-02-01T00:00:00');
+      `);
+    const temporalColumns = await pool.request().query(`
+      SELECT c.name, c.scale
+      FROM sys.columns c
+      INNER JOIN sys.tables t ON t.object_id = c.object_id
+      INNER JOIN sys.schemas s ON s.schema_id = t.schema_id
+      WHERE s.name = 'inv' AND t.name = 'identificador_bien'
+        AND c.name IN ('vigente_desde', 'vigente_hasta')
+      ORDER BY c.name;
+    `);
+    expect(temporalColumns.recordset).toEqual([
+      { name: 'vigente_desde', scale: 0 },
+      { name: 'vigente_hasta', scale: 0 },
+    ]);
+    const globalSupport = await pool.request().query(`
+      SELECT is_unique FROM sys.indexes
+      WHERE object_id = OBJECT_ID(N'inv.identificador_bien')
+        AND name = 'ix_identificador_bien_tipo_valor';
+    `);
+    expect(globalSupport.recordset[0]).toMatchObject({ is_unique: false });
   });
 
   it('declara las claves candidatas compuestas y FKs sin cascade', async () => {
@@ -506,10 +881,29 @@ integration('persistencia SQL de configuración de Inventario', () => {
       WHERE s.name = 'inv' AND fk.name IN (
         'fk_modelo_tecnologico_tipo', 'fk_modelo_tecnologico_marca',
         'fk_tipo_elemento_caracteristica_tipo', 'fk_tipo_elemento_caracteristica_caracteristica',
-        'fk_opcion_caracteristica_caracteristica'
+        'fk_opcion_caracteristica_caracteristica',
+        'fk_bien_tecnologico_tipo', 'fk_bien_tecnologico_marca',
+        'fk_bien_tecnologico_modelo_tipo_marca',
+        'fk_valor_caracteristica_bien_bien', 'fk_valor_caracteristica_bien_caracteristica',
+        'fk_valor_caracteristica_bien_opcion_caracteristica',
+        'fk_identificador_bien_bien', 'fk_identificador_bien_tipo'
       );
     `);
-    expect(foreignKeys.recordset).toHaveLength(5);
+    expect(foreignKeys.recordset.map(({ name }) => name).sort()).toEqual([
+      'fk_bien_tecnologico_marca',
+      'fk_bien_tecnologico_modelo_tipo_marca',
+      'fk_bien_tecnologico_tipo',
+      'fk_identificador_bien_bien',
+      'fk_identificador_bien_tipo',
+      'fk_modelo_tecnologico_marca',
+      'fk_modelo_tecnologico_tipo',
+      'fk_opcion_caracteristica_caracteristica',
+      'fk_tipo_elemento_caracteristica_caracteristica',
+      'fk_tipo_elemento_caracteristica_tipo',
+      'fk_valor_caracteristica_bien_bien',
+      'fk_valor_caracteristica_bien_caracteristica',
+      'fk_valor_caracteristica_bien_opcion_caracteristica',
+    ]);
     for (const foreignKey of foreignKeys.recordset) {
       expect(foreignKey).toMatchObject({
         delete_referential_action: 0,
