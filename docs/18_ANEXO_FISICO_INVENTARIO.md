@@ -234,9 +234,23 @@ FKs: Bien → `inv.bien_tecnologico(bien_tecnologico_id)`; Unidad → `org.unida
 
 CHECK: `(modalidad = 'INDIVIDUAL' AND persona_id IS NOT NULL) OR (modalidad = 'UNIDAD_ORGANIZACIONAL' AND persona_id IS NULL)`. Índices: `ux_asignacion_bien_abierta UNIQUE (bien_tecnologico_id) WHERE vigente_hasta IS NULL`; `ix_asignacion_bien_bien_desde (bien_tecnologico_id, vigente_desde)`; `ix_asignacion_bien_unidad_desde (unidad_organizacional_id, vigente_desde)`; `ix_asignacion_bien_persona_desde (persona_id, vigente_desde) WHERE persona_id IS NOT NULL`.
 
-AsignacionBien es la única fuente de responsabilidad formal. Usa intervalos `[vigente_desde, vigente_hasta)`: sin solapamientos para el Bien, con adyacencia permitida. Para `INDIVIDUAL`, la aplicación verifica que la Persona pertenezca a la Unidad en la fecha efectiva mediante `org.asignacion_organizacional_persona`. El cierre y la apertura se serializan en una transacción. No hay DELETE ni PATCH genérico.
+AsignacionBien es la única fuente de responsabilidad formal. Usa intervalos `[vigente_desde, vigente_hasta)`: sin solapamientos para el Bien, con adyacencia y huecos permitidos. Las filas históricas cerradas son inmutables: no hay DELETE ni PATCH genérico de historia, ni se puede insertar una fila dentro de un intervalo histórico cerrado. `vigente_desde` y `vigente_hasta`, cuando corresponda, no pueden ser futuros y se validan contra el instante actual.
+
+La primera asignación inserta una fila abierta. Si no hay una fila abierta, una reapertura inserta una nueva fila con `vigente_desde >=` el último `vigente_hasta`. El cierre solo modifica `vigente_hasta`, requiere `vigente_hasta > vigente_desde`, el `row_version` vigente y una fecha no futura. La reasignación formal cierra la fila abierta e inserta otra con la misma fecha efectiva dentro de una sola transacción.
+
+Para `INDIVIDUAL`, en `vigente_desde` la aplicación verifica `org.asignacion_organizacional_persona` con `desde <= instante AND (hasta IS NULL OR instante < hasta)` para la misma Persona y Unidad. No se exige continuidad de esa pertenencia después del instante efectivo.
+
+La aplicación bloquea la cadena del Bien en `inv.asignacion_bien` con `UPDLOCK, HOLDLOCK`, apoyada en `ix_asignacion_bien_bien_desde`, antes de validar o escribir. El cierre y la reasignación usan `WHERE asignacion_bien_id = ? AND row_version = ?`; cero filas actualizadas es conflicto HTTP `409`. La creación no tiene rowVersion previo.
 
 ### 5.2 `inv.movimiento_bien`
+
+Toda operación que registre un movimiento distinto de `REGULARIZACION_INICIAL` requiere que la historia física del Bien ya haya sido inicializada. Por tanto, `ENTREGA`, `REASIGNACION`, `CAMBIO_AMBIENTE`, `TRASLADO_TEMPORAL_SOPORTE`, `RETORNO_AREA` y `RETORNO_DEFINITIVO_SOPORTE` nunca son el primer MovimientoBien. AsignacionBien puede existir independientemente de MovimientoBien.
+
+`ENTREGA` es una operación combinada solo cuando no existe asignación formal abierta, la historia física ya está inicializada, se crea responsabilidad formal y se registra un nuevo destino físico. Usa la misma `fecha_efectiva` para `AsignacionBien.vigente_desde` y `MovimientoBien.fecha_efectiva`; no sustituye a `REGULARIZACION_INICIAL`.
+
+`REASIGNACION` requiere asignación formal abierta e historia física inicializada, y cambia responsabilidad formal y situación física. En una sola transacción usa una misma `fecha_efectiva` para cerrar la asignación anterior, abrir la nueva y registrar el movimiento `REASIGNACION`. Si cambia solo la responsabilidad formal, no registra MovimientoBien.
+
+`CAMBIO_AMBIENTE` requiere historia física previa, conserva la Unidad física (`unidad_origen_id = unidad_destino_id`), exige un cambio real de ubicación (`ubicacion_origen_id <> ubicacion_destino_id`) y no cambia AsignacionBien.
 
 | Columna | SQL | Nulo | Default / restricción |
 |---|---|---:|---|
@@ -264,13 +278,17 @@ Constraints:
 
 Índices: `ix_movimiento_bien_bien_secuencia_desc (bien_tecnologico_id, secuencia DESC)` e `ix_movimiento_bien_bien_fecha_efectiva (bien_tecnologico_id, fecha_efectiva, secuencia)`.
 
-Un Bien puede existir sin movimientos. Al comenzar su historial físico, el primer Movimiento es `REGULARIZACION_INICIAL`, con secuencia 1, origen nulo y destino completo. Los posteriores tienen secuencia mayor que 1, otro tipo, origen completo y destino completo.
+Un Bien puede existir sin movimientos. Al comenzar su historial físico, el primer Movimiento es `REGULARIZACION_INICIAL`, con secuencia 1, origen nulo y destino completo. La regularización establece solamente la historia física inicial; no crea por sí misma una asignación formal. Los posteriores tienen secuencia mayor que 1, otro tipo, origen completo y destino completo.
 
-MovimientoBien es append-only; no tiene `ROWVERSION`, estado, anulación ni datos de anulación. No lleva Persona: la responsabilidad formal corresponde a AsignacionBien.
+MovimientoBien es append-only; no tiene `ROWVERSION`, estado, anulación ni datos de anulación. No se permite `UPDATE` ni DELETE. No lleva Persona: la responsabilidad formal corresponde a AsignacionBien.
 
-La aplicación, bajo una transacción que bloquea la cadena del Bien con `UPDLOCK, HOLDLOCK`, garantiza secuencia continua y monotónica `1..n`, solo la siguiente secuencia, sin inserciones retroactivas ni intermedias, `fecha_efectiva >=` la anterior, y origen igual al destino del movimiento anterior. El estado físico actual deriva exclusivamente del destino del Movimiento con mayor secuencia.
+La aplicación bloquea primero la cadena física en `inv.movimiento_bien` con `UPDLOCK, HOLDLOCK`, apoyada en `ix_movimiento_bien_bien_secuencia_desc`. Bajo ese lock genera exclusivamente la siguiente secuencia continua y monotónica `1..n`; no usa `MAX + 1` fuera del lock ni permite inserciones retroactivas o intermedias. `fecha_efectiva` no puede ser futura, debe ser mayor o igual a la anterior y se admite igualdad; la secuencia resuelve el orden. El origen debe coincidir con el destino del movimiento anterior. El estado físico actual deriva exclusivamente del destino del Movimiento con mayor secuencia.
 
-`ENTREGA` y `REASIGNACION`, cuando afectan responsabilidad y ubicación, escriben AsignacionBien y MovimientoBien en la misma transacción. `TRASLADO_TEMPORAL_SOPORTE` no cambia por sí solo la responsabilidad formal.
+Asignación y movimiento son historias independientes: la responsabilidad formal puede cambiar sin movimiento si la ubicación física no cambia, y un movimiento no modifica por sí mismo la responsabilidad formal cuando su tipo así lo determina. Para una operación combinada, el orden de locks es: 1) MovimientoBien, 2) AsignacionBien, 3) validación/bloqueo organizacional si aplica, y 4) escrituras.
+
+`ENTREGA`, cuando no existe asignación formal abierta y cambia el estado físico hacia el destino de la entrega, crea la asignación y registra el movimiento en una sola transacción; requiere `inventario.asignaciones.crear` e `inventario.movimientos.registrar`. `REASIGNACION`, cuando cambia la responsabilidad y mueve físicamente el Bien, cierra la asignación abierta, abre la nueva con la misma fecha efectiva y registra el movimiento en la misma transacción; requiere `inventario.asignaciones.actualizar` e `inventario.movimientos.registrar`. Si cambia solo la responsabilidad formal, no registra movimiento.
+
+`CAMBIO_AMBIENTE` modifica la `ubicacion_fisica_id` física, conserva la Unidad física y no cambia AsignacionBien; exige un cambio real de ubicación. Los códigos `TRASLADO_TEMPORAL_SOPORTE`, `RETORNO_AREA` y `RETORNO_DEFINITIVO_SOPORTE` permanecen en el conjunto cerrado, pero su contrato operativo institucional está pendiente: no se exponen aún en backend. `TRASLADO_TEMPORAL_SOPORTE` no cambia por sí solo la responsabilidad formal.
 
 ## 6. Reglas de aplicación no expresables por completo en SQL Server
 

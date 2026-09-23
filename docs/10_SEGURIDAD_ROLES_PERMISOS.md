@@ -94,6 +94,11 @@ Ejemplos:
 - `inventario.identificadores.consultar`: consulta de tipos de identificador e historial de identificadores de Bien.
 - `inventario.identificadores.crear`: apertura de un identificador cuando no existe uno vigente.
 - `inventario.identificadores.actualizar`: cierre del identificador vigente o reemplazo atómico del vigente por otro valor. El reemplazo no requiere además el permiso crear.
+- `inventario.asignaciones.consultar`: consulta de la asignación actual e historial de asignaciones de Bienes.
+- `inventario.asignaciones.crear`: primera asignación o reapertura cuando el Bien no tiene una asignación abierta.
+- `inventario.asignaciones.actualizar`: cierre de una asignación vigente o reasignación formal atómica que cierra la vigente y abre otra.
+- `inventario.movimientos.consultar`: consulta del estado físico actual e historial de movimientos de Bienes.
+- `inventario.movimientos.registrar`: registro append-only del siguiente movimiento físico de un Bien.
 - `soporte.incidencias.atender`
 - `mantenimiento.confirmar`
 - `documentos.firmar`

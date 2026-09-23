@@ -61,7 +61,7 @@
     },
     {
       "path": "docs/10_SEGURIDAD_ROLES_PERMISOS.md",
-      "sha256": "d078c0a98331b6c8f53cb7c88613d3f8a8fa76d68e61700a0c9d910791da567e"
+      "sha256": "7e9226e0c8610aec46e13c750589db8819b59c2429acd153c99cac2d76cee722"
     },
     {
       "path": "docs/11_DOCUMENTOS_Y_FIRMA.md",
@@ -93,7 +93,7 @@
     },
     {
       "path": "docs/18_ANEXO_FISICO_INVENTARIO.md",
-      "sha256": "a846d2a802a58b2aff801a5a39749f593b93e5f1cee80945a5cf554b1f5986be"
+      "sha256": "bc2b6313fee9bd42865e6179b72e50e1f9c426e6481094df69f2699a6b9a15b4"
     }
   ]
 }
