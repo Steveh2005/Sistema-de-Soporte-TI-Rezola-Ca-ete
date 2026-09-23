@@ -8,13 +8,14 @@ export class PermissionGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const permission = this.reflector.getAllAndOverride<string | undefined>(REQUIRED_PERMISSION, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (!permission) return true;
+    const metadata = this.reflector.getAllAndOverride<string | readonly string[] | undefined>(
+      REQUIRED_PERMISSION,
+      [context.getHandler(), context.getClass()],
+    );
+    if (!metadata) return true;
+    const permissions = typeof metadata === 'string' ? [metadata] : metadata;
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    if (!request.currentUser.permisos.includes(permission)) {
+    if (!permissions.every((permission) => request.currentUser.permisos.includes(permission))) {
       throw new ForbiddenException('No cuenta con el permiso requerido.');
     }
     return true;
