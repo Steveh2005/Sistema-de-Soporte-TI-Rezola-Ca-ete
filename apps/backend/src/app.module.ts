@@ -4,6 +4,7 @@ import { validateEnvironment } from './config/environment';
 import { DatabaseModule } from './infrastructure/database/database.module';
 import { HealthModule } from './modules/health/health.module';
 import { OrganizacionModule } from './modules/organizacion/organizacion.module';
+import { InventarioModule } from './modules/inventario/inventario.module';
 import { SeguridadModule } from './modules/seguridad/seguridad.module';
 
 @Module({
@@ -18,6 +19,7 @@ import { SeguridadModule } from './modules/seguridad/seguridad.module';
     HealthModule,
     SeguridadModule,
     OrganizacionModule,
+    InventarioModule,
   ],
 })
 export class AppModule {}
