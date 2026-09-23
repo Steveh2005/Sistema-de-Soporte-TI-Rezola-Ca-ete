@@ -157,7 +157,7 @@ integration('permisos runtime de Bienes de Inventario', () => {
     expect(permissions.recordset[0]).toMatchObject({
       bienDelete: 0,
       valorDelete: 0,
-      identificadorSelect: 0,
+      identificadorSelect: 1,
       asignacionSelect: 0,
       movimientoSelect: 0,
     });

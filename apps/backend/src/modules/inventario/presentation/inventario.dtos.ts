@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   IsArray,
   IsDefined,
+  IsDateString,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -210,5 +211,42 @@ export class ConfiguracionCaracteristicaResponseDto {
   @ApiProperty() orden!: number;
   @ApiProperty({ type: () => [OpcionCaracteristicaResponseDto] })
   opciones!: OpcionCaracteristicaResponseDto[];
+}
+export class AbrirIdentificadorDto {
+  @ApiProperty() @IsInt() @Min(1) tipoIdentificadorBienId!: number;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(200) valor!: string;
+  @ApiProperty({ format: 'date-time' }) @IsDateString() vigenteDesde!: string;
+}
+export class CerrarIdentificadorDto extends VersionCommandDto {
+  @ApiProperty({ format: 'date-time' }) @IsDateString() fechaCierre!: string;
+}
+export class ReemplazarIdentificadorDto extends VersionCommandDto {
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(200) valor!: string;
+  @ApiProperty({ format: 'date-time' }) @IsDateString() fechaEfectiva!: string;
+}
+export class TipoIdentificadorBienResponseDto {
+  @ApiProperty() tipoIdentificadorBienId!: number;
+  @ApiProperty() codigo!: string;
+  @ApiProperty() nombre!: string;
+  @ApiProperty({ enum: ['NINGUNA', 'GLOBAL'] }) alcanceUnicidad!: string;
+  @ApiProperty({ enum: ['ACTIVO', 'INACTIVO'] }) estado!: string;
+  @ApiProperty({ description: 'ROWVERSION opaca codificada en Base64URL.' }) version!: string;
+}
+export class IdentificadorBienResponseDto {
+  @ApiProperty() identificadorId!: number;
+  @ApiProperty() tipoIdentificadorBienId!: number;
+  @ApiProperty() tipoCodigo!: string;
+  @ApiProperty() tipoNombre!: string;
+  @ApiProperty({ enum: ['NINGUNA', 'GLOBAL'] }) alcanceUnicidad!: string;
+  @ApiProperty() valor!: string;
+  @ApiProperty({ format: 'date-time' }) vigenteDesde!: string;
+  @ApiPropertyOptional({ format: 'date-time', nullable: true }) vigenteHasta!: string | null;
+  @ApiProperty({ enum: ['ACTIVO', 'INACTIVO'] }) tipoEstado!: string;
+  @ApiProperty({ description: 'ROWVERSION opaca codificada en Base64URL.' }) version!: string;
+}
+export class IdentificadorBienCommandResponseDto {
+  @ApiProperty() identificadorId!: number;
+  @ApiPropertyOptional({ format: 'date-time' }) vigenteHasta?: string;
+  @ApiProperty({ description: 'ROWVERSION opaca codificada en Base64URL.' }) version!: string;
 }
 export { PaginationQueryDto };

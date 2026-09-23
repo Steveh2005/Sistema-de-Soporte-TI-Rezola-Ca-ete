@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseIntPipe,
   Patch,
@@ -16,6 +18,7 @@ import { PermissionGuard } from '../../seguridad/presentation/permission.guard';
 import { RequirePermission } from '../../seguridad/presentation/require-permission.decorator';
 import { SessionAuthGuard } from '../../seguridad/presentation/session-auth.guard';
 import { InventarioService } from '../application/inventario.service';
+import { IdentificadorBienService } from '../application/identificador-bien.service';
 import {
   ActualizarBienDto,
   BienesPageResponseDto,
@@ -27,6 +30,12 @@ import {
   ModelosQueryDto,
   PaginationQueryDto,
   TipoElementoTecnologicoResponseDto,
+  AbrirIdentificadorDto,
+  CerrarIdentificadorDto,
+  IdentificadorBienCommandResponseDto,
+  IdentificadorBienResponseDto,
+  ReemplazarIdentificadorDto,
+  TipoIdentificadorBienResponseDto,
 } from './inventario.dtos';
 import { InventarioExceptionFilter } from './inventario-exception.filter';
 
@@ -36,7 +45,52 @@ import { InventarioExceptionFilter } from './inventario-exception.filter';
 @ApiTags('inventario')
 @Controller()
 export class InventarioController {
-  constructor(private readonly service: InventarioService) {}
+  constructor(
+    private readonly service: InventarioService,
+    private readonly identificadores: IdentificadorBienService,
+  ) {}
+  @Get('tipos-identificador-bien')
+  @RequirePermission('inventario.identificadores.consultar')
+  @ApiOkResponse({ type: TipoIdentificadorBienResponseDto, isArray: true })
+  tiposIdentificador() {
+    return this.identificadores.tipos();
+  }
+  @Get('bienes-tecnologicos/:bienId/identificadores')
+  @RequirePermission('inventario.identificadores.consultar')
+  @ApiOkResponse({ type: IdentificadorBienResponseDto, isArray: true })
+  historial(@Param('bienId', ParseIntPipe) bienId: number) {
+    return this.identificadores.historial(bienId);
+  }
+  @Post('bienes-tecnologicos/:bienId/identificadores')
+  @UseGuards(CsrfGuard)
+  @RequirePermission('inventario.identificadores.crear')
+  @ApiCreatedResponse({ type: IdentificadorBienCommandResponseDto })
+  abrir(@Param('bienId', ParseIntPipe) bienId: number, @Body() body: AbrirIdentificadorDto) {
+    return this.identificadores.abrir(bienId, body);
+  }
+  @Post('bienes-tecnologicos/:bienId/identificadores/:identificadorId/cerrar')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard)
+  @RequirePermission('inventario.identificadores.actualizar')
+  @ApiOkResponse({ type: IdentificadorBienCommandResponseDto })
+  cerrar(
+    @Param('bienId', ParseIntPipe) bienId: number,
+    @Param('identificadorId', ParseIntPipe) id: number,
+    @Body() body: CerrarIdentificadorDto,
+  ) {
+    return this.identificadores.cerrar(bienId, id, body);
+  }
+  @Post('bienes-tecnologicos/:bienId/identificadores/:identificadorId/reemplazar')
+  @UseGuards(CsrfGuard)
+  @RequirePermission('inventario.identificadores.actualizar')
+  @ApiCreatedResponse({ type: IdentificadorBienCommandResponseDto })
+  reemplazar(
+    @Param('bienId', ParseIntPipe) bienId: number,
+    @Param('identificadorId', ParseIntPipe) id: number,
+    @Body() body: ReemplazarIdentificadorDto,
+  ) {
+    return this.identificadores.reemplazar(bienId, id, body);
+  }
   @Get('bienes-tecnologicos')
   @RequirePermission('inventario.bienes.consultar')
   @ApiOkResponse({ type: BienesPageResponseDto })
