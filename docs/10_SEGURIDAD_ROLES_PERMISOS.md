@@ -91,6 +91,9 @@ Ejemplos:
 - `inventario.bienes.consultar`: consultas de Bienes y catálogos/configuración asociados.
 - `inventario.bienes.crear`: alta de Bien.
 - `inventario.bienes.actualizar`: modificación de Bien y sus características.
+- `inventario.identificadores.consultar`: consulta de tipos de identificador e historial de identificadores de Bien.
+- `inventario.identificadores.crear`: apertura de un identificador cuando no existe uno vigente.
+- `inventario.identificadores.actualizar`: cierre del identificador vigente o reemplazo atómico del vigente por otro valor. El reemplazo no requiere además el permiso crear.
 - `soporte.incidencias.atender`
 - `mantenimiento.confirmar`
 - `documentos.firmar`

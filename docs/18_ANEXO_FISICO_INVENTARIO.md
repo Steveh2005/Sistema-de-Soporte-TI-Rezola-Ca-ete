@@ -196,7 +196,23 @@ FKs: Bien → `inv.bien_tecnologico(bien_tecnologico_id)`; Tipo → `inv.tipo_id
 
 Índices: `ux_identificador_bien_abierto UNIQUE (bien_tecnologico_id, tipo_identificador_bien_id) WHERE vigente_hasta IS NULL`; `ix_identificador_bien_tipo_valor (tipo_identificador_bien_id, valor)`; `ix_identificador_bien_bien_tipo_desde (bien_tecnologico_id, tipo_identificador_bien_id, vigente_desde)`.
 
-Un Bien tiene como máximo un identificador vigente por Tipo. Para `GLOBAL`, el valor es único históricamente dentro de ese Tipo: no puede reutilizarse por otro Bien aunque su vigencia haya terminado. La aplicación normaliza el valor y, en la misma transacción de escritura, consulta `(tipo_identificador_bien_id, valor)` con `UPDLOCK, HOLDLOCK`; no condiciona esa comprobación a `vigente_hasta`.
+Los intervalos son `[vigente_desde, vigente_hasta)`; `vigente_hasta NULL` identifica una fila abierta. Un Bien tiene como máximo un identificador abierto por Tipo y puede tener múltiples filas históricas. La aplicación permite adyacencia y huecos temporales, pero prohíbe solapamientos, inserciones en medio del historial y fechas efectivas futuras. Las filas históricas cerradas son inmutables; no hay DELETE funcional.
+
+Primera apertura: cuando no existe historial, inserta una fila abierta con `vigente_desde <=` instante actual y `vigente_hasta NULL`. Puede usar una fecha pasada para regularización inicial. Si existe historial pero no una fila abierta, la nueva apertura exige `vigente_desde >=` último `vigente_hasta` y `vigente_desde <=` instante actual.
+
+Cierre sin reemplazo: requiere fila abierta, su `row_version` vigente y `fecha_cierre > vigente_desde` y `fecha_cierre <=` instante actual. Solo actualiza `vigente_hasta`; no modifica valor, Tipo, Bien ni `vigente_desde`.
+
+Reemplazo: en una sola transacción cierra la fila abierta con `vigente_hasta = fecha_efectiva` e inserta una nueva fila abierta con el nuevo valor y `vigente_desde = fecha_efectiva`. Exige `fecha_efectiva > vigente_desde` anterior y `fecha_efectiva <=` instante actual. No se realiza `UPDATE identificador_bien SET valor = ...`.
+
+Para `GLOBAL`, el valor es único históricamente dentro de ese Tipo respecto de otro Bien: no puede haberse utilizado nunca en otro Bien aunque aquella vigencia haya terminado. Un valor GLOBAL histórico puede volver a usarse posteriormente en el mismo Bien. La aplicación normaliza el valor y, en la misma transacción de escritura, consulta `(tipo_identificador_bien_id, valor)` con `UPDLOCK, HOLDLOCK` usando `ix_identificador_bien_tipo_valor`; no filtra por `vigente_hasta` y rechaza únicamente una fila con `bien_tecnologico_id <>` Bien objetivo. No hay `UNIQUE` físico global.
+
+La normalización v1 retira whitespace de inicio y fin y rechaza el resultado vacío; preserva espacios internos, mayúsculas/minúsculas, acentos y demás caracteres. No convierte a uppercase ni colapsa espacios internos. La comparación SQL usa la collation efectiva de columna/base; el entorno DEV actual usa `Modern_Spanish_CI_AS` (case-insensitive y accent-sensitive), sin convertirlo en una regla institucional.
+
+Un TipoIdentificadorBien `INACTIVO` puede consultarse en historia y permite cerrar un identificador vigente existente, pero no puede utilizarse para una nueva apertura ni para el nuevo valor de un reemplazo. La inactivación no invalida historia existente.
+
+Para cierre y reemplazo, el `UPDATE` de la fila abierta usa `WHERE identificador_bien_id = ? AND row_version = ?`; cero filas actualizadas es conflicto HTTP `409`, con el patrón Base64URL de ROWVERSION de Inventario. Una apertura nueva no tiene rowVersion previo.
+
+La aplicación usa una única transacción. Para la cadena Bien+Tipo consulta `inv.identificador_bien WITH (UPDLOCK, HOLDLOCK)` por `bien_tecnologico_id` y `tipo_identificador_bien_id`, apoyada en `ix_identificador_bien_bien_tipo_desde`, y valida bajo ese lock fila abierta, último intervalo, solapamiento y fecha. Para GLOBAL consulta `inv.identificador_bien WITH (UPDLOCK, HOLDLOCK)` por Tipo+valor; HOLDLOCK se mantiene hasta commit. No se usan triggers, `sp_getapplock` ni UNIQUE global.
 
 ## 5. Responsabilidad formal e historia física
 
