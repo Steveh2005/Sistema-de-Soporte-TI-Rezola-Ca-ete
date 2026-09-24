@@ -35,7 +35,7 @@ referencias_externas conserva literalmente una o más referencias recibidas, sin
 
 SolicitudSoporte no tiene estado, prioridad ni responsable actual. RegistrarSolicitudSoporte crea atómicamente Solicitud, primera Incidencia, CambioEstado secuencia 1 REGISTRADA y Determinación CALCULADA. Una Solicitud persistida termina con al menos una Incidencia; se pueden agregar más después. No existe bandeja de solicitudes sin Incidencias ni DELETE funcional.
 
-La futura creación HTTP requiere soporte.solicitudes.crear Y soporte.incidencias.crear. No requiere soporte.incidencias.ajustar-prioridad ni soporte.incidencias.atender: la determinación inicial es efecto automático del dominio. Crear una Incidencia adicional sobre una Solicitud existente requiere solo soporte.incidencias.crear.
+La futura creación HTTP requiere soporte.solicitudes.crear Y soporte.incidencias.crear. No requiere soporte.incidencias.prioridad.ajustar ni soporte.incidencias.atender: la determinación inicial es efecto automático del dominio. Crear una Incidencia adicional sobre una Solicitud existente requiere solo soporte.incidencias.crear.
 
 La corrección usa ROWVERSION. Cambiar unidad_solicitante_id recalcula dentro de la misma transacción las prioridades de Incidencias no terminales; los otros campos no recalculan por sí mismos.
 
@@ -203,7 +203,7 @@ Cuando PATCH Solicitud cambia unidad_solicitante_id, el orden es Solicitud, Inci
 ## 8. Permisos funcionales
 
 - soporte.solicitudes.consultar, soporte.solicitudes.crear, soporte.solicitudes.actualizar.
-- soporte.incidencias.consultar, soporte.incidencias.crear, soporte.incidencias.actualizar, soporte.incidencias.cambiar-estado, soporte.incidencias.ajustar-prioridad.
+- soporte.incidencias.consultar, soporte.incidencias.crear, soporte.incidencias.actualizar, soporte.incidencias.estado.cambiar, soporte.incidencias.prioridad.ajustar.
 - soporte.clasificaciones.administrar.
 - prioridad.politicas.consultar, prioridad.politicas.administrar.
 
