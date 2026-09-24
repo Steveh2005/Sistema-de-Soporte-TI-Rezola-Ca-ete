@@ -12,7 +12,9 @@ const migrationIds = [
   '000360_seed_permisos_inventario_asignaciones_movimientos.sql',
   '000370_grant_inventory_assignment_movement_runtime_permissions.sql',
 ] as const;
-const rootMigrationsDirectory = resolve(process.cwd(), '../../database/migrations');
+// Resolve relative to this test rather than process.cwd(): Vitest may run from the
+// repository root or from apps/backend.
+const rootMigrationsDirectory = resolve(__dirname, '../../../database/migrations');
 
 function connectionConfig(prefix: 'MIGRATION_SQL' | 'SQL'): sql.config {
   return {
