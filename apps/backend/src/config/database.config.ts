@@ -35,6 +35,7 @@ export function createDatabaseOptions(environment: Environment): DataSourceOptio
     options: {
       encrypt: environment.SQL_ENCRYPT,
       trustServerCertificate: environment.SQL_TRUST_SERVER_CERTIFICATE,
+      useUTC: true,
     },
   };
 }
