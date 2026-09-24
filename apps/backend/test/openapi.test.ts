@@ -1,18 +1,24 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApplication } from '../src/bootstrap';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 describe('OpenAPI', () => {
   let app: INestApplication;
+  const previousNodeEnv = process.env.NODE_ENV;
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
+    vi.resetModules();
+    const { createApplication } = await import('../src/bootstrap');
     app = await createApplication();
     await app.init();
   });
 
-  afterAll(async () => app.close());
+  afterAll(async () => {
+    await app.close();
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+  });
 
   it('publica el documento en la ruta aprobada', async () => {
     const response = await request(app.getHttpServer()).get('/api/openapi.json').expect(200);
