@@ -60,4 +60,37 @@ describe('OpenAPI', () => {
     );
     expect(JSON.stringify(body.components.schemas)).not.toContain('Buffer');
   });
+
+  it('documenta los comandos combinados de Inventario', async () => {
+    const { body } = await request(app.getHttpServer()).get('/api/openapi.json').expect(200);
+    const paths = body.paths as Record<
+      string,
+      Record<string, { responses: Record<string, unknown> }>
+    >;
+    for (const path of [
+      '/api/v1/bienes-tecnologicos/{bienId}/movimientos/entregar',
+      '/api/v1/bienes-tecnologicos/{bienId}/movimientos/reasignar',
+    ])
+      expect(paths[path]?.post?.responses['201']).toBeDefined();
+    const schemas = body.components.schemas as Record<
+      string,
+      { properties?: Record<string, unknown> }
+    >;
+    expect(schemas.EntregarBienDto?.properties).toMatchObject({
+      modalidad: { enum: ['INDIVIDUAL', 'UNIDAD_ORGANIZACIONAL'] },
+      fechaEfectiva: { type: 'string', format: 'date-time' },
+    });
+    expect(schemas.ReasignarMovimientoBienDto?.properties).toMatchObject({
+      version: { type: 'string' },
+    });
+    expect(schemas.EntregarBienDto?.properties).not.toHaveProperty('secuencia');
+    expect(schemas.EntregarBienDto?.properties).not.toHaveProperty('unidadOrigenId');
+    expect(schemas.EntregarBienDto?.properties).not.toHaveProperty('ubicacionOrigenId');
+    expect(schemas.MovimientoAsignacionCommandResponseDto?.properties).toMatchObject({
+      asignacionId: { type: 'number' },
+      asignacionVersion: { type: 'string' },
+      movimientoId: { type: 'number' },
+      fechaEfectiva: { type: 'string', format: 'date-time' },
+    });
+  });
 });

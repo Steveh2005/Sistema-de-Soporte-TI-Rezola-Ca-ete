@@ -15,7 +15,10 @@ import {
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { CsrfGuard } from '../../seguridad/presentation/csrf.guard';
 import { PermissionGuard } from '../../seguridad/presentation/permission.guard';
-import { RequirePermission } from '../../seguridad/presentation/require-permission.decorator';
+import {
+  RequirePermission,
+  RequirePermissions,
+} from '../../seguridad/presentation/require-permission.decorator';
 import { SessionAuthGuard } from '../../seguridad/presentation/session-auth.guard';
 import { InventarioService } from '../application/inventario.service';
 import { IdentificadorBienService } from '../application/identificador-bien.service';
@@ -43,9 +46,12 @@ import {
   CerrarAsignacionBienDto,
   MovimientoBienCommandResponseDto,
   MovimientoCambiarAmbienteDto,
+  MovimientoAsignacionCommandResponseDto,
   MovimientoRegularizarDto,
   MovimientosBienResponseDto,
   ReasignarAsignacionBienDto,
+  EntregarBienDto,
+  ReasignarMovimientoBienDto,
 } from './inventario.dtos';
 import { InventarioExceptionFilter } from './inventario-exception.filter';
 
@@ -130,6 +136,25 @@ export class InventarioController {
     @Body() body: MovimientoCambiarAmbienteDto,
   ) {
     return this.asignacionesMovimientos.cambiarAmbiente(bienId, body);
+  }
+
+  @Post('bienes-tecnologicos/:bienId/movimientos/entregar')
+  @UseGuards(CsrfGuard)
+  @RequirePermissions('inventario.asignaciones.crear', 'inventario.movimientos.registrar')
+  @ApiCreatedResponse({ type: MovimientoAsignacionCommandResponseDto })
+  entregar(@Param('bienId', ParseIntPipe) bienId: number, @Body() body: EntregarBienDto) {
+    return this.asignacionesMovimientos.entregar(bienId, body);
+  }
+
+  @Post('bienes-tecnologicos/:bienId/movimientos/reasignar')
+  @UseGuards(CsrfGuard)
+  @RequirePermissions('inventario.asignaciones.actualizar', 'inventario.movimientos.registrar')
+  @ApiCreatedResponse({ type: MovimientoAsignacionCommandResponseDto })
+  reasignarMovimiento(
+    @Param('bienId', ParseIntPipe) bienId: number,
+    @Body() body: ReasignarMovimientoBienDto,
+  ) {
+    return this.asignacionesMovimientos.reasignarConMovimiento(bienId, body);
   }
   @Get('tipos-identificador-bien')
   @RequirePermission('inventario.identificadores.consultar')

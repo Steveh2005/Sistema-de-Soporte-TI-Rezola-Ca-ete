@@ -307,6 +307,36 @@ export class MovimientoCambiarAmbienteDto {
   @MaxLength(1000)
   observaciones?: string | null;
 }
+export class EntregarBienDto {
+  @ApiProperty({ enum: ['INDIVIDUAL', 'UNIDAD_ORGANIZACIONAL'] })
+  @IsIn(['INDIVIDUAL', 'UNIDAD_ORGANIZACIONAL'])
+  modalidad!: string;
+  @ApiProperty() @IsInt() @Min(1) unidadOrganizacionalId!: number;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsInt() @Min(1) personaId?: number | null;
+  @ApiProperty() @IsInt() @Min(1) ubicacionDestinoId!: number;
+  @ApiProperty({ format: 'date-time' }) @IsDateString() fechaEfectiva!: string;
+  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  observacionesAsignacion?: string | null;
+  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  motivo?: string | null;
+  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  observacionesMovimiento?: string | null;
+}
+export class ReasignarMovimientoBienDto extends EntregarBienDto {
+  @ApiProperty({ description: 'ROWVERSION opaca de la AsignacionBien vigente en Base64URL.' })
+  @IsString()
+  @IsNotEmpty()
+  version!: string;
+}
 export class ReferenciaAsignacionBienDto {
   @ApiProperty() unidadOrganizacionalId!: number;
   @ApiProperty() unidadNombre!: string;
@@ -357,5 +387,12 @@ export class MovimientosBienResponseDto {
 }
 export class MovimientoBienCommandResponseDto {
   @ApiProperty() movimientoId!: number;
+}
+export class MovimientoAsignacionCommandResponseDto {
+  @ApiProperty() asignacionId!: number;
+  @ApiProperty({ description: 'ROWVERSION opaca de la nueva AsignacionBien en Base64URL.' })
+  asignacionVersion!: string;
+  @ApiProperty() movimientoId!: number;
+  @ApiProperty({ format: 'date-time' }) fechaEfectiva!: string;
 }
 export { PaginationQueryDto };
