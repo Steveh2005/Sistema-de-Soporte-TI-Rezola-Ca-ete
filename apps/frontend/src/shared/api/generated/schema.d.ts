@@ -540,6 +540,166 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tipos-identificador-bien': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['InventarioController_tiposIdentificador'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bienes-tecnologicos/{bienId}/identificadores': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['InventarioController_historial'];
+    put?: never;
+    post: operations['InventarioController_abrir'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bienes-tecnologicos/{bienId}/identificadores/{identificadorId}/cerrar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['InventarioController_cerrar'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bienes-tecnologicos/{bienId}/identificadores/{identificadorId}/reemplazar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['InventarioController_reemplazar'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bienes-tecnologicos': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['InventarioController_list'];
+    put?: never;
+    post: operations['InventarioController_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bienes-tecnologicos/{bienId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['InventarioController_detail'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['InventarioController_update'];
+    trace?: never;
+  };
+  '/api/v1/tipos-elementos-tecnologicos': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['InventarioController_tipos'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/marcas': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['InventarioController_marcas'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/modelos-tecnologicos': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['InventarioController_modelos'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tipos-elementos-tecnologicos/{tipoId}/caracteristicas': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['InventarioController_configuracion'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -783,6 +943,204 @@ export interface components {
       version: string;
       nombre?: string;
       descripcion?: string | null;
+    };
+    TipoIdentificadorBienResponseDto: {
+      tipoIdentificadorBienId: number;
+      codigo: string;
+      nombre: string;
+      /** @enum {string} */
+      alcanceUnicidad: 'NINGUNA' | 'GLOBAL';
+      /** @enum {string} */
+      estado: 'ACTIVO' | 'INACTIVO';
+      /** @description ROWVERSION opaca codificada en Base64URL. */
+      version: string;
+    };
+    IdentificadorBienResponseDto: {
+      identificadorId: number;
+      tipoIdentificadorBienId: number;
+      tipoCodigo: string;
+      tipoNombre: string;
+      /** @enum {string} */
+      alcanceUnicidad: 'NINGUNA' | 'GLOBAL';
+      valor: string;
+      /** Format: date-time */
+      vigenteDesde: string;
+      /** Format: date-time */
+      vigenteHasta?: Record<string, never> | null;
+      /** @enum {string} */
+      tipoEstado: 'ACTIVO' | 'INACTIVO';
+      /** @description ROWVERSION opaca codificada en Base64URL. */
+      version: string;
+    };
+    AbrirIdentificadorDto: {
+      tipoIdentificadorBienId: number;
+      valor: string;
+      /** Format: date-time */
+      vigenteDesde: string;
+    };
+    IdentificadorBienCommandResponseDto: {
+      identificadorId: number;
+      /** Format: date-time */
+      vigenteHasta?: string;
+      /** @description ROWVERSION opaca codificada en Base64URL. */
+      version: string;
+    };
+    CerrarIdentificadorDto: {
+      /**
+       * @description ROWVERSION opaca en Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+      /** Format: date-time */
+      fechaCierre: string;
+    };
+    ReemplazarIdentificadorDto: {
+      /**
+       * @description ROWVERSION opaca en Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+      valor: string;
+      /** Format: date-time */
+      fechaEfectiva: string;
+    };
+    BienTecnologicoResumenResponseDto: {
+      bienId: number;
+      descripcionInstitucional: string;
+      /** @enum {string} */
+      condicion: 'OPERATIVO' | 'INOPERATIVO';
+      /** @enum {string} */
+      estadoTecnico: 'BUENO' | 'REGULAR' | 'MALO_POR_REPARAR' | 'MALO_PARA_BAJA';
+      /** @enum {string} */
+      estadoPatrimonial: 'ACTIVO' | 'BAJA_RECOMENDADA';
+      /** @enum {string} */
+      estadoValidacion: 'PENDIENTE_VALIDACION' | 'VALIDADO' | 'ANULADO';
+      tipoNombre: string;
+      marcaNombre: string | null;
+      modeloDenominacion: string | null;
+      /** @description ROWVERSION opaca Base64URL */
+      version: string;
+    };
+    BienesPageResponseDto: {
+      items: components['schemas']['BienTecnologicoResumenResponseDto'][];
+      pagination: components['schemas']['PaginationMetadataDto'];
+    };
+    CaracteristicaValorResponseDto: {
+      valorId: number;
+      caracteristicaId: number;
+      valor: string | number | boolean;
+      /** @description ROWVERSION opaca Base64URL */
+      version: string;
+    };
+    BienTecnologicoResponseDto: {
+      bienId: number;
+      tipoId: number;
+      marcaId: number | null;
+      modeloId: number | null;
+      descripcionInstitucional: string;
+      color: string | null;
+      /** Format: date */
+      fechaAdquisicion: string | null;
+      /** @enum {string} */
+      condicion: 'OPERATIVO' | 'INOPERATIVO';
+      /** @enum {string} */
+      estadoTecnico: 'BUENO' | 'REGULAR' | 'MALO_POR_REPARAR' | 'MALO_PARA_BAJA';
+      /** @enum {string} */
+      estadoPatrimonial: 'ACTIVO' | 'BAJA_RECOMENDADA';
+      /** @enum {string} */
+      estadoValidacion: 'PENDIENTE_VALIDACION' | 'VALIDADO' | 'ANULADO';
+      observaciones: string | null;
+      tipoNombre: string;
+      marcaNombre: string | null;
+      modeloDenominacion: string | null;
+      caracteristicas: components['schemas']['CaracteristicaValorResponseDto'][];
+      /** @description ROWVERSION opaca Base64URL */
+      version: string;
+    };
+    CaracteristicaValorDto: {
+      caracteristicaId: number;
+      valor: string | number | boolean;
+      /** @description ROWVERSION opaca del valor existente en Base64URL */
+      version?: string;
+    };
+    CrearBienDto: {
+      tipoId: number;
+      marcaId?: Record<string, never> | null;
+      modeloId?: Record<string, never> | null;
+      descripcionInstitucional: string;
+      color?: Record<string, never> | null;
+      /** Format: date */
+      fechaAdquisicion?: Record<string, never> | null;
+      /** @enum {string} */
+      condicion: 'OPERATIVO' | 'INOPERATIVO';
+      /** @enum {string} */
+      estadoTecnico: 'BUENO' | 'REGULAR' | 'MALO_POR_REPARAR' | 'MALO_PARA_BAJA';
+      /** @enum {string} */
+      estadoPatrimonial: 'ACTIVO' | 'BAJA_RECOMENDADA';
+      /**
+       * @default PENDIENTE_VALIDACION
+       * @enum {string}
+       */
+      estadoValidacion: 'PENDIENTE_VALIDACION' | 'VALIDADO' | 'ANULADO';
+      observaciones?: Record<string, never> | null;
+      caracteristicas?: components['schemas']['CaracteristicaValorDto'][];
+    };
+    ActualizarBienDto: {
+      /**
+       * @description ROWVERSION opaca en Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+      tipoId?: number;
+      marcaId?: Record<string, never> | null;
+      modeloId?: Record<string, never> | null;
+      descripcionInstitucional?: string;
+      color?: Record<string, never> | null;
+      /** Format: date */
+      fechaAdquisicion?: Record<string, never> | null;
+      /** @enum {string} */
+      condicion?: 'OPERATIVO' | 'INOPERATIVO';
+      /** @enum {string} */
+      estadoTecnico?: 'BUENO' | 'REGULAR' | 'MALO_POR_REPARAR' | 'MALO_PARA_BAJA';
+      /** @enum {string} */
+      estadoPatrimonial?: 'ACTIVO' | 'BAJA_RECOMENDADA';
+      /** @enum {string} */
+      estadoValidacion?: 'PENDIENTE_VALIDACION' | 'VALIDADO' | 'ANULADO';
+      observaciones?: Record<string, never> | null;
+      caracteristicas?: components['schemas']['CaracteristicaValorDto'][];
+    };
+    TipoElementoTecnologicoResponseDto: {
+      tipoId: number;
+      codigo: string;
+      nombre: string;
+    };
+    MarcaResponseDto: {
+      marcaId: number;
+      nombre: string;
+    };
+    ModeloTecnologicoResponseDto: {
+      modeloId: number;
+      tipoId: number;
+      marcaId: number;
+      denominacion: string;
+    };
+    OpcionCaracteristicaResponseDto: {
+      opcionId: number;
+      codigo: string;
+      nombre: string;
+    };
+    ConfiguracionCaracteristicaResponseDto: {
+      caracteristicaId: number;
+      codigo: string;
+      nombre: string;
+      /** @enum {string} */
+      tipoValor: 'TEXTO' | 'ENTERO' | 'DECIMAL' | 'BOOLEANO' | 'FECHA' | 'OPCION';
+      unidadMedidaId: number | null;
+      unidadMedidaCodigo: string | null;
+      unidadMedidaNombre: string | null;
+      esObligatoria: boolean;
+      orden: number;
+      opciones: components['schemas']['OpcionCaracteristicaResponseDto'][];
     };
   };
   responses: never;
@@ -2142,6 +2500,296 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+    };
+  };
+  InventarioController_tiposIdentificador: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TipoIdentificadorBienResponseDto'][];
+        };
+      };
+    };
+  };
+  InventarioController_historial: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IdentificadorBienResponseDto'][];
+        };
+      };
+    };
+  };
+  InventarioController_abrir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AbrirIdentificadorDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IdentificadorBienCommandResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_cerrar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+        identificadorId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CerrarIdentificadorDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IdentificadorBienCommandResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_reemplazar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+        identificadorId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReemplazarIdentificadorDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IdentificadorBienCommandResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_list: {
+    parameters: {
+      query?: {
+        page?: components['schemas']['Object'];
+        pageSize?: 10 | 25 | 50 | 100;
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BienesPageResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrearBienDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BienTecnologicoResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_detail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BienTecnologicoResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ActualizarBienDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BienTecnologicoResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_tipos: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TipoElementoTecnologicoResponseDto'][];
+        };
+      };
+    };
+  };
+  InventarioController_marcas: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MarcaResponseDto'][];
+        };
+      };
+    };
+  };
+  InventarioController_modelos: {
+    parameters: {
+      query?: {
+        tipoId?: number;
+        marcaId?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ModeloTecnologicoResponseDto'][];
+        };
+      };
+    };
+  };
+  InventarioController_configuracion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tipoId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ConfiguracionCaracteristicaResponseDto'][];
+        };
       };
     };
   };

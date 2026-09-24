@@ -15,6 +15,8 @@ const CatalogPage = lazy(() => import('../../features/organizacion/pages/catalog
 const PersonAssignmentsPage = lazy(
   () => import('../../features/organizacion/pages/person-assignments-page'),
 );
+const BienesPage = lazy(() => import('../../features/inventario/pages/bienes-page'));
+const BienDetailPage = lazy(() => import('../../features/inventario/pages/bien-detail-page'));
 const deferred = (element: React.ReactNode) => (
   <Suspense fallback={<CircularProgress aria-label="Cargando sección" />}>{element}</Suspense>
 );
@@ -30,6 +32,8 @@ export const router = createBrowserRouter([
         element: <AuthenticatedShell />,
         children: [
           { path: '/panel', element: <PanelPage /> },
+          { path: '/inventario/bienes', element: deferred(<BienesPage />) },
+          { path: '/inventario/bienes/:bienId', element: deferred(<BienDetailPage />) },
           { path: '/datos-maestros/organizacion', element: deferred(<OrganizationHomePage />) },
           {
             path: '/datos-maestros/organizacion/unidades',
