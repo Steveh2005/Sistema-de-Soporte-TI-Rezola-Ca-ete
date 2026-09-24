@@ -540,6 +540,134 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/bienes-tecnologicos/{bienId}/asignaciones': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['InventarioController_asignaciones'];
+    put?: never;
+    post: operations['InventarioController_crearAsignacion'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bienes-tecnologicos/{bienId}/asignaciones/{asignacionId}/cerrar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['InventarioController_cerrarAsignacion'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bienes-tecnologicos/{bienId}/asignaciones/{asignacionId}/reasignar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['InventarioController_reasignarAsignacion'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bienes-tecnologicos/{bienId}/movimientos': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['InventarioController_movimientos'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bienes-tecnologicos/{bienId}/movimientos/regularizar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['InventarioController_regularizar'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bienes-tecnologicos/{bienId}/movimientos/cambiar-ambiente': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['InventarioController_cambiarAmbiente'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bienes-tecnologicos/{bienId}/movimientos/entregar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['InventarioController_entregar'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bienes-tecnologicos/{bienId}/movimientos/reasignar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['InventarioController_reasignarMovimiento'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tipos-identificador-bien': {
     parameters: {
       query?: never;
@@ -943,6 +1071,141 @@ export interface components {
       version: string;
       nombre?: string;
       descripcion?: string | null;
+    };
+    AsignacionBienResponseDto: {
+      unidadOrganizacionalId: number;
+      unidadNombre: string;
+      personaId?: Record<string, never> | null;
+      personaNombre?: Record<string, never> | null;
+      asignacionId: number;
+      /** @enum {string} */
+      modalidad: 'INDIVIDUAL' | 'UNIDAD_ORGANIZACIONAL';
+      /** Format: date-time */
+      vigenteDesde: string;
+      /** Format: date-time */
+      vigenteHasta?: Record<string, never> | null;
+      observaciones?: Record<string, never> | null;
+      /** @description ROWVERSION opaca codificada en Base64URL. */
+      version: string;
+    };
+    AsignacionesBienResponseDto: {
+      actual?: components['schemas']['AsignacionBienResponseDto'] | null;
+      historial: components['schemas']['AsignacionBienResponseDto'][];
+    };
+    AsignacionBienDto: {
+      /** @enum {string} */
+      modalidad: 'INDIVIDUAL' | 'UNIDAD_ORGANIZACIONAL';
+      unidadOrganizacionalId: number;
+      personaId?: Record<string, never> | null;
+      /** Format: date-time */
+      vigenteDesde: string;
+      observaciones?: Record<string, never> | null;
+    };
+    AsignacionBienCommandResponseDto: {
+      asignacionId: number;
+      /** Format: date-time */
+      vigenteHasta?: string;
+      /** @description ROWVERSION opaca codificada en Base64URL. */
+      version: string;
+    };
+    CerrarAsignacionBienDto: {
+      /**
+       * @description ROWVERSION opaca en Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+      /** Format: date-time */
+      fechaCierre: string;
+    };
+    ReasignarAsignacionBienDto: {
+      /**
+       * @description ROWVERSION opaca en Base64URL
+       * @example AAAAAAAAAAE
+       */
+      version: string;
+      /** @enum {string} */
+      modalidad: 'INDIVIDUAL' | 'UNIDAD_ORGANIZACIONAL';
+      unidadOrganizacionalId: number;
+      personaId?: Record<string, never> | null;
+      /** Format: date-time */
+      fechaEfectiva: string;
+      observaciones?: Record<string, never> | null;
+    };
+    MovimientoBienResponseDto: {
+      unidadOrigenId?: Record<string, never> | null;
+      unidadOrigenNombre?: Record<string, never> | null;
+      ubicacionOrigenId?: Record<string, never> | null;
+      ubicacionOrigenNombre?: Record<string, never> | null;
+      unidadDestinoId: number;
+      unidadDestinoNombre: string;
+      ubicacionDestinoId: number;
+      ubicacionDestinoNombre: string;
+      movimientoId: number;
+      secuencia: number;
+      /** @enum {string} */
+      tipoMovimiento: 'REGULARIZACION_INICIAL' | 'CAMBIO_AMBIENTE';
+      /** Format: date-time */
+      fechaEfectiva: string;
+      /** Format: date-time */
+      fechaRegistro: string;
+      motivo?: Record<string, never> | null;
+      observaciones?: Record<string, never> | null;
+    };
+    MovimientosBienResponseDto: {
+      situacionActual?: components['schemas']['MovimientoBienResponseDto'] | null;
+      historial: components['schemas']['MovimientoBienResponseDto'][];
+    };
+    MovimientoRegularizarDto: {
+      unidadDestinoId: number;
+      ubicacionDestinoId: number;
+      /** Format: date-time */
+      fechaEfectiva: string;
+      motivo?: Record<string, never> | null;
+      observaciones?: Record<string, never> | null;
+    };
+    MovimientoBienCommandResponseDto: {
+      movimientoId: number;
+    };
+    MovimientoCambiarAmbienteDto: {
+      ubicacionDestinoId: number;
+      /** Format: date-time */
+      fechaEfectiva: string;
+      motivo?: Record<string, never> | null;
+      observaciones?: Record<string, never> | null;
+    };
+    EntregarBienDto: {
+      /** @enum {string} */
+      modalidad: 'INDIVIDUAL' | 'UNIDAD_ORGANIZACIONAL';
+      unidadOrganizacionalId: number;
+      personaId?: Record<string, never> | null;
+      ubicacionDestinoId: number;
+      /** Format: date-time */
+      fechaEfectiva: string;
+      observacionesAsignacion?: Record<string, never> | null;
+      motivo?: Record<string, never> | null;
+      observacionesMovimiento?: Record<string, never> | null;
+    };
+    MovimientoAsignacionCommandResponseDto: {
+      asignacionId: number;
+      /** @description ROWVERSION opaca de la nueva AsignacionBien en Base64URL. */
+      asignacionVersion: string;
+      movimientoId: number;
+      /** Format: date-time */
+      fechaEfectiva: string;
+    };
+    ReasignarMovimientoBienDto: {
+      /** @enum {string} */
+      modalidad: 'INDIVIDUAL' | 'UNIDAD_ORGANIZACIONAL';
+      unidadOrganizacionalId: number;
+      personaId?: Record<string, never> | null;
+      ubicacionDestinoId: number;
+      /** Format: date-time */
+      fechaEfectiva: string;
+      observacionesAsignacion?: Record<string, never> | null;
+      motivo?: Record<string, never> | null;
+      observacionesMovimiento?: Record<string, never> | null;
+      /** @description ROWVERSION opaca de la AsignacionBien vigente en Base64URL. */
+      version: string;
     };
     TipoIdentificadorBienResponseDto: {
       tipoIdentificadorBienId: number;
@@ -2500,6 +2763,225 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+    };
+  };
+  InventarioController_asignaciones: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AsignacionesBienResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_crearAsignacion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AsignacionBienDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AsignacionBienCommandResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_cerrarAsignacion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+        asignacionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CerrarAsignacionBienDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AsignacionBienCommandResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_reasignarAsignacion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+        asignacionId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReasignarAsignacionBienDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AsignacionBienCommandResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_movimientos: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MovimientosBienResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_regularizar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MovimientoRegularizarDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MovimientoBienCommandResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_cambiarAmbiente: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MovimientoCambiarAmbienteDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MovimientoBienCommandResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_entregar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EntregarBienDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MovimientoAsignacionCommandResponseDto'];
+        };
+      };
+    };
+  };
+  InventarioController_reasignarMovimiento: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bienId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReasignarMovimientoBienDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MovimientoAsignacionCommandResponseDto'];
+        };
       };
     };
   };
