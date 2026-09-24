@@ -6,6 +6,7 @@ import { decodeVersion, encodeVersion } from '../domain/inventario.values';
 import {
   AsignacionMovimientoRepository,
   type AsignacionFila,
+  type MovimientoFila,
   type NuevaAsignacion,
   type NuevoMovimiento,
 } from '../infrastructure/persistence/asignacion-movimiento.repository';
@@ -23,6 +24,15 @@ type MovimientoInput = {
   motivo?: string | null;
   observaciones?: string | null;
 };
+type ResponsabilidadInput = Omit<AsignacionInput, 'fecha'>;
+type EntregaInput = Omit<ResponsabilidadInput, 'observaciones'> & {
+  ubicacionDestinoId: number;
+  fechaEfectiva: string;
+  observacionesAsignacion?: string | null;
+  motivo?: string | null;
+  observacionesMovimiento?: string | null;
+};
+type ReasignacionConMovimientoInput = EntregaInput & { version: string };
 
 @Injectable()
 export class AsignacionMovimientoService {
@@ -153,6 +163,140 @@ export class AsignacionMovimientoService {
     return this.movimiento(bienId, input, 'CAMBIO_AMBIENTE');
   }
 
+  entregar(bienId: number, input: EntregaInput) {
+    return this.database.transaction(async (runner) => {
+      const movimientos = await this.repository.cadenaMovimiento(runner, bienId);
+      const asignaciones = await this.repository.cadenaAsignacion(runner, bienId);
+      await this.bien(runner, bienId);
+      const fecha = this.fecha(input.fechaEfectiva, new Date(), 'La fecha efectiva');
+      const ultimoMovimiento = this.ultimoMovimientoRequerido(movimientos);
+      if (asignaciones.some((fila) => fila.vigenteHasta === null))
+        throw this.conflicto('INVENTARIO_ASIGNACION_ABIERTA');
+      this.validarFechaMovimiento(fecha, ultimoMovimiento);
+      const ultimaCerrada = asignaciones.find((fila) => fila.vigenteHasta !== null);
+      if (ultimaCerrada?.vigenteHasta && fecha < new Date(ultimaCerrada.vigenteHasta))
+        throw this.regla(
+          'INVENTARIO_VIGENCIA_INVALIDA',
+          'La vigencia se insertarÃ­a dentro del historial.',
+        );
+      this.validarCambioFisico(
+        ultimoMovimiento,
+        input.unidadOrganizacionalId,
+        input.ubicacionDestinoId,
+      );
+      const responsabilidad = await this.validarResponsabilidad(
+        runner,
+        this.responsabilidadConMovimiento(input),
+        fecha,
+      );
+      await this.assertUbicacionActiva(runner, input.ubicacionDestinoId);
+      const asignacion = (
+        await this.repository.insertarAsignacion(runner, {
+          bienId,
+          ...responsabilidad,
+          fecha,
+        })
+      )[0];
+      if (!asignacion) throw new Error('No se obtuvo la AsignaciÃ³n creada.');
+      const movimiento = (
+        await this.repository.insertarMovimiento(runner, {
+          bienId,
+          secuencia: Number(ultimoMovimiento.secuencia) + 1,
+          tipo: 'ENTREGA',
+          fecha,
+          unidadOrigenId: ultimoMovimiento.unidadDestinoId,
+          ubicacionOrigenId: ultimoMovimiento.ubicacionDestinoId,
+          unidadDestinoId: responsabilidad.unidadId,
+          ubicacionDestinoId: input.ubicacionDestinoId,
+          motivo: input.motivo ?? null,
+          observaciones: input.observacionesMovimiento ?? null,
+        })
+      )[0];
+      if (!movimiento) throw new Error('No se obtuvo el Movimiento creado.');
+      return this.commandCombinado(
+        asignacion.asignacionId,
+        asignacion.rowVersion,
+        movimiento.movimientoId,
+        fecha,
+      );
+    });
+  }
+
+  reasignarConMovimiento(bienId: number, input: ReasignacionConMovimientoInput) {
+    return this.database.transaction(async (runner) => {
+      const movimientos = await this.repository.cadenaMovimiento(runner, bienId);
+      const asignaciones = await this.repository.cadenaAsignacion(runner, bienId);
+      await this.bien(runner, bienId);
+      const fecha = this.fecha(input.fechaEfectiva, new Date(), 'La fecha efectiva');
+      const ultimoMovimiento = this.ultimoMovimientoRequerido(movimientos);
+      const anterior = asignaciones.find((fila) => fila.vigenteHasta === null);
+      if (!anterior) throw this.conflicto('INVENTARIO_ASIGNACION_ACTUAL_REQUERIDA');
+      const requestedVersion = decodeVersion(input.version);
+      if (!Buffer.from(anterior.rowVersion).equals(requestedVersion))
+        throw this.conflicto('INVENTARIO_VERSION_CONFLICTO');
+      this.validarFechaMovimiento(fecha, ultimoMovimiento);
+      if (fecha <= new Date(anterior.vigenteDesde))
+        throw this.regla(
+          'INVENTARIO_VIGENCIA_INVALIDA',
+          'La fecha efectiva debe ser posterior al inicio.',
+        );
+      const responsabilidad = await this.validarResponsabilidad(
+        runner,
+        this.responsabilidadConMovimiento(input),
+        fecha,
+      );
+      if (this.mismaResponsabilidad(anterior, responsabilidad))
+        throw this.regla(
+          'INVENTARIO_RESPONSABILIDAD_SIN_CAMBIO',
+          'La responsabilidad debe cambiar.',
+        );
+      this.validarCambioFisico(
+        ultimoMovimiento,
+        responsabilidad.unidadId,
+        input.ubicacionDestinoId,
+      );
+      await this.assertUbicacionActiva(runner, input.ubicacionDestinoId);
+      const closed = (
+        await this.repository.cerrarAsignacion(
+          runner,
+          anterior.asignacionId,
+          fecha,
+          requestedVersion,
+        )
+      )[0];
+      if (!closed) throw this.conflicto('INVENTARIO_VERSION_CONFLICTO');
+      const asignacion = (
+        await this.repository.insertarAsignacion(runner, {
+          bienId,
+          ...responsabilidad,
+          fecha,
+        })
+      )[0];
+      if (!asignacion) throw new Error('No se obtuvo la AsignaciÃ³n creada.');
+      const movimiento = (
+        await this.repository.insertarMovimiento(runner, {
+          bienId,
+          secuencia: Number(ultimoMovimiento.secuencia) + 1,
+          tipo: 'REASIGNACION',
+          fecha,
+          unidadOrigenId: ultimoMovimiento.unidadDestinoId,
+          ubicacionOrigenId: ultimoMovimiento.ubicacionDestinoId,
+          unidadDestinoId: responsabilidad.unidadId,
+          ubicacionDestinoId: input.ubicacionDestinoId,
+          motivo: input.motivo ?? null,
+          observaciones: input.observacionesMovimiento ?? null,
+        })
+      )[0];
+      if (!movimiento) throw new Error('No se obtuvo el Movimiento creado.');
+      return this.commandCombinado(
+        asignacion.asignacionId,
+        asignacion.rowVersion,
+        movimiento.movimientoId,
+        fecha,
+      );
+    });
+  }
+
   private movimiento(
     bienId: number,
     input: MovimientoInput & { unidadDestinoId?: number },
@@ -224,7 +368,7 @@ export class AsignacionMovimientoService {
 
   private async validarResponsabilidad(
     runner: QueryRunner,
-    input: AsignacionInput,
+    input: ResponsabilidadInput,
     fecha: Date,
   ): Promise<Omit<NuevaAsignacion, 'bienId' | 'fecha'>> {
     const personaId = input.personaId ?? null;
@@ -302,6 +446,43 @@ export class AsignacionMovimientoService {
     );
   }
 
+  private responsabilidadConMovimiento(input: EntregaInput): ResponsabilidadInput {
+    const { observacionesAsignacion, ...responsabilidad } = input;
+    return observacionesAsignacion === undefined
+      ? responsabilidad
+      : { ...responsabilidad, observaciones: observacionesAsignacion };
+  }
+
+  private ultimoMovimientoRequerido(movimientos: MovimientoFila[]) {
+    const ultimo = movimientos[0];
+    if (!ultimo)
+      throw this.regla(
+        'INVENTARIO_HISTORIA_FISICA_NO_INICIALIZADA',
+        'La historia fÃ­sica debe inicializarse.',
+      );
+    return ultimo;
+  }
+
+  private validarFechaMovimiento(fecha: Date, ultimoMovimiento: MovimientoFila) {
+    if (fecha < new Date(ultimoMovimiento.fechaEfectiva))
+      throw this.regla(
+        'INVENTARIO_FECHA_EFECTIVA_INVALIDA',
+        'La fecha efectiva no puede ser anterior.',
+      );
+  }
+
+  private validarCambioFisico(
+    ultimoMovimiento: MovimientoFila,
+    unidadDestinoId: number,
+    ubicacionDestinoId: number,
+  ) {
+    if (
+      Number(ultimoMovimiento.unidadDestinoId) === unidadDestinoId &&
+      Number(ultimoMovimiento.ubicacionDestinoId) === ubicacionDestinoId
+    )
+      throw this.regla('INVENTARIO_UBICACION_SIN_CAMBIO', 'La ubicaciÃ³n debe cambiar.');
+  }
+
   private fecha(value: string, now: Date, subject: string) {
     const date = new Date(value);
     if (Number.isNaN(date.valueOf()) || date > now)
@@ -311,6 +492,20 @@ export class AsignacionMovimientoService {
 
   private commandAsignacion(asignacionId: number, rowVersion: Buffer) {
     return { asignacionId, version: encodeVersion(Buffer.from(rowVersion)) };
+  }
+
+  private commandCombinado(
+    asignacionId: number,
+    rowVersion: Buffer,
+    movimientoId: number,
+    fechaEfectiva: Date,
+  ) {
+    return {
+      asignacionId,
+      asignacionVersion: encodeVersion(Buffer.from(rowVersion)),
+      movimientoId,
+      fechaEfectiva: fechaEfectiva.toISOString(),
+    };
   }
 
   private mapAsignacion(fila: AsignacionFila) {

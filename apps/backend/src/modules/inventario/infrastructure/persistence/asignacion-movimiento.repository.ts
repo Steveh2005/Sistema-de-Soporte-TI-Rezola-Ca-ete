@@ -45,7 +45,7 @@ export interface NuevaAsignacion {
 export interface NuevoMovimiento {
   bienId: number;
   secuencia: number;
-  tipo: 'REGULARIZACION_INICIAL' | 'CAMBIO_AMBIENTE';
+  tipo: 'REGULARIZACION_INICIAL' | 'CAMBIO_AMBIENTE' | 'ENTREGA' | 'REASIGNACION';
   fecha: Date;
   unidadOrigenId: number | null;
   ubicacionOrigenId: number | null;

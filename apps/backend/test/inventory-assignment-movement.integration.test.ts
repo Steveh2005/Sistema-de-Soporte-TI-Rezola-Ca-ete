@@ -34,6 +34,20 @@ integration('Inventario Asignaciones y Movimientos simples con SQL Server', () =
   const past = (seconds: number) =>
     new Date(Math.floor((Date.now() - seconds * 1000) / 1000) * 1000).toISOString();
 
+  async function crearBien(sufijo: string) {
+    const result = await pool
+      .request()
+      .input('descripcion', sql.NVarChar(500), `${tag} ${sufijo}`)
+      .input('tipo', sql.VarChar(100), tag).query(`
+        INSERT inv.bien_tecnologico
+          (tipo_elemento_tecnologico_id, descripcion_institucional, condicion, estado_tecnico, estado_patrimonial)
+        SELECT tipo_elemento_tecnologico_id, @descripcion, 'OPERATIVO', 'BUENO', 'ACTIVO'
+        FROM inv.tipo_elemento_tecnologico WHERE codigo=@tipo;
+        SELECT SCOPE_IDENTITY() AS bienId;
+      `);
+    return Number((result.recordset[0] as { bienId: number }).bienId);
+  }
+
   beforeAll(async () => {
     expect(process.env.SQL_DATABASE).toBe('REZOLA_SOPORTE_TI_DEV');
     pool = await new sql.ConnectionPool({
@@ -337,5 +351,308 @@ integration('Inventario Asignaciones y Movimientos simples con SQL Server', () =
         rows.recordset[index - 1].ubicacionDestinoId,
       );
     }
+  }, 30_000);
+
+  it('ENTREGA crea responsabilidad y movimiento encadenados con el mismo instante', async () => {
+    const bienId = await crearBien('entrega combinada');
+    const inicio = past(600);
+    const entrega = past(480);
+    await service.regularizar(bienId, {
+      unidadDestinoId: fixture.unidadId,
+      ubicacionDestinoId: fixture.ubicacionAId,
+      fechaEfectiva: inicio,
+    });
+    const result = await service.entregar(bienId, {
+      modalidad: 'UNIDAD_ORGANIZACIONAL',
+      unidadOrganizacionalId: fixture.unidadBId,
+      ubicacionDestinoId: fixture.ubicacionBId,
+      fechaEfectiva: entrega,
+    });
+    expect(result).toMatchObject({
+      asignacionId: expect.any(Number),
+      movimientoId: expect.any(Number),
+    });
+    expect(result.fechaEfectiva).toBe(new Date(entrega).toISOString());
+    const persisted = await pool.request().input('bien', sql.Int, bienId).query(`
+      SELECT asignacion_bien_id AS asignacionId, unidad_organizacional_id AS unidadId,
+             persona_id AS personaId, vigente_desde AS vigenteDesde, vigente_hasta AS vigenteHasta
+      FROM inv.asignacion_bien WHERE bien_tecnologico_id=@bien;
+      SELECT secuencia, tipo_movimiento AS tipoMovimiento, unidad_origen_id AS unidadOrigenId,
+             ubicacion_origen_id AS ubicacionOrigenId, unidad_destino_id AS unidadDestinoId,
+             ubicacion_destino_id AS ubicacionDestinoId, fecha_efectiva AS fechaEfectiva
+      FROM inv.movimiento_bien WHERE bien_tecnologico_id=@bien ORDER BY secuencia;
+    `);
+    const sets = persisted.recordsets as unknown as Array<Array<Record<string, unknown>>>;
+    const asignacion = sets[0]![0] as {
+      unidadId: number;
+      personaId: number | null;
+      vigenteDesde: Date;
+      vigenteHasta: Date | null;
+    };
+    const movimientos = sets[1] as Array<{
+      secuencia: number;
+      tipoMovimiento: string;
+      unidadOrigenId: number | null;
+      ubicacionOrigenId: number | null;
+      unidadDestinoId: number;
+      ubicacionDestinoId: number;
+      fechaEfectiva: Date;
+    }>;
+    expect(asignacion).toMatchObject({
+      unidadId: fixture.unidadBId,
+      personaId: null,
+      vigenteHasta: null,
+    });
+    expect(new Date(asignacion.vigenteDesde).getTime()).toBe(new Date(entrega).getTime());
+    expect(movimientos).toHaveLength(2);
+    expect(movimientos[1]).toMatchObject({
+      secuencia: 2,
+      tipoMovimiento: 'ENTREGA',
+      unidadOrigenId: fixture.unidadId,
+      ubicacionOrigenId: fixture.ubicacionAId,
+      unidadDestinoId: fixture.unidadBId,
+      ubicacionDestinoId: fixture.ubicacionBId,
+    });
+    expect(new Date(movimientos[1]!.fechaEfectiva).getTime()).toBe(new Date(entrega).getTime());
+  });
+
+  it('REASIGNACION combinada cierra, abre y mueve de forma atómica', async () => {
+    const bienId = await crearBien('reasignacion combinada');
+    const inicio = past(600);
+    const apertura = past(540);
+    const efectiva = past(480);
+    await service.regularizar(bienId, {
+      unidadDestinoId: fixture.unidadId,
+      ubicacionDestinoId: fixture.ubicacionAId,
+      fechaEfectiva: inicio,
+    });
+    const abierta = await service.abrir(bienId, {
+      modalidad: 'UNIDAD_ORGANIZACIONAL',
+      unidadOrganizacionalId: fixture.unidadId,
+      fecha: apertura,
+    });
+    const result = await service.reasignarConMovimiento(bienId, {
+      version: abierta.version,
+      modalidad: 'UNIDAD_ORGANIZACIONAL',
+      unidadOrganizacionalId: fixture.unidadBId,
+      ubicacionDestinoId: fixture.ubicacionBId,
+      fechaEfectiva: efectiva,
+    });
+    const persisted = await pool.request().input('bien', sql.Int, bienId).query(`
+      SELECT modalidad, unidad_organizacional_id AS unidadId, persona_id AS personaId,
+             vigente_desde AS vigenteDesde, vigente_hasta AS vigenteHasta
+      FROM inv.asignacion_bien WHERE bien_tecnologico_id=@bien ORDER BY vigente_desde;
+      SELECT secuencia, tipo_movimiento AS tipoMovimiento, unidad_origen_id AS unidadOrigenId,
+             ubicacion_origen_id AS ubicacionOrigenId, unidad_destino_id AS unidadDestinoId,
+             ubicacion_destino_id AS ubicacionDestinoId, fecha_efectiva AS fechaEfectiva
+      FROM inv.movimiento_bien WHERE bien_tecnologico_id=@bien ORDER BY secuencia;
+    `);
+    const sets = persisted.recordsets as unknown as Array<Array<Record<string, unknown>>>;
+    const asignaciones = sets[0] as Array<{
+      modalidad: string;
+      unidadId: number;
+      personaId: number | null;
+      vigenteDesde: Date;
+      vigenteHasta: Date | null;
+    }>;
+    const movimientos = sets[1] as Array<{
+      secuencia: number;
+      tipoMovimiento: string;
+      unidadOrigenId: number | null;
+      ubicacionOrigenId: number | null;
+      unidadDestinoId: number;
+      ubicacionDestinoId: number;
+      fechaEfectiva: Date;
+    }>;
+    expect(result.fechaEfectiva).toBe(new Date(efectiva).toISOString());
+    expect(asignaciones).toHaveLength(2);
+    expect(new Date(asignaciones[0]!.vigenteHasta!).getTime()).toBe(new Date(efectiva).getTime());
+    expect(asignaciones[1]).toMatchObject({
+      modalidad: 'UNIDAD_ORGANIZACIONAL',
+      unidadId: fixture.unidadBId,
+      personaId: null,
+      vigenteHasta: null,
+    });
+    expect(new Date(asignaciones[1]!.vigenteDesde).getTime()).toBe(new Date(efectiva).getTime());
+    expect(movimientos[1]).toMatchObject({
+      secuencia: 2,
+      tipoMovimiento: 'REASIGNACION',
+      unidadOrigenId: fixture.unidadId,
+      ubicacionOrigenId: fixture.ubicacionAId,
+      unidadDestinoId: fixture.unidadBId,
+      ubicacionDestinoId: fixture.ubicacionBId,
+    });
+    expect(new Date(movimientos[1]!.fechaEfectiva).getTime()).toBe(new Date(efectiva).getTime());
+  });
+
+  it('revierte REASIGNACION combinada con ROWVERSION obsoleta sin efectos parciales', async () => {
+    const bienId = await crearBien('reasignacion rollback');
+    await service.regularizar(bienId, {
+      unidadDestinoId: fixture.unidadId,
+      ubicacionDestinoId: fixture.ubicacionAId,
+      fechaEfectiva: past(600),
+    });
+    const abierta = await service.abrir(bienId, {
+      modalidad: 'UNIDAD_ORGANIZACIONAL',
+      unidadOrganizacionalId: fixture.unidadId,
+      fecha: past(540),
+    });
+    await pool
+      .request()
+      .input('id', sql.Int, abierta.asignacionId)
+      .query(
+        "UPDATE inv.asignacion_bien SET observaciones=N'concurrencia C2' WHERE asignacion_bien_id=@id;",
+      );
+    await expect(
+      service.reasignarConMovimiento(bienId, {
+        version: abierta.version,
+        modalidad: 'UNIDAD_ORGANIZACIONAL',
+        unidadOrganizacionalId: fixture.unidadBId,
+        ubicacionDestinoId: fixture.ubicacionBId,
+        fechaEfectiva: past(480),
+      }),
+    ).rejects.toMatchObject({ code: 'INVENTARIO_VERSION_CONFLICTO' });
+    const rows = await pool.request().input('bien', sql.Int, bienId).query(`
+      SELECT COUNT(*) AS abiertas FROM inv.asignacion_bien WHERE bien_tecnologico_id=@bien AND vigente_hasta IS NULL;
+      SELECT COUNT(*) AS total FROM inv.asignacion_bien WHERE bien_tecnologico_id=@bien;
+      SELECT COUNT(*) AS movimientos FROM inv.movimiento_bien WHERE bien_tecnologico_id=@bien;
+    `);
+    const rowSets = rows.recordsets as unknown as Array<
+      Array<{ abiertas?: number; total?: number; movimientos?: number }>
+    >;
+    expect(rowSets[0]![0]!.abiertas).toBe(1);
+    expect(rowSets[1]![0]!.total).toBe(1);
+    expect(rowSets[2]![0]!.movimientos).toBe(1);
+  });
+
+  it('serializa operaciones C2 y C1 sin deadlock ni historia inconsistente', async () => {
+    const entregaBienId = await crearBien('entrega concurrente');
+    await service.regularizar(entregaBienId, {
+      unidadDestinoId: fixture.unidadId,
+      ubicacionDestinoId: fixture.ubicacionAId,
+      fechaEfectiva: past(720),
+    });
+    const deliveries = await Promise.allSettled([
+      service.entregar(entregaBienId, {
+        modalidad: 'UNIDAD_ORGANIZACIONAL',
+        unidadOrganizacionalId: fixture.unidadBId,
+        ubicacionDestinoId: fixture.ubicacionBId,
+        fechaEfectiva: past(600),
+      }),
+      service.entregar(entregaBienId, {
+        modalidad: 'UNIDAD_ORGANIZACIONAL',
+        unidadOrganizacionalId: fixture.unidadBId,
+        ubicacionDestinoId: fixture.ubicacionBId,
+        fechaEfectiva: past(600),
+      }),
+    ]);
+    expect(deliveries.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    const deliveryRows = await pool
+      .request()
+      .input('bien', sql.Int, entregaBienId)
+      .query(
+        'SELECT COUNT(*) AS abiertas FROM inv.asignacion_bien WHERE bien_tecnologico_id=@bien AND vigente_hasta IS NULL; SELECT COUNT(*) AS movimientos FROM inv.movimiento_bien WHERE bien_tecnologico_id=@bien;',
+      );
+    const deliverySets = deliveryRows.recordsets as unknown as Array<
+      Array<{ abiertas?: number; movimientos?: number }>
+    >;
+    expect(deliverySets[0]![0]!.abiertas).toBe(1);
+    expect(deliverySets[1]![0]!.movimientos).toBe(2);
+
+    const movimientoBienId = await crearBien('entrega cambio ambiente');
+    await service.regularizar(movimientoBienId, {
+      unidadDestinoId: fixture.unidadId,
+      ubicacionDestinoId: fixture.ubicacionAId,
+      fechaEfectiva: past(720),
+    });
+    const mixed = await Promise.allSettled([
+      service.entregar(movimientoBienId, {
+        modalidad: 'UNIDAD_ORGANIZACIONAL',
+        unidadOrganizacionalId: fixture.unidadBId,
+        ubicacionDestinoId: fixture.ubicacionBId,
+        fechaEfectiva: past(600),
+      }),
+      service.cambiarAmbiente(movimientoBienId, {
+        ubicacionDestinoId: fixture.ubicacionCId,
+        fechaEfectiva: past(600),
+      }),
+    ]);
+    expect(mixed.filter((result) => result.status === 'fulfilled')).toHaveLength(2);
+    const movementRows = await pool
+      .request()
+      .input('bien', sql.Int, movimientoBienId)
+      .query(
+        'SELECT secuencia,unidad_origen_id AS unidadOrigenId,unidad_destino_id AS unidadDestinoId,ubicacion_origen_id AS ubicacionOrigenId,ubicacion_destino_id AS ubicacionDestinoId FROM inv.movimiento_bien WHERE bien_tecnologico_id=@bien ORDER BY secuencia;',
+      );
+    for (let index = 1; index < movementRows.recordset.length; index += 1) {
+      expect(movementRows.recordset[index].unidadOrigenId).toBe(
+        movementRows.recordset[index - 1].unidadDestinoId,
+      );
+      expect(movementRows.recordset[index].ubicacionOrigenId).toBe(
+        movementRows.recordset[index - 1].ubicacionDestinoId,
+      );
+    }
+
+    const reasignacionBienId = await crearBien('reasignacion concurrente');
+    await service.regularizar(reasignacionBienId, {
+      unidadDestinoId: fixture.unidadId,
+      ubicacionDestinoId: fixture.ubicacionAId,
+      fechaEfectiva: past(720),
+    });
+    const abierta = await service.abrir(reasignacionBienId, {
+      modalidad: 'UNIDAD_ORGANIZACIONAL',
+      unidadOrganizacionalId: fixture.unidadId,
+      fecha: past(660),
+    });
+    const reassignmentInput = {
+      version: abierta.version,
+      modalidad: 'UNIDAD_ORGANIZACIONAL',
+      unidadOrganizacionalId: fixture.unidadBId,
+      ubicacionDestinoId: fixture.ubicacionBId,
+      fechaEfectiva: past(600),
+    };
+    const combined = await Promise.allSettled([
+      service.reasignarConMovimiento(reasignacionBienId, reassignmentInput),
+      service.reasignarConMovimiento(reasignacionBienId, reassignmentInput),
+    ]);
+    expect(combined.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    const combinedFailure = combined.find((result) => result.status === 'rejected');
+    expect(combinedFailure).toMatchObject({ reason: { code: 'INVENTARIO_VERSION_CONFLICTO' } });
+
+    const formalBienId = await crearBien('formal concurrente');
+    await service.regularizar(formalBienId, {
+      unidadDestinoId: fixture.unidadId,
+      ubicacionDestinoId: fixture.ubicacionAId,
+      fechaEfectiva: past(720),
+    });
+    const formalAbierta = await service.abrir(formalBienId, {
+      modalidad: 'UNIDAD_ORGANIZACIONAL',
+      unidadOrganizacionalId: fixture.unidadId,
+      fecha: past(660),
+    });
+    const formalRace = await Promise.allSettled([
+      service.reasignarConMovimiento(formalBienId, {
+        version: formalAbierta.version,
+        modalidad: 'UNIDAD_ORGANIZACIONAL',
+        unidadOrganizacionalId: fixture.unidadBId,
+        ubicacionDestinoId: fixture.ubicacionBId,
+        fechaEfectiva: past(600),
+      }),
+      service.reasignar(formalBienId, formalAbierta.asignacionId, {
+        version: formalAbierta.version,
+        modalidad: 'UNIDAD_ORGANIZACIONAL',
+        unidadOrganizacionalId: fixture.unidadBId,
+        fecha: past(600),
+      }),
+    ]);
+    expect(formalRace.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(formalRace.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    const formalRows = await pool
+      .request()
+      .input('bien', sql.Int, formalBienId)
+      .query(
+        'SELECT COUNT(*) AS abiertas FROM inv.asignacion_bien WHERE bien_tecnologico_id=@bien AND vigente_hasta IS NULL;',
+      );
+    expect(formalRows.recordset[0]!.abiertas).toBe(1);
   }, 30_000);
 });

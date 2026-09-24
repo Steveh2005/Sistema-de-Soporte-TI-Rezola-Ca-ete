@@ -24,6 +24,14 @@ const movement = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const entrega = (overrides: Record<string, unknown> = {}) => ({
+  modalidad: 'UNIDAD_ORGANIZACIONAL',
+  unidadOrganizacionalId: 21,
+  ubicacionDestinoId: 31,
+  fechaEfectiva: now(),
+  ...overrides,
+});
+
 function createService(overrides: Record<string, unknown> = {}) {
   const repository = {
     asignaciones: vi.fn().mockResolvedValue([]),
@@ -189,6 +197,197 @@ describe('Asignaciones y Movimientos simples de Inventario', () => {
         ubicacionDestinoId: 30,
         fechaEfectiva: new Date(Date.now() + 60_000).toISOString(),
       }),
+    ).rejects.toMatchObject({ code: 'INVENTARIO_VIGENCIA_INVALIDA' });
+  });
+
+  it('entrega con locks Movimiento-Asignación, deriva cadena y devuelve el comando combinado', async () => {
+    const order: string[] = [];
+    const { repository, service } = createService({
+      cadenaMovimiento: vi.fn().mockImplementation(async () => {
+        order.push('movimiento');
+        return [movement()];
+      }),
+      cadenaAsignacion: vi.fn().mockImplementation(async () => {
+        order.push('asignacion');
+        return [];
+      }),
+      insertarAsignacion: vi.fn().mockResolvedValue([{ asignacionId: 11, rowVersion: version }]),
+      insertarMovimiento: vi.fn().mockResolvedValue([{ movimientoId: 12 }]),
+    });
+    await expect(service.entregar(1, entrega())).resolves.toEqual({
+      asignacionId: 11,
+      asignacionVersion: 'AQEBAQEBAQE',
+      movimientoId: 12,
+      fechaEfectiva: expect.any(String),
+    });
+    expect(order).toEqual(['movimiento', 'asignacion']);
+    expect(repository.insertarAsignacion).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ bienId: 1, unidadId: 21 }),
+    );
+    expect(repository.insertarMovimiento).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        secuencia: 2,
+        tipo: 'ENTREGA',
+        unidadOrigenId: 20,
+        ubicacionOrigenId: 30,
+        unidadDestinoId: 21,
+        ubicacionDestinoId: 31,
+      }),
+    );
+  });
+
+  it('valida las precondiciones de ENTREGA y la pertenencia Persona-Unidad', async () => {
+    const noHistory = createService();
+    await expect(noHistory.service.entregar(1, entrega())).rejects.toMatchObject({
+      code: 'INVENTARIO_HISTORIA_FISICA_NO_INICIALIZADA',
+    });
+    const open = createService({
+      cadenaMovimiento: vi.fn().mockResolvedValue([movement()]),
+      cadenaAsignacion: vi.fn().mockResolvedValue([assignment()]),
+    });
+    await expect(open.service.entregar(1, entrega())).rejects.toMatchObject({
+      code: 'INVENTARIO_ASIGNACION_ABIERTA',
+    });
+    const unchanged = createService({ cadenaMovimiento: vi.fn().mockResolvedValue([movement()]) });
+    await expect(
+      unchanged.service.entregar(
+        1,
+        entrega({ unidadOrganizacionalId: 20, ubicacionDestinoId: 30 }),
+      ),
+    ).rejects.toMatchObject({ code: 'INVENTARIO_UBICACION_SIN_CAMBIO' });
+    const middle = createService({
+      cadenaMovimiento: vi.fn().mockResolvedValue([movement()]),
+      cadenaAsignacion: vi
+        .fn()
+        .mockResolvedValue([assignment({ vigenteHasta: new Date(Date.now() - 30_000) })]),
+    });
+    await expect(
+      middle.service.entregar(
+        1,
+        entrega({ fechaEfectiva: new Date(Date.now() - 60_000).toISOString() }),
+      ),
+    ).rejects.toMatchObject({ code: 'INVENTARIO_VIGENCIA_INVALIDA' });
+    const outside = createService({
+      cadenaMovimiento: vi.fn().mockResolvedValue([movement()]),
+      pertenecePersonaUnidad: vi.fn().mockResolvedValue([]),
+    });
+    await expect(
+      outside.service.entregar(1, entrega({ modalidad: 'INDIVIDUAL', personaId: 2 })),
+    ).rejects.toMatchObject({ code: 'INVENTARIO_PERSONA_FUERA_UNIDAD' });
+  });
+
+  it('reasigna con movimiento de forma atómica y conserva la misma fecha efectiva', async () => {
+    const effective = now();
+    const { repository, service } = createService({
+      cadenaMovimiento: vi.fn().mockResolvedValue([movement()]),
+      cadenaAsignacion: vi.fn().mockResolvedValue([assignment()]),
+      insertarAsignacion: vi.fn().mockResolvedValue([{ asignacionId: 11, rowVersion: version }]),
+      insertarMovimiento: vi.fn().mockResolvedValue([{ movimientoId: 12 }]),
+    });
+    await expect(
+      service.reasignarConMovimiento(1, {
+        ...entrega({ fechaEfectiva: effective }),
+        version: 'AQEBAQEBAQE',
+      }),
+    ).resolves.toMatchObject({
+      asignacionId: 11,
+      asignacionVersion: 'AQEBAQEBAQE',
+      movimientoId: 12,
+      fechaEfectiva: new Date(effective).toISOString(),
+    });
+    expect(repository.cerrarAsignacion).toHaveBeenCalledWith({}, 10, new Date(effective), version);
+    expect(repository.insertarMovimiento).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        tipo: 'REASIGNACION',
+        secuencia: 2,
+        unidadOrigenId: 20,
+        ubicacionOrigenId: 30,
+        unidadDestinoId: 21,
+        ubicacionDestinoId: 31,
+        fecha: new Date(effective),
+      }),
+    );
+  });
+
+  it('prioriza ROWVERSION obsoleta antes de validar cambios de la reasignación combinada', async () => {
+    const { repository, service } = createService({
+      cadenaMovimiento: vi.fn().mockResolvedValue([movement()]),
+      cadenaAsignacion: vi.fn().mockResolvedValue([assignment()]),
+    });
+    await expect(
+      service.reasignarConMovimiento(1, {
+        ...entrega({ unidadOrganizacionalId: 20, ubicacionDestinoId: 30 }),
+        version: 'AgICAgICAgI',
+      }),
+    ).rejects.toMatchObject({ code: 'INVENTARIO_VERSION_CONFLICTO' });
+    expect(repository.unidadActiva).not.toHaveBeenCalled();
+    expect(repository.cerrarAsignacion).not.toHaveBeenCalled();
+    expect(repository.insertarMovimiento).not.toHaveBeenCalled();
+  });
+
+  it('valida ausencia de asignación actual, cambios y fechas de REASIGNACION', async () => {
+    const noCurrent = createService({ cadenaMovimiento: vi.fn().mockResolvedValue([movement()]) });
+    await expect(
+      noCurrent.service.reasignarConMovimiento(1, { ...entrega(), version: 'AQEBAQEBAQE' }),
+    ).rejects.toMatchObject({ code: 'INVENTARIO_ASIGNACION_ACTUAL_REQUERIDA' });
+    const sameResponsibility = createService({
+      cadenaMovimiento: vi.fn().mockResolvedValue([movement()]),
+      cadenaAsignacion: vi.fn().mockResolvedValue([assignment()]),
+    });
+    await expect(
+      sameResponsibility.service.reasignarConMovimiento(1, {
+        ...entrega({ unidadOrganizacionalId: 20, ubicacionDestinoId: 31 }),
+        version: 'AQEBAQEBAQE',
+      }),
+    ).rejects.toMatchObject({ code: 'INVENTARIO_RESPONSABILIDAD_SIN_CAMBIO' });
+    const samePhysical = createService({
+      cadenaMovimiento: vi.fn().mockResolvedValue([movement()]),
+      cadenaAsignacion: vi.fn().mockResolvedValue([assignment()]),
+    });
+    await expect(
+      samePhysical.service.reasignarConMovimiento(1, {
+        ...entrega({
+          unidadOrganizacionalId: 20,
+          modalidad: 'INDIVIDUAL',
+          personaId: 2,
+          ubicacionDestinoId: 30,
+        }),
+        version: 'AQEBAQEBAQE',
+      }),
+    ).rejects.toMatchObject({ code: 'INVENTARIO_UBICACION_SIN_CAMBIO' });
+    const oldMovement = createService({
+      cadenaMovimiento: vi
+        .fn()
+        .mockResolvedValue([movement({ fechaEfectiva: new Date(Date.now() - 30_000) })]),
+      cadenaAsignacion: vi.fn().mockResolvedValue([assignment()]),
+    });
+    await expect(
+      oldMovement.service.reasignarConMovimiento(1, {
+        ...entrega({ fechaEfectiva: new Date(Date.now() - 60_000).toISOString() }),
+        version: 'AQEBAQEBAQE',
+      }),
+    ).rejects.toMatchObject({ code: 'INVENTARIO_FECHA_EFECTIVA_INVALIDA' });
+  });
+
+  it('admite igualdad con el último Movimiento y rechaza fechas futuras en comandos C2', async () => {
+    const effective = new Date(Date.now() - 60_000);
+    const equal = createService({
+      cadenaMovimiento: vi.fn().mockResolvedValue([movement({ fechaEfectiva: effective })]),
+      insertarAsignacion: vi.fn().mockResolvedValue([{ asignacionId: 11, rowVersion: version }]),
+      insertarMovimiento: vi.fn().mockResolvedValue([{ movimientoId: 12 }]),
+    });
+    await expect(
+      equal.service.entregar(1, entrega({ fechaEfectiva: effective.toISOString() })),
+    ).resolves.toMatchObject({ movimientoId: 12, fechaEfectiva: effective.toISOString() });
+    const future = createService({ cadenaMovimiento: vi.fn().mockResolvedValue([movement()]) });
+    await expect(
+      future.service.entregar(
+        1,
+        entrega({ fechaEfectiva: new Date(Date.now() + 60_000).toISOString() }),
+      ),
     ).rejects.toMatchObject({ code: 'INVENTARIO_VIGENCIA_INVALIDA' });
   });
 });
