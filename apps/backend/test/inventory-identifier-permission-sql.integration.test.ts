@@ -146,8 +146,8 @@ integration('permisos funcionales y runtime de Identificadores de Inventario', (
       identificadorInsert: 1,
       identificadorUpdate: 1,
       identificadorDelete: 0,
-      asignacionSelect: 0,
-      movimientoSelect: 0,
+      asignacionSelect: 1,
+      movimientoSelect: 1,
     });
     await runtime
       .request()

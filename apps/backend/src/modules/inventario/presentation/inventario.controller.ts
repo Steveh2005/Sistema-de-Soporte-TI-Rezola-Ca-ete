@@ -19,6 +19,7 @@ import { RequirePermission } from '../../seguridad/presentation/require-permissi
 import { SessionAuthGuard } from '../../seguridad/presentation/session-auth.guard';
 import { InventarioService } from '../application/inventario.service';
 import { IdentificadorBienService } from '../application/identificador-bien.service';
+import { AsignacionMovimientoService } from '../application/asignacion-movimiento.service';
 import {
   ActualizarBienDto,
   BienesPageResponseDto,
@@ -36,6 +37,15 @@ import {
   IdentificadorBienResponseDto,
   ReemplazarIdentificadorDto,
   TipoIdentificadorBienResponseDto,
+  AsignacionBienDto,
+  AsignacionBienCommandResponseDto,
+  AsignacionesBienResponseDto,
+  CerrarAsignacionBienDto,
+  MovimientoBienCommandResponseDto,
+  MovimientoCambiarAmbienteDto,
+  MovimientoRegularizarDto,
+  MovimientosBienResponseDto,
+  ReasignarAsignacionBienDto,
 } from './inventario.dtos';
 import { InventarioExceptionFilter } from './inventario-exception.filter';
 
@@ -48,7 +58,79 @@ export class InventarioController {
   constructor(
     private readonly service: InventarioService,
     private readonly identificadores: IdentificadorBienService,
+    private readonly asignacionesMovimientos: AsignacionMovimientoService,
   ) {}
+  @Get('bienes-tecnologicos/:bienId/asignaciones')
+  @RequirePermission('inventario.asignaciones.consultar')
+  @ApiOkResponse({ type: AsignacionesBienResponseDto })
+  asignaciones(@Param('bienId', ParseIntPipe) bienId: number) {
+    return this.asignacionesMovimientos.asignaciones(bienId);
+  }
+
+  @Post('bienes-tecnologicos/:bienId/asignaciones')
+  @UseGuards(CsrfGuard)
+  @RequirePermission('inventario.asignaciones.crear')
+  @ApiCreatedResponse({ type: AsignacionBienCommandResponseDto })
+  crearAsignacion(@Param('bienId', ParseIntPipe) bienId: number, @Body() body: AsignacionBienDto) {
+    return this.asignacionesMovimientos.abrir(bienId, { ...body, fecha: body.vigenteDesde });
+  }
+
+  @Post('bienes-tecnologicos/:bienId/asignaciones/:asignacionId/cerrar')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard)
+  @RequirePermission('inventario.asignaciones.actualizar')
+  @ApiOkResponse({ type: AsignacionBienCommandResponseDto })
+  cerrarAsignacion(
+    @Param('bienId', ParseIntPipe) bienId: number,
+    @Param('asignacionId', ParseIntPipe) id: number,
+    @Body() body: CerrarAsignacionBienDto,
+  ) {
+    return this.asignacionesMovimientos.cerrar(bienId, id, body);
+  }
+
+  @Post('bienes-tecnologicos/:bienId/asignaciones/:asignacionId/reasignar')
+  @UseGuards(CsrfGuard)
+  @RequirePermission('inventario.asignaciones.actualizar')
+  @ApiCreatedResponse({ type: AsignacionBienCommandResponseDto })
+  reasignarAsignacion(
+    @Param('bienId', ParseIntPipe) bienId: number,
+    @Param('asignacionId', ParseIntPipe) id: number,
+    @Body() body: ReasignarAsignacionBienDto,
+  ) {
+    return this.asignacionesMovimientos.reasignar(bienId, id, {
+      ...body,
+      fecha: body.fechaEfectiva,
+    });
+  }
+
+  @Get('bienes-tecnologicos/:bienId/movimientos')
+  @RequirePermission('inventario.movimientos.consultar')
+  @ApiOkResponse({ type: MovimientosBienResponseDto })
+  movimientos(@Param('bienId', ParseIntPipe) bienId: number) {
+    return this.asignacionesMovimientos.movimientos(bienId);
+  }
+
+  @Post('bienes-tecnologicos/:bienId/movimientos/regularizar')
+  @UseGuards(CsrfGuard)
+  @RequirePermission('inventario.movimientos.registrar')
+  @ApiCreatedResponse({ type: MovimientoBienCommandResponseDto })
+  regularizar(
+    @Param('bienId', ParseIntPipe) bienId: number,
+    @Body() body: MovimientoRegularizarDto,
+  ) {
+    return this.asignacionesMovimientos.regularizar(bienId, body);
+  }
+
+  @Post('bienes-tecnologicos/:bienId/movimientos/cambiar-ambiente')
+  @UseGuards(CsrfGuard)
+  @RequirePermission('inventario.movimientos.registrar')
+  @ApiCreatedResponse({ type: MovimientoBienCommandResponseDto })
+  cambiarAmbiente(
+    @Param('bienId', ParseIntPipe) bienId: number,
+    @Body() body: MovimientoCambiarAmbienteDto,
+  ) {
+    return this.asignacionesMovimientos.cambiarAmbiente(bienId, body);
+  }
   @Get('tipos-identificador-bien')
   @RequirePermission('inventario.identificadores.consultar')
   @ApiOkResponse({ type: TipoIdentificadorBienResponseDto, isArray: true })

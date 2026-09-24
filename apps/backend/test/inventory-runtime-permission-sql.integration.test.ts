@@ -158,8 +158,8 @@ integration('permisos runtime de Bienes de Inventario', () => {
       bienDelete: 0,
       valorDelete: 0,
       identificadorSelect: 1,
-      asignacionSelect: 0,
-      movimientoSelect: 0,
+      asignacionSelect: 1,
+      movimientoSelect: 1,
     });
     await expect(
       runtime.request().query('DELETE TOP (0) FROM inv.bien_tecnologico;'),

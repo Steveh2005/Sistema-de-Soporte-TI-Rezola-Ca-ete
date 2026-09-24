@@ -12,6 +12,7 @@ const migrationIds = [
   '000360_seed_permisos_inventario_asignaciones_movimientos.sql',
   '000370_grant_inventory_assignment_movement_runtime_permissions.sql',
 ] as const;
+const rootMigrationsDirectory = resolve(process.cwd(), '../../database/migrations');
 
 function connectionConfig(prefix: 'MIGRATION_SQL' | 'SQL'): sql.config {
   return {
@@ -157,7 +158,7 @@ integration('permisos funcionales y runtime de Asignaciones y Movimientos de Inv
     `);
     expect(ledger.recordset.map((row) => row.migration_id)).toEqual(migrationIds);
     for (const row of ledger.recordset) {
-      const bytes = await readFile(resolve(process.cwd(), 'database/migrations', row.migration_id));
+      const bytes = await readFile(resolve(rootMigrationsDirectory, row.migration_id));
       expect(Buffer.from(row.checksum_sha256)).toEqual(createHash('sha256').update(bytes).digest());
     }
     const permissions = await runtime.request().query(`
