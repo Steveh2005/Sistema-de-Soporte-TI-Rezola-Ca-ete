@@ -140,20 +140,22 @@ Bien, secuencia, tipo cerrado, `fecha_efectiva`, `fecha_registro`, Unidad/Ubicac
 
 ## 5. Soporte y atención técnica
 
+La especificación detallada de Solicitudes, Incidencias, historiales y política de prioridad está en docs/19_ANEXO_FISICO_SOPORTE_PRIORIDAD.md.
+
 ### `sop.solicitud_soporte`
-Referencias externas opcionales, fecha recepción, asunto, descripción, Unidad solicitante, Persona solicitante opcional, remitente snapshot, observaciones, rowversion.
+Sin estado propio. Referencias externas opcionales, fecha recepción, asunto, descripción, Unidad solicitante, Persona solicitante opcional, remitente snapshot, observaciones, rowversion. Una Solicitud persistida tiene al menos una Incidencia creada atómicamente.
 
 ### `sop.clasificacion_incidencia`
 Código UNIQUE, nombre, descripción, estado, rowversion.
 
 ### `sop.incidencia`
-Código UNIQUE, Solicitud, Clasificación, Bien opcional, referencia original del bien reportado, problema, impacto, severidad, observaciones, rowversion. No guarda estado/prioridad actual.
+Código UNIQUE, Solicitud, Clasificación, Bien opcional, referencia original inmutable del bien reportado, problema, impacto BAJO/MEDIO/ALTO, severidad BAJA/MEDIA/ALTA, observaciones, rowversion. No guarda estado/prioridad/criticidad actual.
 
 ### `sop.determinacion_prioridad_incidencia`
-Incidencia, tipo `CALCULADA`/`AJUSTE_MANUAL`, snapshots criticidad/impacto/severidad/prioridad, Regla opcional condicionada, motivo ajuste, fecha.
+Incidencia más secuencia UNIQUE, tipo CALCULADA/AJUSTE_MANUAL, snapshots criticidad/impacto/severidad/prioridad, Regla condicionada, motivo ajuste, fecha. Es append-only y no tiene ROWVERSION.
 
 ### `sop.cambio_estado_incidencia`
-Incidencia + secuencia UNIQUE, estado anterior/nuevo, fecha, motivo, observaciones.
+Incidencia más secuencia UNIQUE, estado anterior/nuevo, fecha, motivo, observaciones. Es append-only y no tiene ROWVERSION; estado actual deriva de la mayor secuencia.
 
 ### `tec.atencion_tecnica`
 Bien obligatorio, Incidencia opcional pero coherente con Bien, secuencia por Incidencia, Persona elaboradora/confirmadora, estado `EN_ELABORACION`/`CONFIRMADA`/`ANULADA`, contexto de AsignacionBien o Unidad fallback justificada, ubicación de intervención, rowversion.
@@ -280,10 +282,10 @@ Interfaz, tipo `ESTATICA`/`DHCP`/`RESERVA_DHCP`, DirecciónIP/Pool/Subred condic
 `BIGINT IDENTITY`, fecha `DATETIME2(3)`, actor `CUENTA_USUARIO`/`SISTEMA`, Cuenta opcional condicionada, categoría, acción, tipo objeto, clave objeto nullable, resultado `EXITO`/`RECHAZADO`/`ERROR`, detalle, anteriores/nuevos/contexto técnico, `operacion_id UNIQUEIDENTIFIER` opcional.
 
 ### `cfg.politica_prioridad_incidencia`
-Código versión UNIQUE, nombre, descripción, estado `BORRADOR`/`ACTIVA`/`INACTIVA`, vigencia, observaciones, rowversion. No solapamiento de políticas activas.
+Código versión UNIQUE, nombre, descripción, estado BORRADOR/ACTIVA/INACTIVA, vigencia, observaciones, rowversion. Máximo una ACTIVA abierta y sin solapamiento de políticas activas; una ACTIVA es inmutable.
 
 ### `cfg.regla_politica_prioridad`
-Política, criticidad, impacto, severidad, prioridad resultante, rowversion. UNIQUE Política+Criticidad+Impacto+Severidad. Política completa: 27 reglas.
+Política, criticidad NORMAL/ALTA/CRITICA, impacto BAJO/MEDIO/ALTO, severidad BAJA/MEDIA/ALTA, prioridad resultante BAJA/MEDIA/ALTA/CRITICA, rowversion. UNIQUE Política+Criticidad+Impacto+Severidad. Política completa: 27 reglas.
 
 ## 11. Tablas técnicas fuera de las 70
 

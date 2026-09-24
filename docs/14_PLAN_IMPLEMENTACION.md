@@ -57,6 +57,8 @@ Tipos/Marca/Modelo/Características, Bienes, Identificadores, Asignaciones, Movi
 
 Solicitudes, Incidencias, historial de estados, Política 27 reglas, cálculo y ajuste manual.
 
+Secuencia: 4A especificación física; 4B schemas, migrations, permisos y grants; 4C Clasificaciones y Política/Reglas de Prioridad; 4D Incidencia, CambioEstado y cálculo/determinaciones; 4E SolicitudSoporte y alta atómica de primera Incidencia; 4F edición, IdentificarBien y ajuste manual; 4G HTTP, OpenAPI, concurrencia y regresión global.
+
 ## Fase 5 — Atención técnica
 
 AtencionTecnica, Mantenimiento, Evaluación, Causas y confirmaciones.

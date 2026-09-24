@@ -37,7 +37,7 @@
     },
     {
       "path": "docs/04_MODELO_FISICO_SQLSERVER.md",
-      "sha256": "eeb6e67c0a16a8e9755c1f0bdf89defba22a1a4a5470305da433c78d926d6bcc"
+      "sha256": "d5cdbb7bab0f98f788214d96295bcffed8339f154a7b0dbe1a148c8aab34cb8b"
     },
     {
       "path": "docs/05_REGLAS_INTEGRIDAD_BD.md",
@@ -61,7 +61,7 @@
     },
     {
       "path": "docs/10_SEGURIDAD_ROLES_PERMISOS.md",
-      "sha256": "7e9226e0c8610aec46e13c750589db8819b59c2429acd153c99cac2d76cee722"
+      "sha256": "d3ee9d62aa4a203b2649c70a8773a88b5ea8b348cd47d7181aed198f0f6b3010"
     },
     {
       "path": "docs/11_DOCUMENTOS_Y_FIRMA.md",
@@ -77,7 +77,7 @@
     },
     {
       "path": "docs/14_PLAN_IMPLEMENTACION.md",
-      "sha256": "164470bdd69b056f4e84310424922c9cbdf73f2fbff889f14150a8f0346c4d75"
+      "sha256": "5190c4a78664d263a66535c24124d64eecdbc0f6f71284e8f4e98afde4de4bf8"
     },
     {
       "path": "docs/15_ANEXO_FISICO_SEGURIDAD_AUTENTICACION.md",
@@ -94,6 +94,10 @@
     {
       "path": "docs/18_ANEXO_FISICO_INVENTARIO.md",
       "sha256": "4d16c22119fa632e240066f39c6fcfdba32b6c4b4936842c918720f8ad6a9a09"
+    },
+    {
+      "path": "docs/19_ANEXO_FISICO_SOPORTE_PRIORIDAD.md",
+      "sha256": "871d26c1ecc75db1077d252c4787b1c7b80ca43bd073f3fa34b1c2c66728d850"
     }
   ]
 }

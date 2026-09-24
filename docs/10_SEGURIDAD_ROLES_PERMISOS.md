@@ -99,7 +99,18 @@ Ejemplos:
 - `inventario.asignaciones.actualizar`: cierre de una asignación vigente o reasignación formal atómica que cierra la vigente y abre otra.
 - `inventario.movimientos.consultar`: consulta del estado físico actual e historial de movimientos de Bienes.
 - `inventario.movimientos.registrar`: registro append-only del siguiente movimiento físico de un Bien.
-- `soporte.incidencias.atender`
+- `soporte.solicitudes.consultar`: consulta de Solicitudes de Soporte.
+- `soporte.solicitudes.crear`: junto con `soporte.incidencias.crear`, registro atómico de Solicitud, primera Incidencia, estado inicial y prioridad calculada. La operación requiere ambos permisos (AND), no `soporte.incidencias.ajustar-prioridad` ni `soporte.incidencias.atender`.
+- `soporte.solicitudes.actualizar`: corrección de Solicitud; el cambio de Unidad recalcula prioridades no terminales.
+- `soporte.incidencias.consultar`: consulta de Incidencias e historiales derivados.
+- `soporte.incidencias.crear`: alta de Incidencias adicionales en una Solicitud; junto con `soporte.solicitudes.crear`, alta combinada de Solicitud.
+- `soporte.incidencias.actualizar`: corrección de campos editables e identificación de Bien bajo concurrencia.
+- `soporte.incidencias.cambiar-estado`: registro de una transición válida de estado.
+- `soporte.incidencias.ajustar-prioridad`: registro de ajuste manual de prioridad con motivo.
+- `soporte.clasificaciones.administrar`: administración de Clasificaciones de Incidencia.
+- `prioridad.politicas.consultar`: consulta de Políticas y Reglas de Prioridad.
+- `prioridad.politicas.administrar`: creación y edición de Borradores, Reglas y activación de Políticas.
+- `soporte.incidencias.atender`: reservado para la futura Atención Técnica de Fase 5; no autoriza operaciones de Fase 4.
 - `mantenimiento.confirmar`
 - `documentos.firmar`
 - `seguridad.usuarios.administrar`
