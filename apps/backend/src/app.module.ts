@@ -5,7 +5,9 @@ import { DatabaseModule } from './infrastructure/database/database.module';
 import { HealthModule } from './modules/health/health.module';
 import { OrganizacionModule } from './modules/organizacion/organizacion.module';
 import { InventarioModule } from './modules/inventario/inventario.module';
+import { PrioridadModule } from './modules/prioridad/prioridad.module';
 import { SeguridadModule } from './modules/seguridad/seguridad.module';
+import { SoporteModule } from './modules/soporte/soporte.module';
 
 @Module({
   imports: [
@@ -20,6 +22,8 @@ import { SeguridadModule } from './modules/seguridad/seguridad.module';
     SeguridadModule,
     OrganizacionModule,
     InventarioModule,
+    SoporteModule,
+    PrioridadModule,
   ],
 })
 export class AppModule {}
