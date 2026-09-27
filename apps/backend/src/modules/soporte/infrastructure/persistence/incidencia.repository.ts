@@ -110,6 +110,20 @@ export class IncidenciaRepository {
       [id],
     ) as Promise<IncidenciaFila[]>;
   }
+  actualizarImpactoSeveridad(
+    runner: QueryRunner,
+    id: number,
+    version: Buffer,
+    impacto: ImpactoIncidencia,
+    severidad: SeveridadIncidencia,
+  ) {
+    return runner.query(
+      `UPDATE sop.incidencia SET impacto=@2,severidad=@3
+       OUTPUT inserted.row_version AS rowVersion
+       WHERE incidencia_id=@0 AND row_version=@1;`,
+      [id, version, impacto, severidad],
+    ) as Promise<Array<{ rowVersion: Buffer }>>;
+  }
   cadenaEstados(runner: QueryRunner, id: number) {
     return runner.query(
       `${this.selectEstado} WITH (UPDLOCK,HOLDLOCK) WHERE incidencia_id=@0 ORDER BY secuencia DESC;`,

@@ -5,6 +5,7 @@ import { IncidenciaService } from '../src/modules/soporte/application/incidencia
 import { IncidenciaRepository } from '../src/modules/soporte/infrastructure/persistence/incidencia.repository';
 
 const version = Buffer.alloc(8, 1);
+const versionActualizada = Buffer.alloc(8, 2);
 const transaction = vi.fn(<T>(work: (runner: object) => Promise<T>) => work({}));
 const db = { transaction };
 
@@ -21,7 +22,16 @@ function services(overrides: Record<string, unknown> = {}) {
     unidadCriticidad: vi
       .fn()
       .mockResolvedValue([{ unidadId: 9, unidadPadreId: null, criticidadConfigurada: null }]),
-    bloquearIncidencia: vi.fn().mockResolvedValue([{ incidenciaId: 11 }]),
+    bloquearIncidencia: vi.fn().mockResolvedValue([
+      {
+        incidenciaId: 11,
+        solicitudSoporteId: 4,
+        impacto: 'BAJO',
+        severidad: 'BAJA',
+        rowVersion: version,
+      },
+    ]),
+    actualizarImpactoSeveridad: vi.fn().mockResolvedValue([{ rowVersion: versionActualizada }]),
     cadenaEstados: vi.fn().mockResolvedValue([{ secuencia: 1, estadoNuevo: 'REGISTRADA' }]),
     obtener: vi.fn().mockResolvedValue([{ incidenciaId: 11, rowVersion: version }]),
     estados: vi.fn().mockResolvedValue([]),
@@ -177,6 +187,63 @@ describe('Incidencia interna y determinacion calculada', () => {
         cadenaEstados: vi.fn().mockResolvedValue([{ secuencia: 2, estadoNuevo: 'EN_ATENCION' }]),
       }).service.cambiarEstado(11, 'RESUELTA', null, null, 1),
     ).rejects.toMatchObject({ code: 'SOPORTE_ESTADO_CONFLICTO', status: 409 });
+  });
+
+  it('actualiza impacto con una sola transaccion y CALCULADA usando el mismo runner', async () => {
+    const { repository, prioridad, service } = services();
+    transaction.mockClear();
+    await expect(
+      service.actualizarImpactoSeveridad(11, {
+        impacto: 'ALTO',
+        severidad: 'BAJA',
+        version: version.toString('base64url'),
+      }),
+    ).resolves.toEqual({ incidenciaId: 11, version: versionActualizada.toString('base64url') });
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(repository.bloquearIncidencia).toHaveBeenCalledWith({}, 11);
+    expect(repository.actualizarImpactoSeveridad).toHaveBeenCalledWith(
+      {},
+      11,
+      version,
+      'ALTO',
+      'BAJA',
+    );
+    expect(repository.cadenaDeterminaciones).toHaveBeenCalledWith({}, 11);
+    expect(repository.insertarDeterminacion).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ incidenciaId: 11, secuencia: 1, impactoSnapshot: 'ALTO' }),
+    );
+    expect(prioridad.resolverCalculada).toHaveBeenCalledWith({}, 'NORMAL', 'ALTO', 'BAJA');
+  });
+
+  it('acepta no-op con version vigente sin actualizar ni insertar CALCULADA', async () => {
+    const { repository, prioridad, service } = services();
+    await expect(
+      service.actualizarImpactoSeveridad(11, {
+        impacto: 'BAJO',
+        severidad: 'BAJA',
+        version: version.toString('base64url'),
+      }),
+    ).resolves.toEqual({ incidenciaId: 11, version: version.toString('base64url') });
+    expect(repository.actualizarImpactoSeveridad).not.toHaveBeenCalled();
+    expect(repository.insertarDeterminacion).not.toHaveBeenCalled();
+    expect(prioridad.resolverCalculada).not.toHaveBeenCalled();
+  });
+
+  it('rechaza una Incidencia terminal despues de validar ROWVERSION y antes de no-op', async () => {
+    const { repository, prioridad, service } = services({
+      cadenaEstados: vi.fn().mockResolvedValue([{ secuencia: 2, estadoNuevo: 'CERRADA' }]),
+    });
+    await expect(
+      service.actualizarImpactoSeveridad(11, {
+        impacto: 'BAJO',
+        severidad: 'BAJA',
+        version: version.toString('base64url'),
+      }),
+    ).rejects.toMatchObject({ code: 'SOPORTE_INCIDENCIA_TERMINAL_NO_EDITABLE', status: 409 });
+    expect(repository.actualizarImpactoSeveridad).not.toHaveBeenCalled();
+    expect(repository.insertarDeterminacion).not.toHaveBeenCalled();
+    expect(prioridad.resolverCalculada).not.toHaveBeenCalled();
   });
 });
 

@@ -380,6 +380,255 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     ]);
   }, 60_000);
 
+  it('actualiza impacto y severidad con CALCULADA, preserva no-op y rechaza terminales', async () => {
+    await limpiarTrabajo();
+    await completeAndActivate('F1');
+    const create = async (suffix: string) =>
+      incidencias.crearIncidenciaConCodigoAsignado({
+        solicitudSoporteId: solicitudId,
+        codigoAsignado: `${tag}_${suffix}`,
+        clasificacionIncidenciaId: clasificacionActivaId,
+        problema: 'Problema',
+        impacto: 'BAJO',
+        severidad: 'BAJA',
+      });
+    const actualizada = await create('F1_UPDATE');
+    const versionInicial = actualizada.version;
+    const impactoCambiado = await incidencias.actualizarImpactoSeveridad(actualizada.incidenciaId, {
+      impacto: 'MEDIO',
+      severidad: 'BAJA',
+      version: versionInicial,
+    });
+    const severidadCambiada = await incidencias.actualizarImpactoSeveridad(
+      actualizada.incidenciaId,
+      { impacto: 'MEDIO', severidad: 'ALTA', version: impactoCambiado.version },
+    );
+    const beforeNoOp = await pool.request().input('id', sql.Int, actualizada.incidenciaId).query(`
+      SELECT impacto,severidad,row_version AS rowVersion FROM sop.incidencia WHERE incidencia_id=@id;
+      SELECT COUNT(*) AS total FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id;
+    `);
+    const noOp = await incidencias.actualizarImpactoSeveridad(actualizada.incidenciaId, {
+      impacto: 'MEDIO',
+      severidad: 'ALTA',
+      version: severidadCambiada.version,
+    });
+    const afterNoOp = await pool.request().input('id', sql.Int, actualizada.incidenciaId).query(`
+      SELECT impacto,severidad,row_version AS rowVersion FROM sop.incidencia WHERE incidencia_id=@id;
+      SELECT COUNT(*) AS total FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id;
+      SELECT secuencia,impacto_snapshot AS impacto,severidad_snapshot AS severidad
+      FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id ORDER BY secuencia;
+    `);
+    const beforeNoOpSets = beforeNoOp.recordsets as unknown as Array<
+      Array<{ impacto?: string; severidad?: string; rowVersion?: Buffer; total?: number }>
+    >;
+    const afterNoOpSets = afterNoOp.recordsets as unknown as Array<
+      Array<{
+        impacto?: string;
+        severidad?: string;
+        rowVersion?: Buffer;
+        total?: number;
+        secuencia?: number;
+      }>
+    >;
+    expect(noOp).toEqual({
+      incidenciaId: actualizada.incidenciaId,
+      version: severidadCambiada.version,
+    });
+    expect(afterNoOpSets[0]![0]).toMatchObject({ impacto: 'MEDIO', severidad: 'ALTA' });
+    expect(Buffer.from(afterNoOpSets[0]![0]!.rowVersion!)).toEqual(
+      Buffer.from(beforeNoOpSets[0]![0]!.rowVersion!),
+    );
+    expect(afterNoOpSets[1]![0]!.total).toBe(beforeNoOpSets[1]![0]!.total);
+    expect(afterNoOpSets[2]).toEqual([
+      expect.objectContaining({ secuencia: 1, impacto: 'BAJO', severidad: 'BAJA' }),
+      expect.objectContaining({ secuencia: 2, impacto: 'MEDIO', severidad: 'BAJA' }),
+      expect.objectContaining({ secuencia: 3, impacto: 'MEDIO', severidad: 'ALTA' }),
+    ]);
+    await expect(
+      incidencias.actualizarImpactoSeveridad(actualizada.incidenciaId, {
+        impacto: 'MEDIO',
+        severidad: 'ALTA',
+        version: versionInicial,
+      }),
+    ).rejects.toMatchObject({ code: 'SOPORTE_INCIDENCIA_VERSION_CONFLICTO', status: 409 });
+
+    const cerrada = await create('F1_CLOSED');
+    await incidencias.cambiarEstado(cerrada.incidenciaId, 'EN_ATENCION', null, null, 1);
+    await incidencias.cambiarEstado(cerrada.incidenciaId, 'RESUELTA', null, null, 2);
+    await incidencias.cambiarEstado(cerrada.incidenciaId, 'CERRADA', null, null, 3);
+    const anulada = await create('F1_ANNULLED');
+    await incidencias.cambiarEstado(anulada.incidenciaId, 'ANULADA', 'motivo', null, 1);
+    for (const terminal of [cerrada, anulada]) {
+      const before = await pool.request().input('id', sql.Int, terminal.incidenciaId).query(`
+        SELECT impacto,severidad,row_version AS rowVersion FROM sop.incidencia WHERE incidencia_id=@id;
+        SELECT COUNT(*) AS total FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id;
+      `);
+      await expect(
+        incidencias.actualizarImpactoSeveridad(terminal.incidenciaId, {
+          impacto: 'ALTO',
+          severidad: 'ALTA',
+          version: terminal.version,
+        }),
+      ).rejects.toMatchObject({ code: 'SOPORTE_INCIDENCIA_TERMINAL_NO_EDITABLE', status: 409 });
+      const after = await pool.request().input('id', sql.Int, terminal.incidenciaId).query(`
+        SELECT impacto,severidad,row_version AS rowVersion FROM sop.incidencia WHERE incidencia_id=@id;
+        SELECT COUNT(*) AS total FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id;
+      `);
+      const beforeSets = before.recordsets as unknown as Array<
+        Array<{ impacto?: string; severidad?: string; rowVersion?: Buffer; total?: number }>
+      >;
+      const afterSets = after.recordsets as unknown as Array<
+        Array<{ impacto?: string; severidad?: string; rowVersion?: Buffer; total?: number }>
+      >;
+      expect(afterSets[0]![0]).toMatchObject(beforeSets[0]![0]!);
+      expect(Buffer.from(afterSets[0]![0]!.rowVersion!)).toEqual(
+        Buffer.from(beforeSets[0]![0]!.rowVersion!),
+      );
+      expect(afterSets[1]![0]!.total).toBe(beforeSets[1]![0]!.total);
+    }
+    await expect(
+      incidencias.actualizarImpactoSeveridad(cerrada.incidenciaId, {
+        impacto: 'BAJO',
+        severidad: 'BAJA',
+        version: versionInicial,
+      }),
+    ).rejects.toMatchObject({ code: 'SOPORTE_INCIDENCIA_VERSION_CONFLICTO', status: 409 });
+  }, 60_000);
+
+  it('revierte el cambio de impacto y severidad si falta Politica o Regla activa', async () => {
+    await limpiarTrabajo();
+    const politica = await completeAndActivate('F1_ROLLBACK');
+    const created = await incidencias.crearIncidenciaConCodigoAsignado({
+      solicitudSoporteId: solicitudId,
+      codigoAsignado: `${tag}_F1_ROLLBACK`,
+      clasificacionIncidenciaId: clasificacionActivaId,
+      problema: 'Problema',
+      impacto: 'BAJO',
+      severidad: 'BAJA',
+    });
+    const snapshot = async () => {
+      const result = await pool.request().input('id', sql.Int, created.incidenciaId).query(`
+        SELECT impacto,severidad,row_version AS rowVersion FROM sop.incidencia WHERE incidencia_id=@id;
+        SELECT COUNT(*) AS total FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id;
+      `);
+      return result.recordsets as unknown as Array<
+        Array<{ impacto?: string; severidad?: string; rowVersion?: Buffer; total?: number }>
+      >;
+    };
+    const beforeNoPolicy = await snapshot();
+    await pool.request().input('id', sql.Int, politica.politicaId).query(`
+      UPDATE cfg.politica_prioridad_incidencia
+      SET estado='INACTIVA',vigente_hasta=DATEADD(SECOND,1,vigente_desde)
+      WHERE politica_prioridad_incidencia_id=@id;
+    `);
+    await expect(
+      incidencias.actualizarImpactoSeveridad(created.incidenciaId, {
+        impacto: 'MEDIO',
+        severidad: 'BAJA',
+        version: created.version,
+      }),
+    ).rejects.toMatchObject({ code: 'PRIORIDAD_POLITICA_ACTIVA_REQUERIDA', status: 422 });
+    const afterNoPolicy = await snapshot();
+    expect(afterNoPolicy[0]![0]).toMatchObject(beforeNoPolicy[0]![0]!);
+    expect(Buffer.from(afterNoPolicy[0]![0]!.rowVersion!)).toEqual(
+      Buffer.from(beforeNoPolicy[0]![0]!.rowVersion!),
+    );
+    expect(afterNoPolicy[1]![0]!.total).toBe(beforeNoPolicy[1]![0]!.total);
+
+    const incompleta = await completeAndActivate('F1_MISSING_RULE');
+    const reglaEliminada = await pool.request().input('politica', sql.Int, incompleta.politicaId)
+      .query(`
+        DELETE FROM cfg.regla_politica_prioridad
+        WHERE politica_prioridad_incidencia_id=@politica
+          AND impacto='ALTO' AND severidad='ALTA';
+        SELECT COUNT(*) AS total FROM cfg.regla_politica_prioridad
+        WHERE politica_prioridad_incidencia_id=@politica
+          AND impacto='ALTO' AND severidad='ALTA';
+      `);
+    expect(Number(reglaEliminada.recordset[0]!.total)).toBe(0);
+    await expect(
+      incidencias.actualizarImpactoSeveridad(created.incidenciaId, {
+        impacto: 'ALTO',
+        severidad: 'ALTA',
+        version: created.version,
+      }),
+    ).rejects.toMatchObject({ code: 'PRIORIDAD_REGLA_ACTIVA_REQUERIDA', status: 422 });
+    const afterMissingRule = await snapshot();
+    expect(afterMissingRule[0]![0]).toMatchObject(beforeNoPolicy[0]![0]!);
+    expect(Buffer.from(afterMissingRule[0]![0]!.rowVersion!)).toEqual(
+      Buffer.from(beforeNoPolicy[0]![0]!.rowVersion!),
+    );
+    expect(afterMissingRule[1]![0]!.total).toBe(beforeNoPolicy[1]![0]!.total);
+  }, 60_000);
+
+  it('serializa cambios concurrentes de impacto y severidad con el mismo ROWVERSION', async () => {
+    await limpiarTrabajo();
+    await completeAndActivate('F1_CONCURRENCIA');
+    const created = await incidencias.crearIncidenciaConCodigoAsignado({
+      solicitudSoporteId: solicitudId,
+      codigoAsignado: `${tag}_F1_CONCURRENCIA`,
+      clasificacionIncidenciaId: clasificacionActivaId,
+      problema: 'Problema',
+      impacto: 'BAJO',
+      severidad: 'BAJA',
+    });
+    const results = await Promise.allSettled([
+      incidencias.actualizarImpactoSeveridad(created.incidenciaId, {
+        impacto: 'ALTO',
+        severidad: 'BAJA',
+        version: created.version,
+      }),
+      incidencias.actualizarImpactoSeveridad(created.incidenciaId, {
+        impacto: 'BAJO',
+        severidad: 'ALTA',
+        version: created.version,
+      }),
+    ]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    expect(results.find((result) => result.status === 'rejected')).toMatchObject({
+      reason: { code: 'SOPORTE_INCIDENCIA_VERSION_CONFLICTO', status: 409 },
+    });
+    const observed = await pool.request().input('id', sql.Int, created.incidenciaId).query(`
+      SELECT impacto,severidad,row_version AS rowVersion FROM sop.incidencia WHERE incidencia_id=@id;
+      SELECT secuencia,tipo,impacto_snapshot AS impacto,severidad_snapshot AS severidad
+      FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id ORDER BY secuencia;
+    `);
+    const sets = observed.recordsets as unknown as Array<
+      Array<{
+        impacto?: string;
+        severidad?: string;
+        rowVersion?: Buffer;
+        secuencia?: number;
+        tipo?: string;
+      }>
+    >;
+    expect(sets[0]![0]).not.toMatchObject({ impacto: 'BAJO', severidad: 'BAJA' });
+    expect([
+      { impacto: 'ALTO', severidad: 'BAJA' },
+      { impacto: 'BAJO', severidad: 'ALTA' },
+    ]).toContainEqual({
+      impacto: sets[0]![0]!.impacto,
+      severidad: sets[0]![0]!.severidad,
+    });
+    expect(Buffer.from(sets[0]![0]!.rowVersion!)).not.toEqual(
+      Buffer.from(created.version, 'base64url'),
+    );
+    expect(sets[1]).toEqual([
+      expect.objectContaining({
+        secuencia: 1,
+        tipo: 'CALCULADA',
+        impacto: 'BAJO',
+        severidad: 'BAJA',
+      }),
+      expect.objectContaining({ secuencia: 2, tipo: 'CALCULADA' }),
+    ]);
+    expect(sets[1]![1]).toMatchObject({
+      impacto: sets[0]![0]!.impacto,
+      severidad: sets[0]![0]!.severidad,
+    });
+  }, 60_000);
+
   it('serializa alta de Incidencia contra inactivacion de Clasificacion', async () => {
     await pool.request().input('tag', sql.VarChar(100), `${tag}%`).query(`
       DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo LIKE @tag;

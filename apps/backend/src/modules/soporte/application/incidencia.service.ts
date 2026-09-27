@@ -5,6 +5,8 @@ import { ResolucionPrioridadService } from '../../prioridad/application/resoluci
 import type { Criticidad } from '../../prioridad/domain/prioridad.values';
 import { SoporteError } from '../domain/soporte.errors';
 import {
+  decodeVersion,
+  encodeVersion,
   estadosIncidencia,
   impactosIncidencia,
   severidadesIncidencia,
@@ -29,6 +31,12 @@ export type CrearIncidenciaConCodigoAsignado = {
   impacto: ImpactoIncidencia;
   severidad: SeveridadIncidencia;
   observaciones?: string | null;
+};
+
+export type ActualizarImpactoSeveridadIncidencia = {
+  impacto: ImpactoIncidencia;
+  severidad: SeveridadIncidencia;
+  version: string;
 };
 
 @Injectable()
@@ -130,6 +138,59 @@ export class IncidenciaService {
         secuencia: ultimo.secuencia + 1,
         fecha: new Date(inserted.fecha).toISOString(),
       };
+    });
+  }
+
+  actualizarImpactoSeveridad(incidenciaId: number, input: ActualizarImpactoSeveridadIncidencia) {
+    return this.database.transaction(async (runner) => {
+      const incidencia = await this.incidenciaBloqueada(runner, incidenciaId);
+      const versionEsperada = decodeVersion(input.version);
+      if (!Buffer.from(incidencia.rowVersion).equals(versionEsperada))
+        throw this.error(
+          'SOPORTE_INCIDENCIA_VERSION_CONFLICTO',
+          'La Incidencia fue modificada por otra operacion.',
+          409,
+        );
+      const estados = await this.repository.cadenaEstados(runner, incidenciaId);
+      const estadoActual = estados[0]?.estadoNuevo;
+      if (estadoActual === 'CERRADA' || estadoActual === 'ANULADA')
+        throw this.error(
+          'SOPORTE_INCIDENCIA_TERMINAL_NO_EDITABLE',
+          'No se puede modificar el impacto o la severidad de una incidencia en estado terminal.',
+          409,
+        );
+      const impacto = this.impacto(input.impacto);
+      const severidad = this.severidad(input.severidad);
+      if (incidencia.impacto === impacto && incidencia.severidad === severidad)
+        return { incidenciaId, version: encodeVersion(Buffer.from(incidencia.rowVersion)) };
+      const changed = (
+        await this.repository.actualizarImpactoSeveridad(
+          runner,
+          incidenciaId,
+          versionEsperada,
+          impacto,
+          severidad,
+        )
+      )[0];
+      if (!changed)
+        throw this.error(
+          'SOPORTE_INCIDENCIA_VERSION_CONFLICTO',
+          'La Incidencia fue modificada por otra operacion.',
+          409,
+        );
+      const solicitud = (
+        await this.repository.bloquearSolicitud(runner, incidencia.solicitudSoporteId)
+      )[0];
+      if (!solicitud)
+        throw this.error('SOPORTE_SOLICITUD_NO_ENCONTRADA', 'La Solicitud no existe.', 404);
+      await this.insertarNuevaDeterminacionCalculada(
+        runner,
+        incidenciaId,
+        impacto,
+        severidad,
+        solicitud.unidadId,
+      );
+      return { incidenciaId, version: encodeVersion(Buffer.from(changed.rowVersion)) };
     });
   }
 
