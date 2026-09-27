@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const integration =
   process.env.INVENTORY_RUNTIME_PERMISSION_SQL_INTEGRATION === 'true' ? describe : describe.skip;
 const migrationId = '000330_grant_inventory_asset_runtime_permissions.sql';
+const migrationsDirectory = resolve(__dirname, '../../../database/migrations');
 
 function connectionConfig(prefix: 'MIGRATION_SQL' | 'SQL'): sql.config {
   return {
@@ -73,7 +74,7 @@ integration('permisos runtime de Bienes de Inventario', () => {
       SELECT checksum_sha256 FROM dbo.schema_migration WHERE migration_id = '${migrationId}';
     `);
     expect(ledger.recordset).toHaveLength(1);
-    const bytes = await readFile(resolve(process.cwd(), 'database/migrations', migrationId));
+    const bytes = await readFile(resolve(migrationsDirectory, migrationId));
     expect(Buffer.from(ledger.recordset[0].checksum_sha256)).toEqual(
       createHash('sha256').update(bytes).digest(),
     );

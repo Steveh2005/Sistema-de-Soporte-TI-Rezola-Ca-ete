@@ -10,6 +10,7 @@ const migrationIds = [
   '000340_seed_permisos_inventario_identificadores.sql',
   '000350_grant_inventory_identifier_runtime_permissions.sql',
 ] as const;
+const migrationsDirectory = resolve(__dirname, '../../../database/migrations');
 
 function connectionConfig(prefix: 'MIGRATION_SQL' | 'SQL'): sql.config {
   return {
@@ -127,7 +128,7 @@ integration('permisos funcionales y runtime de Identificadores de Inventario', (
     `);
     expect(ledger.recordset.map((row) => row.migration_id)).toEqual(migrationIds);
     for (const row of ledger.recordset) {
-      const bytes = await readFile(resolve(process.cwd(), 'database/migrations', row.migration_id));
+      const bytes = await readFile(resolve(migrationsDirectory, row.migration_id));
       expect(Buffer.from(row.checksum_sha256)).toEqual(createHash('sha256').update(bytes).digest());
     }
     const permissions = await runtime.request().query(`

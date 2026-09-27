@@ -26,6 +26,7 @@
     "test": "npm run test:unit",
     "test:unit": "npm run test --workspace=@rezola/backend && npm run test --workspace=@rezola/frontend",
     "test:integration": "npm run test:integration --workspace=@rezola/backend",
+    "test:optin:serial": "node scripts/test-backend-optin-serial.mjs",
     "test:e2e": "npm run test:e2e --workspace=@rezola/frontend",
     "openapi:check": "npm run test:openapi --workspace=@rezola/backend",
     "db:migrate": "node --env-file-if-exists=.env.local database/scripts/migrate/run.mjs",
