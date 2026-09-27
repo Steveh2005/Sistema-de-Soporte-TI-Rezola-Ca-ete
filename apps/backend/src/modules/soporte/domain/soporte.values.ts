@@ -1,5 +1,19 @@
 import { SoporteError } from './soporte.errors';
 
+export const estadosIncidencia = [
+  'REGISTRADA',
+  'EN_ATENCION',
+  'EN_ESPERA',
+  'RESUELTA',
+  'CERRADA',
+  'ANULADA',
+] as const;
+export const impactosIncidencia = ['BAJO', 'MEDIO', 'ALTO'] as const;
+export const severidadesIncidencia = ['BAJA', 'MEDIA', 'ALTA'] as const;
+export type EstadoIncidencia = (typeof estadosIncidencia)[number];
+export type ImpactoIncidencia = (typeof impactosIncidencia)[number];
+export type SeveridadIncidencia = (typeof severidadesIncidencia)[number];
+
 export function textoRequerido(value: string, field: string): string {
   const normalized = value.trim();
   if (!normalized)

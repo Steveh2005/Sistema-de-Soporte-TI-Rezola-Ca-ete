@@ -1,0 +1,598 @@
+import type { INestApplication } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import sql from 'mssql';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApplication } from '../src/bootstrap';
+import { PoliticaPrioridadService } from '../src/modules/prioridad/application/politica-prioridad.service';
+import { ClasificacionIncidenciaService } from '../src/modules/soporte/application/clasificacion-incidencia.service';
+import { IncidenciaService } from '../src/modules/soporte/application/incidencia.service';
+
+const integration =
+  process.env.SUPPORT_PRIORITY_INCIDENCE_INTEGRATION === 'true' ? describe : describe.skip;
+const criticidades = ['NORMAL', 'ALTA', 'CRITICA'] as const;
+const impactos = ['BAJO', 'MEDIO', 'ALTO'] as const;
+const severidades = ['BAJA', 'MEDIA', 'ALTA'] as const;
+
+function config(): sql.config {
+  return {
+    server: process.env.MIGRATION_SQL_SERVER!,
+    port: Number(process.env.MIGRATION_SQL_PORT ?? '1433'),
+    database: process.env.MIGRATION_SQL_DATABASE!,
+    user: process.env.MIGRATION_SQL_USER!,
+    password: process.env.MIGRATION_SQL_PASSWORD!,
+    options: {
+      encrypt: process.env.MIGRATION_SQL_ENCRYPT !== 'false',
+      trustServerCertificate: process.env.MIGRATION_SQL_TRUST_SERVER_CERTIFICATE === 'true',
+      useUTC: true,
+    },
+  };
+}
+
+integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
+  const tag = `P4D_${randomBytes(6).toString('hex').toUpperCase()}`;
+  let app: INestApplication;
+  let pool: sql.ConnectionPool;
+  let incidencias: IncidenciaService;
+  let clasificaciones: ClasificacionIncidenciaService;
+  let politicas: PoliticaPrioridadService;
+  let solicitudId: number;
+  let clasificacionActivaId: number;
+  let clasificacionInactivaId: number;
+
+  async function completeAndActivate(suffix: string, priority = 'CRITICA') {
+    const policy = await politicas.crear({
+      codigoVersion: `${tag}_${suffix}`,
+      nombre: `Politica ${suffix}`,
+    });
+    for (const criticidad of criticidades)
+      for (const impacto of impactos)
+        for (const severidad of severidades)
+          await politicas.crearRegla(policy.politicaId, {
+            criticidad,
+            impacto,
+            severidad,
+            prioridadResultante:
+              criticidad === 'ALTA' && impacto === 'MEDIO' && severidad === 'ALTA'
+                ? (priority as 'CRITICA')
+                : 'BAJA',
+          });
+    return politicas.activar(policy.politicaId, policy.version);
+  }
+  async function completeDraft(suffix: string, prioridadNormalBajaBaja: 'BAJA' | 'CRITICA') {
+    const policy = await politicas.crear({
+      codigoVersion: `${tag}_${suffix}`,
+      nombre: `Politica ${suffix}`,
+    });
+    for (const criticidad of criticidades)
+      for (const impacto of impactos)
+        for (const severidad of severidades)
+          await politicas.crearRegla(policy.politicaId, {
+            criticidad,
+            impacto,
+            severidad,
+            prioridadResultante:
+              criticidad === 'NORMAL' && impacto === 'BAJO' && severidad === 'BAJA'
+                ? prioridadNormalBajaBaja
+                : 'BAJA',
+          });
+    return policy;
+  }
+  async function cleanup() {
+    await pool.request().input('tag', sql.VarChar(100), `${tag}%`).query(`
+      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo LIKE @tag;
+      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo LIKE @tag;
+      DELETE FROM sop.incidencia WHERE codigo LIKE @tag;
+      DELETE r FROM cfg.regla_politica_prioridad r INNER JOIN cfg.politica_prioridad_incidencia p ON p.politica_prioridad_incidencia_id=r.politica_prioridad_incidencia_id WHERE p.codigo_version LIKE @tag;
+      DELETE FROM cfg.politica_prioridad_incidencia WHERE codigo_version LIKE @tag;
+      DELETE FROM sop.solicitud_soporte WHERE asunto LIKE @tag;
+      DELETE FROM sop.clasificacion_incidencia WHERE codigo LIKE @tag;
+      DELETE FROM org.unidad_organizacional WHERE nombre_oficial LIKE @tag;
+    `);
+  }
+  beforeAll(async () => {
+    pool = await new sql.ConnectionPool(config()).connect();
+    const fixture = await pool.request().input('tag', sql.NVarChar(200), tag).query(`
+      INSERT org.unidad_organizacional(unidad_padre_id,nombre_oficial,tipo_unidad,criticidad_configurada,estado,observaciones) VALUES(NULL,@tag+N' raiz',NULL,'CRITICA','ACTIVA',NULL); DECLARE @r INT=SCOPE_IDENTITY();
+      INSERT org.unidad_organizacional(unidad_padre_id,nombre_oficial,tipo_unidad,criticidad_configurada,estado,observaciones) VALUES(@r,@tag+N' padre',NULL,'ALTA','ACTIVA',NULL); DECLARE @p INT=SCOPE_IDENTITY();
+      INSERT org.unidad_organizacional(unidad_padre_id,nombre_oficial,tipo_unidad,criticidad_configurada,estado,observaciones) VALUES(@p,@tag+N' hijo',NULL,NULL,'ACTIVA',NULL); DECLARE @h INT=SCOPE_IDENTITY();
+      INSERT sop.solicitud_soporte(asunto,descripcion,unidad_solicitante_id) VALUES(@tag,N'descripcion',@h); DECLARE @s INT=SCOPE_IDENTITY();
+      INSERT sop.clasificacion_incidencia(codigo,nombre,estado) VALUES(@tag+'A',@tag+N' activa','ACTIVO'),(@tag+'I',@tag+N' inactiva','INACTIVO');
+      SELECT @s AS solicitudId,@h AS unidadHijaId,(SELECT clasificacion_incidencia_id FROM sop.clasificacion_incidencia WHERE codigo=@tag+'A') AS activaId,(SELECT clasificacion_incidencia_id FROM sop.clasificacion_incidencia WHERE codigo=@tag+'I') AS inactivaId;
+    `);
+    ({
+      solicitudId,
+      activaId: clasificacionActivaId,
+      inactivaId: clasificacionInactivaId,
+    } = fixture.recordset[0] as {
+      solicitudId: number;
+      unidadHijaId: number;
+      activaId: number;
+      inactivaId: number;
+    });
+    app = await createApplication();
+    await app.init();
+    incidencias = app.get(IncidenciaService);
+    clasificaciones = app.get(ClasificacionIncidenciaService);
+    politicas = app.get(PoliticaPrioridadService);
+  }, 60_000);
+  afterAll(async () => {
+    if (app) await app.close();
+    if (pool) {
+      await cleanup();
+      await pool.close();
+    }
+  }, 60_000);
+
+  it('persiste alta completa con snapshot exacto y lecturas derivadas', async () => {
+    await completeAndActivate('A');
+    const created = await incidencias.crearIncidenciaConCodigoAsignado({
+      solicitudSoporteId: solicitudId,
+      codigoAsignado: `${tag}_OK`,
+      clasificacionIncidenciaId: clasificacionActivaId,
+      problema: 'Problema',
+      impacto: 'MEDIO',
+      severidad: 'ALTA',
+    });
+    const rows = await pool.request().input('id', sql.Int, created.incidenciaId).query(`
+      SELECT codigo FROM sop.incidencia WHERE incidencia_id=@id;
+      SELECT secuencia,estado_anterior AS anterior,estado_nuevo AS nuevo FROM sop.cambio_estado_incidencia WHERE incidencia_id=@id;
+      SELECT secuencia,tipo,criticidad_snapshot AS criticidad,impacto_snapshot AS impacto,severidad_snapshot AS severidad,prioridad_snapshot AS prioridad,regla_politica_prioridad_id AS reglaId,motivo_ajuste AS motivo FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id;
+    `);
+    const sets = rows.recordsets as Array<Array<Record<string, unknown>>>;
+    expect(sets[0]).toHaveLength(1);
+    expect(sets[1]).toEqual([
+      expect.objectContaining({ secuencia: 1, anterior: null, nuevo: 'REGISTRADA' }),
+    ]);
+    expect(sets[2]).toEqual([
+      expect.objectContaining({
+        secuencia: 1,
+        tipo: 'CALCULADA',
+        criticidad: 'ALTA',
+        impacto: 'MEDIO',
+        severidad: 'ALTA',
+        prioridad: 'CRITICA',
+        motivo: null,
+        reglaId: expect.any(Number),
+      }),
+    ]);
+    const read = await incidencias.obtenerPorId(created.incidenciaId);
+    expect(read).toMatchObject({ estadoActual: 'REGISTRADA', prioridadActual: 'CRITICA' });
+  }, 60_000);
+
+  it('revierte alta sin Politica y rechaza Clasificacion INACTIVA', async () => {
+    await pool
+      .request()
+      .input('code', sql.VarChar(100), `${tag}_OK`)
+      .input('policy', sql.VarChar(100), `${tag}%`).query(`
+      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@code;
+      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@code;
+      DELETE FROM sop.incidencia WHERE codigo=@code;
+      DELETE r FROM cfg.regla_politica_prioridad r INNER JOIN cfg.politica_prioridad_incidencia p ON p.politica_prioridad_incidencia_id=r.politica_prioridad_incidencia_id WHERE p.codigo_version LIKE @policy;
+      DELETE FROM cfg.politica_prioridad_incidencia WHERE codigo_version LIKE @policy;
+    `);
+    await expect(
+      incidencias.crearIncidenciaConCodigoAsignado({
+        solicitudSoporteId: solicitudId,
+        codigoAsignado: `${tag}_NOPOL`,
+        clasificacionIncidenciaId: clasificacionActivaId,
+        problema: 'Problema',
+        impacto: 'BAJO',
+        severidad: 'BAJA',
+      }),
+    ).rejects.toMatchObject({ code: 'PRIORIDAD_POLITICA_ACTIVA_REQUERIDA' });
+    const count = await pool
+      .request()
+      .input('code', sql.VarChar(100), `${tag}_NOPOL`)
+      .query('SELECT COUNT(*) AS total FROM sop.incidencia WHERE codigo=@code;');
+    expect(Number(count.recordset[0]!.total)).toBe(0);
+    await expect(
+      incidencias.crearIncidenciaConCodigoAsignado({
+        solicitudSoporteId: solicitudId,
+        codigoAsignado: `${tag}_INACTIVA`,
+        clasificacionIncidenciaId: clasificacionInactivaId,
+        problema: 'Problema',
+        impacto: 'BAJO',
+        severidad: 'BAJA',
+      }),
+    ).rejects.toMatchObject({ code: 'SOPORTE_CLASIFICACION_INACTIVA' });
+  });
+
+  it('serializa estado y codigo duplicado sin hijos parciales', async () => {
+    await completeAndActivate('RACE');
+    const base = {
+      solicitudSoporteId: solicitudId,
+      clasificacionIncidenciaId: clasificacionActivaId,
+      problema: 'Problema',
+      impacto: 'BAJO' as const,
+      severidad: 'BAJA' as const,
+    };
+    const created = await incidencias.crearIncidenciaConCodigoAsignado({
+      ...base,
+      codigoAsignado: `${tag}_STATE`,
+    });
+    const states = await Promise.allSettled([
+      incidencias.cambiarEstado(created.incidenciaId, 'EN_ATENCION', null, null, 1),
+      incidencias.cambiarEstado(created.incidenciaId, 'EN_ATENCION', null, null, 1),
+    ]);
+    expect(states.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(states.find((result) => result.status === 'rejected')).toMatchObject({
+      reason: { code: 'SOPORTE_ESTADO_CONFLICTO' },
+    });
+    const duplicateCode = `${tag}_DUP`;
+    const duplicates = await Promise.allSettled([
+      incidencias.crearIncidenciaConCodigoAsignado({ ...base, codigoAsignado: duplicateCode }),
+      incidencias.crearIncidenciaConCodigoAsignado({ ...base, codigoAsignado: duplicateCode }),
+    ]);
+    expect(duplicates.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(duplicates.find((result) => result.status === 'rejected')).toMatchObject({
+      reason: { code: 'SOPORTE_INCIDENCIA_CODIGO_DUPLICADO' },
+    });
+    const rows = await pool
+      .request()
+      .input('state', sql.VarChar(100), `${tag}_STATE`)
+      .input('duplicate', sql.VarChar(100), duplicateCode).query(`
+      SELECT secuencia,estado_nuevo AS estado FROM sop.cambio_estado_incidencia WHERE incidencia_id=(SELECT incidencia_id FROM sop.incidencia WHERE codigo=@state) ORDER BY secuencia;
+      SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE codigo=@duplicate;
+      SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@duplicate;
+      SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@duplicate;
+    `);
+    const sets = rows.recordsets as Array<
+      Array<{
+        secuencia?: number;
+        estado?: string;
+        incidencias?: number;
+        estados?: number;
+        prioridades?: number;
+      }>
+    >;
+    expect(sets[0]).toEqual([
+      { secuencia: 1, estado: 'REGISTRADA' },
+      { secuencia: 2, estado: 'EN_ATENCION' },
+    ]);
+    expect(sets[1]![0]!.incidencias).toBe(1);
+    expect(sets[2]![0]!.estados).toBe(1);
+    expect(sets[3]![0]!.prioridades).toBe(1);
+  }, 60_000);
+
+  it('deriva criticidad propia, heredada, de ancestro y NORMAL en SQL', async () => {
+    const hierarchy = await pool.request().input('tag', sql.NVarChar(200), tag).query(`
+      SELECT unidad_organizacional_id AS hijoId FROM org.unidad_organizacional WHERE nombre_oficial=@tag+N' hijo';
+      SELECT unidad_organizacional_id AS padreId FROM org.unidad_organizacional WHERE nombre_oficial=@tag+N' padre';
+      SELECT unidad_organizacional_id AS raizId FROM org.unidad_organizacional WHERE nombre_oficial=@tag+N' raiz';
+    `);
+    const sets = hierarchy.recordsets as Array<Array<Record<string, number>>>;
+    const hijo = sets[0]![0]!.hijoId!;
+    const padre = sets[1]![0]!.padreId!;
+    const raiz = sets[2]![0]!.raizId!;
+    const cases = [
+      ['ALTA', 'CRITICA', 'CRITICA', 'ALTA'],
+      [null, 'ALTA', 'CRITICA', 'ALTA'],
+      [null, null, 'CRITICA', 'CRITICA'],
+      [null, null, null, 'NORMAL'],
+    ] as const;
+    for (let index = 0; index < cases.length; index += 1) {
+      const [child, parent, root, expected] = cases[index]!;
+      await pool
+        .request()
+        .input('hijo', sql.Int, hijo)
+        .input('padre', sql.Int, padre)
+        .input('raiz', sql.Int, raiz)
+        .input('child', sql.VarChar(10), child)
+        .input('parent', sql.VarChar(10), parent)
+        .input('root', sql.VarChar(10), root).query(`
+        UPDATE org.unidad_organizacional SET criticidad_configurada=@child WHERE unidad_organizacional_id=@hijo;
+        UPDATE org.unidad_organizacional SET criticidad_configurada=@parent WHERE unidad_organizacional_id=@padre;
+        UPDATE org.unidad_organizacional SET criticidad_configurada=@root WHERE unidad_organizacional_id=@raiz;
+      `);
+      const created = await incidencias.crearIncidenciaConCodigoAsignado({
+        solicitudSoporteId: solicitudId,
+        codigoAsignado: `${tag}_CRIT_${index}`,
+        clasificacionIncidenciaId: clasificacionActivaId,
+        problema: 'Problema',
+        impacto: 'BAJO',
+        severidad: 'BAJA',
+      });
+      const snapshot = await pool
+        .request()
+        .input('id', sql.Int, created.incidenciaId)
+        .query(
+          'SELECT criticidad_snapshot AS criticidad FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id;',
+        );
+      expect(snapshot.recordset[0]!.criticidad).toBe(expected);
+    }
+  }, 60_000);
+
+  it('persiste terminalidad, motivo de ANULADA y no recalcula prioridad por Estado', async () => {
+    const base = {
+      solicitudSoporteId: solicitudId,
+      clasificacionIncidenciaId: clasificacionActivaId,
+      problema: 'Problema',
+      impacto: 'BAJO' as const,
+      severidad: 'BAJA' as const,
+    };
+    const closed = await incidencias.crearIncidenciaConCodigoAsignado({
+      ...base,
+      codigoAsignado: `${tag}_CLOSED`,
+    });
+    const before = await pool
+      .request()
+      .input('id', sql.Int, closed.incidenciaId)
+      .query(
+        'SELECT COUNT(*) AS total,MAX(secuencia) AS secuencia,MAX(prioridad_snapshot) AS prioridad,MAX(regla_politica_prioridad_id) AS reglaId FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id;',
+      );
+    await incidencias.cambiarEstado(closed.incidenciaId, 'EN_ATENCION', null, null, 1);
+    await incidencias.cambiarEstado(closed.incidenciaId, 'EN_ESPERA', null, null, 2);
+    await expect(
+      incidencias.cambiarEstado(closed.incidenciaId, 'RESUELTA', null, null, 3),
+    ).rejects.toMatchObject({ code: 'SOPORTE_TRANSICION_ESTADO_INVALIDA' });
+    await incidencias.cambiarEstado(closed.incidenciaId, 'EN_ATENCION', null, null, 3);
+    await incidencias.cambiarEstado(closed.incidenciaId, 'RESUELTA', null, null, 4);
+    await incidencias.cambiarEstado(closed.incidenciaId, 'CERRADA', null, null, 5);
+    await expect(
+      incidencias.cambiarEstado(closed.incidenciaId, 'EN_ATENCION', null, null, 6),
+    ).rejects.toMatchObject({ code: 'SOPORTE_TRANSICION_ESTADO_INVALIDA' });
+    const after = await pool
+      .request()
+      .input('id', sql.Int, closed.incidenciaId)
+      .query(
+        `SELECT secuencia,estado_anterior AS anterior,estado_nuevo AS nuevo FROM sop.cambio_estado_incidencia WHERE incidencia_id=@id ORDER BY secuencia; SELECT COUNT(*) AS total,MAX(secuencia) AS secuencia,MAX(prioridad_snapshot) AS prioridad,MAX(regla_politica_prioridad_id) AS reglaId FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id;`,
+      );
+    const stateSets = after.recordsets as unknown as Array<Array<{ nuevo: string }>>;
+    const prioritySets = after.recordsets as unknown as Array<Array<Record<string, unknown>>>;
+    expect(stateSets[0]!.map((row) => row.nuevo)).toEqual([
+      'REGISTRADA',
+      'EN_ATENCION',
+      'EN_ESPERA',
+      'EN_ATENCION',
+      'RESUELTA',
+      'CERRADA',
+    ]);
+    expect(prioritySets[1]![0]).toEqual(before.recordset[0]);
+    const annulled = await incidencias.crearIncidenciaConCodigoAsignado({
+      ...base,
+      codigoAsignado: `${tag}_ANNULLED`,
+    });
+    for (const motivo of [null, '', '   '])
+      await expect(
+        incidencias.cambiarEstado(annulled.incidenciaId, 'ANULADA', motivo, null, 1),
+      ).rejects.toMatchObject({ code: 'SOPORTE_MOTIVO_ANULACION_REQUERIDO' });
+    await incidencias.cambiarEstado(annulled.incidenciaId, 'ANULADA', ' motivo valido ', null, 1);
+    await expect(
+      incidencias.cambiarEstado(annulled.incidenciaId, 'EN_ATENCION', null, null, 2),
+    ).rejects.toMatchObject({ code: 'SOPORTE_TRANSICION_ESTADO_INVALIDA' });
+    const ann = await pool
+      .request()
+      .input('id', sql.Int, annulled.incidenciaId)
+      .query(
+        'SELECT secuencia,estado_nuevo AS estado,motivo FROM sop.cambio_estado_incidencia WHERE incidencia_id=@id ORDER BY secuencia;',
+      );
+    expect(ann.recordset).toEqual([
+      { secuencia: 1, estado: 'REGISTRADA', motivo: null },
+      { secuencia: 2, estado: 'ANULADA', motivo: 'motivo valido' },
+    ]);
+  }, 60_000);
+
+  it('serializa alta de Incidencia contra inactivacion de Clasificacion', async () => {
+    await pool.request().input('tag', sql.VarChar(100), `${tag}%`).query(`
+      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo LIKE @tag;
+      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo LIKE @tag;
+      DELETE FROM sop.incidencia WHERE codigo LIKE @tag;
+      DELETE r FROM cfg.regla_politica_prioridad r INNER JOIN cfg.politica_prioridad_incidencia p ON p.politica_prioridad_incidencia_id=r.politica_prioridad_incidencia_id WHERE p.codigo_version LIKE @tag;
+      DELETE FROM cfg.politica_prioridad_incidencia WHERE codigo_version LIKE @tag;
+    `);
+    const politica = await completeAndActivate('CLASS_RACE');
+    const precondicion = await pool.request().input('politica', sql.Int, politica.politicaId)
+      .query(`
+      SELECT politica_prioridad_incidencia_id AS politicaId,estado,vigente_desde AS vigenteDesde,vigente_hasta AS vigenteHasta
+      FROM cfg.politica_prioridad_incidencia
+      WHERE estado='ACTIVA' AND vigente_hasta IS NULL;
+      SELECT COUNT(*) AS reglas
+      FROM cfg.regla_politica_prioridad
+      WHERE politica_prioridad_incidencia_id=@politica;
+    `);
+    const precondicionSets = precondicion.recordsets as unknown as Array<
+      Array<{
+        politicaId?: number;
+        estado?: string;
+        vigenteDesde?: Date | null;
+        vigenteHasta?: Date | null;
+        reglas?: number;
+      }>
+    >;
+    expect(precondicionSets[0]).toEqual([
+      expect.objectContaining({
+        politicaId: politica.politicaId,
+        estado: 'ACTIVA',
+        vigenteDesde: expect.any(Date),
+        vigenteHasta: null,
+      }),
+    ]);
+    expect(precondicionSets[1]![0]!.reglas).toBe(27);
+    const clase = await clasificaciones.crear({ codigo: `${tag}_RACE`, nombre: 'Carrera' });
+    const codigo = `${tag}_RACE_INC`;
+    const results = await Promise.allSettled([
+      incidencias.crearIncidenciaConCodigoAsignado({
+        solicitudSoporteId: solicitudId,
+        codigoAsignado: codigo,
+        clasificacionIncidenciaId: clase.clasificacionIncidenciaId,
+        problema: 'Problema',
+        impacto: 'BAJO',
+        severidad: 'BAJA',
+      }),
+      clasificaciones.actualizar(clase.clasificacionIncidenciaId, {
+        codigo: `${tag}_RACE`,
+        nombre: 'Carrera',
+        estado: 'INACTIVO',
+        version: clase.version,
+      }),
+    ]);
+    expect(results[1]).toMatchObject({ status: 'fulfilled' });
+    const observed = await pool
+      .request()
+      .input('class', sql.Int, clase.clasificacionIncidenciaId)
+      .input('code', sql.VarChar(100), codigo)
+      .query(
+        `SELECT estado FROM sop.clasificacion_incidencia WHERE clasificacion_incidencia_id=@class; SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE codigo=@code; SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@code; SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@code;`,
+      );
+    const sets = observed.recordsets as unknown as Array<
+      Array<{ estado?: string; incidencias?: number; estados?: number; prioridades?: number }>
+    >;
+    expect(sets[0]![0]!.estado).toBe('INACTIVO');
+    if (results[0]!.status === 'fulfilled') {
+      expect(sets[1]![0]!.incidencias).toBe(1);
+      expect(sets[2]![0]!.estados).toBe(1);
+      expect(sets[3]![0]!.prioridades).toBe(1);
+    } else {
+      expect(results[0]).toMatchObject({ reason: { code: 'SOPORTE_CLASIFICACION_INACTIVA' } });
+      expect(sets[1]![0]!.incidencias).toBe(0);
+    }
+  }, 60_000);
+
+  it('serializa CALCULADA contra activacion de Politica sin snapshots cruzados', async () => {
+    await pool.request().input('tag', sql.VarChar(100), `${tag}%`).query(`
+      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo LIKE @tag;
+      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo LIKE @tag;
+      DELETE FROM sop.incidencia WHERE codigo LIKE @tag;
+      DELETE r FROM cfg.regla_politica_prioridad r INNER JOIN cfg.politica_prioridad_incidencia p ON p.politica_prioridad_incidencia_id=r.politica_prioridad_incidencia_id WHERE p.codigo_version LIKE @tag;
+      DELETE FROM cfg.politica_prioridad_incidencia WHERE codigo_version LIKE @tag;
+    `);
+    const codigoA = `${tag}_CALC_ACT_A`;
+    const creadaA = await pool.request().input('codigo', sql.VarChar(50), codigoA).query(`
+      DECLARE @desde DATETIME2(0)=DATEADD(SECOND,-10,CONVERT(DATETIME2(0),SYSUTCDATETIME()));
+      INSERT cfg.politica_prioridad_incidencia(codigo_version,nombre,estado,vigente_desde,vigente_hasta)
+      VALUES(@codigo,N'Politica CALC ACT A','ACTIVA',@desde,NULL);
+      DECLARE @politica INT=SCOPE_IDENTITY();
+      INSERT cfg.regla_politica_prioridad(politica_prioridad_incidencia_id,criticidad,impacto,severidad,prioridad_resultante)
+      SELECT @politica,c.criticidad,i.impacto,s.severidad,
+        CASE WHEN c.criticidad='NORMAL' AND i.impacto='BAJO' AND s.severidad='BAJA' THEN 'BAJA' ELSE 'BAJA' END
+      FROM (VALUES ('NORMAL'),('ALTA'),('CRITICA')) c(criticidad)
+      CROSS JOIN (VALUES ('BAJO'),('MEDIO'),('ALTO')) i(impacto)
+      CROSS JOIN (VALUES ('BAJA'),('MEDIA'),('ALTA')) s(severidad);
+      SELECT @politica AS politicaId,@desde AS vigenteDesde;
+    `);
+    const politicaA = creadaA.recordset[0] as { politicaId: number; vigenteDesde: Date };
+    const politicaB = await completeDraft('CALC_ACT_B', 'CRITICA');
+    const precondicion = await pool
+      .request()
+      .input('a', sql.Int, politicaA.politicaId)
+      .input('b', sql.Int, politicaB.politicaId).query(`
+        SELECT politica_prioridad_incidencia_id AS politicaId,estado,vigente_desde AS vigenteDesde,vigente_hasta AS vigenteHasta
+        FROM cfg.politica_prioridad_incidencia
+        WHERE estado='ACTIVA' AND vigente_hasta IS NULL;
+        SELECT COUNT(*) AS reglas FROM cfg.regla_politica_prioridad WHERE politica_prioridad_incidencia_id=@a;
+        SELECT politica_prioridad_incidencia_id AS politicaId,estado,vigente_desde AS vigenteDesde,vigente_hasta AS vigenteHasta
+        FROM cfg.politica_prioridad_incidencia WHERE politica_prioridad_incidencia_id=@b;
+        SELECT COUNT(*) AS reglas FROM cfg.regla_politica_prioridad WHERE politica_prioridad_incidencia_id=@b;
+        SELECT CASE WHEN vigente_desde < CONVERT(DATETIME2(0),SYSUTCDATETIME()) THEN 1 ELSE 0 END AS enPasado
+        FROM cfg.politica_prioridad_incidencia WHERE politica_prioridad_incidencia_id=@a;
+      `);
+    const precondicionSets = precondicion.recordsets as unknown as Array<
+      Array<{
+        politicaId?: number;
+        estado?: string;
+        vigenteDesde?: Date | null;
+        vigenteHasta?: Date | null;
+        reglas?: number;
+        enPasado?: number;
+      }>
+    >;
+    expect(precondicionSets[0]).toEqual([
+      expect.objectContaining({
+        politicaId: politicaA.politicaId,
+        estado: 'ACTIVA',
+        vigenteHasta: null,
+      }),
+    ]);
+    expect(precondicionSets[1]![0]!.reglas).toBe(27);
+    expect(precondicionSets[2]).toEqual([
+      expect.objectContaining({
+        politicaId: politicaB.politicaId,
+        estado: 'BORRADOR',
+        vigenteDesde: null,
+        vigenteHasta: null,
+      }),
+    ]);
+    expect(precondicionSets[3]![0]!.reglas).toBe(27);
+    expect(precondicionSets[4]![0]!.enPasado).toBe(1);
+
+    const codigo = `${tag}_CALC_ACT_INC`;
+    const results = await Promise.allSettled([
+      incidencias.crearIncidenciaConCodigoAsignado({
+        solicitudSoporteId: solicitudId,
+        codigoAsignado: codigo,
+        clasificacionIncidenciaId: clasificacionActivaId,
+        problema: 'Problema',
+        impacto: 'BAJO',
+        severidad: 'BAJA',
+      }),
+      politicas.activar(politicaB.politicaId, politicaB.version),
+    ]);
+    expect(results[0]).toMatchObject({ status: 'fulfilled' });
+    expect(results[1]).toMatchObject({ status: 'fulfilled' });
+
+    const observed = await pool
+      .request()
+      .input('a', sql.Int, politicaA.politicaId)
+      .input('b', sql.Int, politicaB.politicaId)
+      .input('codigo', sql.VarChar(100), codigo).query(`
+        SELECT d.determinacion_prioridad_incidencia_id AS determinacionId,d.secuencia,d.tipo,
+          d.criticidad_snapshot AS criticidadSnapshot,d.impacto_snapshot AS impactoSnapshot,d.severidad_snapshot AS severidadSnapshot,d.prioridad_snapshot AS prioridadSnapshot,
+          r.regla_politica_prioridad_id AS reglaId,r.politica_prioridad_incidencia_id AS politicaId,
+          r.criticidad AS criticidadRegla,r.impacto AS impactoRegla,r.severidad AS severidadRegla,r.prioridad_resultante AS prioridadRegla
+        FROM sop.determinacion_prioridad_incidencia d
+        INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id
+        INNER JOIN cfg.regla_politica_prioridad r ON r.regla_politica_prioridad_id=d.regla_politica_prioridad_id
+        WHERE i.codigo=@codigo;
+        SELECT politica_prioridad_incidencia_id AS politicaId,estado,vigente_desde AS vigenteDesde,vigente_hasta AS vigenteHasta
+        FROM cfg.politica_prioridad_incidencia WHERE politica_prioridad_incidencia_id IN (@a,@b) ORDER BY politica_prioridad_incidencia_id;
+        SELECT COUNT(*) AS activas FROM cfg.politica_prioridad_incidencia WHERE estado='ACTIVA' AND vigente_hasta IS NULL;
+        SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE codigo=@codigo;
+        SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@codigo AND e.secuencia=1 AND e.estado_nuevo='REGISTRADA';
+        SELECT COUNT(*) AS determinaciones FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@codigo AND d.secuencia=1 AND d.tipo='CALCULADA';
+      `);
+    const sets = observed.recordsets as unknown as Array<Array<Record<string, unknown>>>;
+    const determinacion = sets[0]![0]! as {
+      secuencia: number;
+      tipo: string;
+      politicaId: number;
+      criticidadSnapshot: string;
+      impactoSnapshot: string;
+      severidadSnapshot: string;
+      prioridadSnapshot: string;
+      criticidadRegla: string;
+      impactoRegla: string;
+      severidadRegla: string;
+      prioridadRegla: string;
+    };
+    expect(sets[0]).toHaveLength(1);
+    expect(determinacion).toMatchObject({ secuencia: 1, tipo: 'CALCULADA' });
+    expect(determinacion.criticidadRegla).toBe(determinacion.criticidadSnapshot);
+    expect(determinacion.impactoRegla).toBe(determinacion.impactoSnapshot);
+    expect(determinacion.severidadRegla).toBe(determinacion.severidadSnapshot);
+    expect(determinacion.prioridadRegla).toBe(determinacion.prioridadSnapshot);
+    expect([
+      { politicaId: politicaA.politicaId, prioridad: 'BAJA' },
+      { politicaId: politicaB.politicaId, prioridad: 'CRITICA' },
+    ]).toContainEqual({
+      politicaId: determinacion.politicaId,
+      prioridad: determinacion.prioridadSnapshot,
+    });
+    const politicasFinales = sets[1] as Array<{
+      politicaId: number;
+      estado: string;
+      vigenteDesde: Date | null;
+      vigenteHasta: Date | null;
+    }>;
+    const a = politicasFinales.find((row) => row.politicaId === politicaA.politicaId)!;
+    const b = politicasFinales.find((row) => row.politicaId === politicaB.politicaId)!;
+    expect(a).toMatchObject({ estado: 'INACTIVA' });
+    expect(b).toMatchObject({ estado: 'ACTIVA', vigenteHasta: null });
+    expect(a.vigenteHasta).not.toBeNull();
+    expect(b.vigenteDesde).not.toBeNull();
+    expect(new Date(a.vigenteHasta!).getTime()).toBe(new Date(b.vigenteDesde!).getTime());
+    expect(sets[2]![0]!.activas).toBe(1);
+    expect(sets[3]![0]!.incidencias).toBe(1);
+    expect(sets[4]![0]!.estados).toBe(1);
+    expect(sets[5]![0]!.determinaciones).toBe(1);
+  }, 60_000);
+});

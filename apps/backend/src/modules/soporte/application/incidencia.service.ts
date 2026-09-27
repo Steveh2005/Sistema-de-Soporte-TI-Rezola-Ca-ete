@@ -1,0 +1,270 @@
+import { Injectable } from '@nestjs/common';
+import type { QueryRunner } from 'typeorm';
+import { DatabaseService } from '../../../infrastructure/database/database.service';
+import { ResolucionPrioridadService } from '../../prioridad/application/resolucion-prioridad.service';
+import type { Criticidad } from '../../prioridad/domain/prioridad.values';
+import { SoporteError } from '../domain/soporte.errors';
+import {
+  estadosIncidencia,
+  impactosIncidencia,
+  severidadesIncidencia,
+  textoRequerido,
+  type EstadoIncidencia,
+  type ImpactoIncidencia,
+  type SeveridadIncidencia,
+} from '../domain/soporte.values';
+import {
+  IncidenciaRepository,
+  type IncidenciaFila,
+} from '../infrastructure/persistence/incidencia.repository';
+
+export type CrearIncidenciaConCodigoAsignado = {
+  solicitudSoporteId: number;
+  /** Valor generado por un componente futuro; PEN-SOP-CODIGO-INCIDENCIA continúa abierto. */
+  codigoAsignado: string;
+  clasificacionIncidenciaId: number;
+  bienTecnologicoId?: number | null;
+  referenciaOriginalBien?: string | null;
+  problema: string;
+  impacto: ImpactoIncidencia;
+  severidad: SeveridadIncidencia;
+  observaciones?: string | null;
+};
+
+@Injectable()
+export class IncidenciaService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly repository: IncidenciaRepository,
+    private readonly resolucionPrioridad: ResolucionPrioridadService,
+  ) {}
+
+  crearIncidenciaConCodigoAsignado(input: CrearIncidenciaConCodigoAsignado) {
+    const data = this.creacion(input);
+    return this.database.transaction(async (runner) => {
+      const solicitud = (
+        await this.repository.bloquearSolicitud(runner, data.solicitudSoporteId)
+      )[0];
+      if (!solicitud)
+        throw this.error('SOPORTE_SOLICITUD_NO_ENCONTRADA', 'La Solicitud no existe.', 404);
+      const clasificacion = (
+        await this.repository.clasificacionBloqueada(runner, data.clasificacionIncidenciaId)
+      )[0];
+      if (!clasificacion)
+        throw this.error('SOPORTE_CLASIFICACION_NO_ENCONTRADA', 'La Clasificacion no existe.', 404);
+      if (clasificacion.estado !== 'ACTIVO')
+        throw this.error('SOPORTE_CLASIFICACION_INACTIVA', 'La Clasificacion no esta activa.', 422);
+      if (
+        data.bienTecnologicoId !== null &&
+        !(await this.repository.bienExiste(runner, data.bienTecnologicoId))[0]
+      )
+        throw this.error('SOPORTE_BIEN_NO_ENCONTRADO', 'El Bien no existe.', 404);
+      try {
+        const inserted = (await this.repository.insertarIncidencia(runner, data))[0];
+        if (!inserted) throw new Error('No se obtuvo la Incidencia creada.');
+        await this.repository.insertarEstado(runner, {
+          incidenciaId: inserted.incidenciaId,
+          secuencia: 1,
+          estadoAnterior: null,
+          estadoNuevo: 'REGISTRADA',
+          motivo: null,
+          observaciones: null,
+        });
+        await this.insertarNuevaDeterminacionCalculada(
+          runner,
+          inserted.incidenciaId,
+          data.impacto,
+          data.severidad,
+          solicitud.unidadId,
+        );
+        return {
+          incidenciaId: inserted.incidenciaId,
+          version: Buffer.from(inserted.rowVersion).toString('base64url'),
+        };
+      } catch (error) {
+        this.duplicadoCodigo(error);
+      }
+    });
+  }
+
+  cambiarEstado(
+    incidenciaId: number,
+    estadoNuevo: EstadoIncidencia,
+    motivo: string | null | undefined,
+    observaciones: string | null | undefined,
+    secuenciaEstadoEsperada: number,
+  ) {
+    return this.database.transaction(async (runner) => {
+      await this.incidenciaBloqueada(runner, incidenciaId);
+      const cadena = await this.repository.cadenaEstados(runner, incidenciaId);
+      const ultimo = cadena[0];
+      if (!ultimo || ultimo.secuencia !== secuenciaEstadoEsperada)
+        throw this.error(
+          'SOPORTE_ESTADO_CONFLICTO',
+          'La secuencia de Estado ya no es actual.',
+          409,
+        );
+      this.estado(estadoNuevo);
+      if (!this.transiciones[ultimo.estadoNuevo].includes(estadoNuevo))
+        throw this.error(
+          'SOPORTE_TRANSICION_ESTADO_INVALIDA',
+          'La transicion de Estado no es valida.',
+          422,
+        );
+      const motivoFinal = motivo == null ? null : motivo.trim();
+      if (estadoNuevo === 'ANULADA' && !motivoFinal)
+        throw this.error('SOPORTE_MOTIVO_ANULACION_REQUERIDO', 'ANULADA requiere motivo.', 422);
+      const inserted = (
+        await this.repository.insertarEstado(runner, {
+          incidenciaId,
+          secuencia: ultimo.secuencia + 1,
+          estadoAnterior: ultimo.estadoNuevo,
+          estadoNuevo,
+          motivo: motivoFinal,
+          observaciones: observaciones ?? null,
+        })
+      )[0];
+      if (!inserted) throw new Error('No se obtuvo el Cambio de Estado creado.');
+      return {
+        cambioEstadoId: inserted.cambioEstadoId,
+        secuencia: ultimo.secuencia + 1,
+        fecha: new Date(inserted.fecha).toISOString(),
+      };
+    });
+  }
+
+  async obtenerPorId(incidenciaId: number) {
+    const incidencia = await this.incidencia(incidenciaId);
+    const [estados, determinaciones] = await Promise.all([
+      this.repository.estados(incidenciaId),
+      this.repository.determinaciones(incidenciaId),
+    ]);
+    return {
+      ...this.map(incidencia),
+      estadoActual: estados.at(-1)?.estadoNuevo ?? null,
+      prioridadActual: determinaciones.at(-1)?.prioridadSnapshot ?? null,
+      historialEstados: estados,
+      historialPrioridad: determinaciones,
+    };
+  }
+
+  /** Primitiva interna para 4F; no expone ajuste manual ni recalculo por HTTP. */
+  async insertarNuevaDeterminacionCalculada(
+    runner: QueryRunner,
+    incidenciaId: number,
+    impacto: ImpactoIncidencia,
+    severidad: SeveridadIncidencia,
+    unidadSolicitanteId: number,
+  ) {
+    const cadena = await this.repository.cadenaDeterminaciones(runner, incidenciaId);
+    const criticidad = await this.criticidadEfectiva(runner, unidadSolicitanteId);
+    const resuelta = await this.resolucionPrioridad.resolverCalculada(
+      runner,
+      criticidad,
+      impacto,
+      severidad,
+    );
+    const inserted = await this.repository.insertarDeterminacion(runner, {
+      incidenciaId,
+      secuencia: (cadena[0]?.secuencia ?? 0) + 1,
+      criticidadSnapshot: criticidad,
+      impactoSnapshot: impacto,
+      severidadSnapshot: severidad,
+      prioridadSnapshot: resuelta.prioridadResultante,
+      reglaPoliticaPrioridadId: resuelta.reglaId,
+    });
+    if (!inserted[0]) throw new Error('No se obtuvo la Determinacion creada.');
+    return inserted[0];
+  }
+
+  private async criticidadEfectiva(runner: QueryRunner, unidadId: number): Promise<Criticidad> {
+    const visited = new Set<number>();
+    let actual: number | null = unidadId;
+    while (actual !== null) {
+      if (visited.has(actual))
+        throw this.error(
+          'SOPORTE_UNIDAD_CICLICA',
+          'La jerarquia de Unidad contiene un ciclo.',
+          500,
+        );
+      visited.add(actual);
+      const unidad:
+        | {
+            unidadId: number;
+            unidadPadreId: number | null;
+            criticidadConfigurada: string | null;
+          }
+        | undefined = (await this.repository.unidadCriticidad(runner, actual))[0];
+      if (!unidad)
+        throw this.error('SOPORTE_UNIDAD_NO_ENCONTRADA', 'La Unidad solicitante no existe.', 404);
+      if (unidad.criticidadConfigurada !== null) return unidad.criticidadConfigurada as Criticidad;
+      actual = unidad.unidadPadreId;
+    }
+    return 'NORMAL';
+  }
+
+  private creacion(
+    input: CrearIncidenciaConCodigoAsignado,
+  ): Omit<IncidenciaFila, 'incidenciaId' | 'rowVersion'> {
+    return {
+      solicitudSoporteId: input.solicitudSoporteId,
+      codigo: textoRequerido(input.codigoAsignado, 'El codigo asignado'),
+      clasificacionIncidenciaId: input.clasificacionIncidenciaId,
+      bienTecnologicoId: input.bienTecnologicoId ?? null,
+      referenciaOriginalBien: input.referenciaOriginalBien ?? null,
+      problema: textoRequerido(input.problema, 'El problema'),
+      impacto: this.impacto(input.impacto),
+      severidad: this.severidad(input.severidad),
+      observaciones: input.observaciones ?? null,
+    };
+  }
+  private async incidenciaBloqueada(runner: QueryRunner, id: number) {
+    const row = (await this.repository.bloquearIncidencia(runner, id))[0];
+    if (!row) throw this.error('SOPORTE_INCIDENCIA_NO_ENCONTRADA', 'La Incidencia no existe.', 404);
+    return row;
+  }
+  private async incidencia(id: number) {
+    const row = (await this.repository.obtener(id))[0];
+    if (!row) throw this.error('SOPORTE_INCIDENCIA_NO_ENCONTRADA', 'La Incidencia no existe.', 404);
+    return row;
+  }
+  private impacto(value: string): ImpactoIncidencia {
+    if (!impactosIncidencia.includes(value as ImpactoIncidencia))
+      throw this.error('SOPORTE_INCIDENCIA_INVALIDA', 'El impacto no es valido.', 422);
+    return value as ImpactoIncidencia;
+  }
+  private severidad(value: string): SeveridadIncidencia {
+    if (!severidadesIncidencia.includes(value as SeveridadIncidencia))
+      throw this.error('SOPORTE_INCIDENCIA_INVALIDA', 'La severidad no es valida.', 422);
+    return value as SeveridadIncidencia;
+  }
+  private estado(value: string): asserts value is EstadoIncidencia {
+    if (!estadosIncidencia.includes(value as EstadoIncidencia))
+      throw this.error('SOPORTE_TRANSICION_ESTADO_INVALIDA', 'El Estado no es valido.', 422);
+  }
+  private map(row: IncidenciaFila) {
+    const { rowVersion, ...value } = row;
+    return { ...value, version: Buffer.from(rowVersion).toString('base64url') };
+  }
+  private duplicadoCodigo(error: unknown): never {
+    const driver = error as { number?: number; code?: number };
+    if ([2601, 2627].includes(driver.number ?? driver.code ?? 0))
+      throw this.error(
+        'SOPORTE_INCIDENCIA_CODIGO_DUPLICADO',
+        'El codigo de Incidencia ya existe.',
+        409,
+      );
+    throw error;
+  }
+  private error(code: string, message: string, status: 400 | 404 | 409 | 422 | 500) {
+    return new SoporteError(code, message, status);
+  }
+  private readonly transiciones: Record<EstadoIncidencia, readonly EstadoIncidencia[]> = {
+    REGISTRADA: ['EN_ATENCION', 'ANULADA'],
+    EN_ATENCION: ['EN_ESPERA', 'RESUELTA', 'ANULADA'],
+    EN_ESPERA: ['EN_ATENCION', 'ANULADA'],
+    RESUELTA: ['EN_ATENCION', 'CERRADA'],
+    CERRADA: [],
+    ANULADA: [],
+  };
+}

@@ -1,0 +1,180 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ResolucionPrioridadService } from '../src/modules/prioridad/application/resolucion-prioridad.service';
+import { PoliticaPrioridadRepository } from '../src/modules/prioridad/infrastructure/persistence/politica-prioridad.repository';
+import { IncidenciaService } from '../src/modules/soporte/application/incidencia.service';
+import { IncidenciaRepository } from '../src/modules/soporte/infrastructure/persistence/incidencia.repository';
+
+const version = Buffer.alloc(8, 1);
+const db = { transaction: <T>(work: (runner: object) => Promise<T>) => work({}) };
+
+function services(overrides: Record<string, unknown> = {}) {
+  const repository = {
+    bloquearSolicitud: vi.fn().mockResolvedValue([{ solicitudId: 4, unidadId: 9 }]),
+    clasificacionBloqueada: vi.fn().mockResolvedValue([{ clasificacionId: 3, estado: 'ACTIVO' }]),
+    bienExiste: vi.fn().mockResolvedValue([{ bienId: 7 }]),
+    insertarIncidencia: vi.fn().mockResolvedValue([{ incidenciaId: 11, rowVersion: version }]),
+    insertarEstado: vi
+      .fn()
+      .mockResolvedValue([{ cambioEstadoId: 13, fecha: new Date('2026-01-01Z') }]),
+    cadenaDeterminaciones: vi.fn().mockResolvedValue([]),
+    unidadCriticidad: vi
+      .fn()
+      .mockResolvedValue([{ unidadId: 9, unidadPadreId: null, criticidadConfigurada: null }]),
+    bloquearIncidencia: vi.fn().mockResolvedValue([{ incidenciaId: 11 }]),
+    cadenaEstados: vi.fn().mockResolvedValue([{ secuencia: 1, estadoNuevo: 'REGISTRADA' }]),
+    obtener: vi.fn().mockResolvedValue([{ incidenciaId: 11, rowVersion: version }]),
+    estados: vi.fn().mockResolvedValue([]),
+    determinaciones: vi.fn().mockResolvedValue([]),
+    insertarDeterminacion: vi
+      .fn()
+      .mockResolvedValue([{ determinacionPrioridadId: 17, fecha: new Date('2026-01-01Z') }]),
+    ...overrides,
+  };
+  const prioridad = {
+    resolverCalculada: vi
+      .fn()
+      .mockResolvedValue({ politicaId: 1, reglaId: 2, prioridadResultante: 'MEDIA' }),
+  };
+  return {
+    repository,
+    prioridad,
+    service: new IncidenciaService(
+      db as never,
+      repository as unknown as IncidenciaRepository,
+      prioridad as unknown as ResolucionPrioridadService,
+    ),
+  };
+}
+const create = {
+  solicitudSoporteId: 4,
+  codigoAsignado: 'INC-EXTERNO-1',
+  clasificacionIncidenciaId: 3,
+  problema: ' Equipo sin servicio ',
+  impacto: 'ALTO' as const,
+  severidad: 'ALTA' as const,
+};
+
+describe('Incidencia interna y determinacion calculada', () => {
+  it('crea Incidencia, estado REGISTRADA y CALCULADA inicial en la misma transaccion', async () => {
+    const { repository, prioridad, service } = services();
+    await expect(service.crearIncidenciaConCodigoAsignado(create)).resolves.toEqual({
+      incidenciaId: 11,
+      version: 'AQEBAQEBAQE',
+    });
+    expect(repository.insertarEstado).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ secuencia: 1, estadoAnterior: null, estadoNuevo: 'REGISTRADA' }),
+    );
+    expect(repository.insertarDeterminacion).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        secuencia: 1,
+        criticidadSnapshot: 'NORMAL',
+        impactoSnapshot: 'ALTO',
+        severidadSnapshot: 'ALTA',
+        prioridadSnapshot: 'MEDIA',
+        reglaPoliticaPrioridadId: 2,
+      }),
+    );
+    expect(prioridad.resolverCalculada).toHaveBeenCalledWith({}, 'NORMAL', 'ALTO', 'ALTA');
+  });
+  it('hace rollback semantico cuando no existe Politica ACTIVA', async () => {
+    const { service } = services({});
+    const failing = new IncidenciaService(
+      db as never,
+      services().repository as never,
+      {
+        resolverCalculada: vi
+          .fn()
+          .mockRejectedValue({ code: 'PRIORIDAD_POLITICA_ACTIVA_REQUERIDA', status: 422 }),
+      } as never,
+    );
+    await expect(failing.crearIncidenciaConCodigoAsignado(create)).rejects.toMatchObject({
+      code: 'PRIORIDAD_POLITICA_ACTIVA_REQUERIDA',
+    });
+    expect(service).toBeDefined();
+  });
+  it('rechaza Clasificacion INACTIVA y codigo duplicado', async () => {
+    await expect(
+      services({
+        clasificacionBloqueada: vi.fn().mockResolvedValue([{ estado: 'INACTIVO' }]),
+      }).service.crearIncidenciaConCodigoAsignado(create),
+    ).rejects.toMatchObject({ code: 'SOPORTE_CLASIFICACION_INACTIVA' });
+    await expect(
+      services({
+        insertarIncidencia: vi.fn().mockRejectedValue({ number: 2627 }),
+      }).service.crearIncidenciaConCodigoAsignado(create),
+    ).rejects.toMatchObject({ code: 'SOPORTE_INCIDENCIA_CODIGO_DUPLICADO', status: 409 });
+  });
+  it('hereda la criticidad mas cercana y evita ciclos', async () => {
+    const inherited = services({
+      unidadCriticidad: vi
+        .fn()
+        .mockResolvedValueOnce([{ unidadId: 9, unidadPadreId: 8, criticidadConfigurada: null }])
+        .mockResolvedValueOnce([
+          { unidadId: 8, unidadPadreId: null, criticidadConfigurada: 'ALTA' },
+        ]),
+    });
+    await inherited.service.crearIncidenciaConCodigoAsignado(create);
+    expect(inherited.prioridad.resolverCalculada).toHaveBeenCalledWith({}, 'ALTA', 'ALTO', 'ALTA');
+    const cyclic = services({
+      unidadCriticidad: vi
+        .fn()
+        .mockResolvedValue([{ unidadId: 9, unidadPadreId: 9, criticidadConfigurada: null }]),
+    });
+    await expect(cyclic.service.crearIncidenciaConCodigoAsignado(create)).rejects.toMatchObject({
+      code: 'SOPORTE_UNIDAD_CICLICA',
+    });
+  });
+  it('aplica transiciones, motivo de anulacion y conflicto de secuencia', async () => {
+    const { repository, service } = services();
+    await expect(service.cambiarEstado(11, 'EN_ATENCION', null, null, 1)).resolves.toMatchObject({
+      secuencia: 2,
+    });
+    expect(repository.insertarEstado).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        estadoAnterior: 'REGISTRADA',
+        estadoNuevo: 'EN_ATENCION',
+        secuencia: 2,
+      }),
+    );
+    await expect(service.cambiarEstado(11, 'ANULADA', ' ', null, 1)).rejects.toMatchObject({
+      code: 'SOPORTE_MOTIVO_ANULACION_REQUERIDO',
+    });
+    await expect(
+      services({
+        cadenaEstados: vi.fn().mockResolvedValue([{ secuencia: 2, estadoNuevo: 'EN_ATENCION' }]),
+      }).service.cambiarEstado(11, 'RESUELTA', null, null, 1),
+    ).rejects.toMatchObject({ code: 'SOPORTE_ESTADO_CONFLICTO', status: 409 });
+  });
+});
+
+describe('Resolucion transaccional de Prioridad', () => {
+  it('bloquea Politica ACTIVA y Regla exacta', async () => {
+    const repository = {
+      activaBloqueada: vi.fn().mockResolvedValue([{ politicaId: 5 }]),
+      reglaActivaBloqueada: vi
+        .fn()
+        .mockResolvedValue([{ reglaId: 6, prioridadResultante: 'CRITICA' }]),
+    };
+    const service = new ResolucionPrioridadService(
+      repository as unknown as PoliticaPrioridadRepository,
+    );
+    await expect(
+      service.resolverCalculada({} as never, 'CRITICA', 'ALTO', 'ALTA'),
+    ).resolves.toEqual({ politicaId: 5, reglaId: 6, prioridadResultante: 'CRITICA' });
+  });
+  it('rechaza una Politica ACTIVA sin Regla exacta', async () => {
+    const repository = {
+      activaBloqueada: vi.fn().mockResolvedValue([{ politicaId: 5 }]),
+      reglaActivaBloqueada: vi.fn().mockResolvedValue([]),
+    };
+    const service = new ResolucionPrioridadService(
+      repository as unknown as PoliticaPrioridadRepository,
+    );
+    await expect(
+      service.resolverCalculada({} as never, 'NORMAL', 'BAJO', 'BAJA'),
+    ).rejects.toMatchObject({ code: 'PRIORIDAD_REGLA_ACTIVA_REQUERIDA', status: 422 });
+  });
+});

@@ -60,6 +60,18 @@ export class PoliticaPrioridadRepository {
       `${this.selectPolitica} WITH (UPDLOCK,HOLDLOCK) WHERE estado='ACTIVA' AND vigente_hasta IS NULL;`,
     ) as Promise<PoliticaFila[]>;
   }
+  reglaActivaBloqueada(
+    runner: QueryRunner,
+    politicaId: number,
+    criticidad: Criticidad,
+    impacto: Impacto,
+    severidad: Severidad,
+  ) {
+    return runner.query(
+      `${this.selectRegla} WITH (UPDLOCK,HOLDLOCK) WHERE politica_prioridad_incidencia_id=@0 AND criticidad=@1 AND impacto=@2 AND severidad=@3;`,
+      [politicaId, criticidad, impacto, severidad],
+    ) as Promise<ReglaFila[]>;
+  }
   reglaActiva(criticidad: Criticidad, impacto: Impacto, severidad: Severidad) {
     return this.database.query<{
       politicaId: number;
