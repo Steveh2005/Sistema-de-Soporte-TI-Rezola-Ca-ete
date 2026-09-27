@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import sql from 'mssql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApplication } from '../src/bootstrap';
+import { DatabaseService } from '../src/infrastructure/database/database.service';
 import { PoliticaPrioridadService } from '../src/modules/prioridad/application/politica-prioridad.service';
 import { ClasificacionIncidenciaService } from '../src/modules/soporte/application/clasificacion-incidencia.service';
 import { IncidenciaService } from '../src/modules/soporte/application/incidencia.service';
@@ -35,6 +36,7 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
   let incidencias: IncidenciaService;
   let clasificaciones: ClasificacionIncidenciaService;
   let politicas: PoliticaPrioridadService;
+  let database: DatabaseService;
   let solicitudId: number;
   let clasificacionActivaId: number;
   let clasificacionInactivaId: number;
@@ -77,13 +79,18 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
           });
     return policy;
   }
-  async function cleanup() {
+  async function limpiarTrabajo() {
     await pool.request().input('tag', sql.VarChar(100), `${tag}%`).query(`
       DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo LIKE @tag;
       DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo LIKE @tag;
       DELETE FROM sop.incidencia WHERE codigo LIKE @tag;
       DELETE r FROM cfg.regla_politica_prioridad r INNER JOIN cfg.politica_prioridad_incidencia p ON p.politica_prioridad_incidencia_id=r.politica_prioridad_incidencia_id WHERE p.codigo_version LIKE @tag;
       DELETE FROM cfg.politica_prioridad_incidencia WHERE codigo_version LIKE @tag;
+    `);
+  }
+  async function cleanup() {
+    await limpiarTrabajo();
+    await pool.request().input('tag', sql.VarChar(100), `${tag}%`).query(`
       DELETE FROM sop.solicitud_soporte WHERE asunto LIKE @tag;
       DELETE FROM sop.clasificacion_incidencia WHERE codigo LIKE @tag;
       DELETE FROM org.unidad_organizacional WHERE nombre_oficial LIKE @tag;
@@ -114,6 +121,7 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     incidencias = app.get(IncidenciaService);
     clasificaciones = app.get(ClasificacionIncidenciaService);
     politicas = app.get(PoliticaPrioridadService);
+    database = app.get(DatabaseService);
   }, 60_000);
   afterAll(async () => {
     if (app) await app.close();
@@ -594,5 +602,94 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     expect(sets[3]![0]!.incidencias).toBe(1);
     expect(sets[4]![0]!.estados).toBe(1);
     expect(sets[5]![0]!.determinaciones).toBe(1);
+  }, 60_000);
+
+  it('permite que el caller confirme la creacion completa en su propia transaccion', async () => {
+    await limpiarTrabajo();
+    await completeAndActivate('CALLER_COMMIT');
+    const codigo = `${tag}_CALLER_COMMIT`;
+    const created = await database.transaction((runner) =>
+      incidencias.crearIncidenciaEnTransaccion(runner, {
+        solicitudSoporteId: solicitudId,
+        codigoAsignado: codigo,
+        clasificacionIncidenciaId: clasificacionActivaId,
+        problema: 'Problema',
+        impacto: 'BAJO',
+        severidad: 'BAJA',
+      }),
+    );
+    const rows = await pool.request().input('id', sql.Int, created.incidenciaId).query(`
+      SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE incidencia_id=@id;
+      SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia WHERE incidencia_id=@id AND secuencia=1 AND estado_nuevo='REGISTRADA';
+      SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id AND secuencia=1 AND tipo='CALCULADA';
+    `);
+    const sets = rows.recordsets as unknown as Array<
+      Array<{ incidencias?: number; estados?: number; prioridades?: number }>
+    >;
+    expect(sets[0]![0]!.incidencias).toBe(1);
+    expect(sets[1]![0]!.estados).toBe(1);
+    expect(sets[2]![0]!.prioridades).toBe(1);
+  }, 60_000);
+
+  it('revierte completamente la primitive cuando el caller aborta su transaccion', async () => {
+    await limpiarTrabajo();
+    await completeAndActivate('CALLER_ROLLBACK');
+    const codigo = `${tag}_CALLER_ROLLBACK`;
+    await expect(
+      database.transaction(async (runner) => {
+        await incidencias.crearIncidenciaEnTransaccion(runner, {
+          solicitudSoporteId: solicitudId,
+          codigoAsignado: codigo,
+          clasificacionIncidenciaId: clasificacionActivaId,
+          problema: 'Problema',
+          impacto: 'BAJO',
+          severidad: 'BAJA',
+        });
+        throw new Error('rollback externo de prueba');
+      }),
+    ).rejects.toThrow('rollback externo de prueba');
+    const rows = await pool
+      .request()
+      .input('code', sql.VarChar(100), codigo)
+      .input('solicitud', sql.Int, solicitudId).query(`
+      SELECT COUNT(*) AS solicitudes FROM sop.solicitud_soporte WHERE solicitud_soporte_id=@solicitud;
+      SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE codigo=@code;
+      SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@code;
+      SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@code;
+    `);
+    const sets = rows.recordsets as unknown as Array<
+      Array<{ solicitudes?: number; incidencias?: number; estados?: number; prioridades?: number }>
+    >;
+    expect(sets[0]![0]!.solicitudes).toBe(1);
+    expect(sets[1]![0]!.incidencias).toBe(0);
+    expect(sets[2]![0]!.estados).toBe(0);
+    expect(sets[3]![0]!.prioridades).toBe(0);
+  }, 60_000);
+
+  it('propaga el error funcional de Clasificacion inactiva dentro de la transaccion caller-owned', async () => {
+    const codigo = `${tag}_CALLER_INACTIVA`;
+    await expect(
+      database.transaction((runner) =>
+        incidencias.crearIncidenciaEnTransaccion(runner, {
+          solicitudSoporteId: solicitudId,
+          codigoAsignado: codigo,
+          clasificacionIncidenciaId: clasificacionInactivaId,
+          problema: 'Problema',
+          impacto: 'BAJO',
+          severidad: 'BAJA',
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'SOPORTE_CLASIFICACION_INACTIVA' });
+    const rows = await pool.request().input('code', sql.VarChar(100), codigo).query(`
+      SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE codigo=@code;
+      SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@code;
+      SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@code;
+    `);
+    const sets = rows.recordsets as unknown as Array<
+      Array<{ incidencias?: number; estados?: number; prioridades?: number }>
+    >;
+    expect(sets[0]![0]!.incidencias).toBe(0);
+    expect(sets[1]![0]!.estados).toBe(0);
+    expect(sets[2]![0]!.prioridades).toBe(0);
   }, 60_000);
 });

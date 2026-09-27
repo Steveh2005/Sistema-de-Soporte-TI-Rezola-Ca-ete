@@ -5,7 +5,8 @@ import { IncidenciaService } from '../src/modules/soporte/application/incidencia
 import { IncidenciaRepository } from '../src/modules/soporte/infrastructure/persistence/incidencia.repository';
 
 const version = Buffer.alloc(8, 1);
-const db = { transaction: <T>(work: (runner: object) => Promise<T>) => work({}) };
+const transaction = vi.fn(<T>(work: (runner: object) => Promise<T>) => work({}));
+const db = { transaction };
 
 function services(overrides: Record<string, unknown> = {}) {
   const repository = {
@@ -55,6 +56,35 @@ const create = {
 };
 
 describe('Incidencia interna y determinacion calculada', () => {
+  it('el wrapper standalone abre una transaccion y delega en la primitiva', async () => {
+    const { service } = services();
+    transaction.mockClear();
+    const primitive = vi
+      .spyOn(service, 'crearIncidenciaEnTransaccion')
+      .mockResolvedValue({ incidenciaId: 11, version: 'AQEBAQEBAQE' });
+    await expect(service.crearIncidenciaConCodigoAsignado(create)).resolves.toEqual({
+      incidenciaId: 11,
+      version: 'AQEBAQEBAQE',
+    });
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(primitive).toHaveBeenCalledWith({}, create);
+  });
+
+  it('la primitiva usa el runner recibido sin abrir una transaccion propia', async () => {
+    const { repository, service } = services();
+    transaction.mockClear();
+    const runner = {};
+    await service.crearIncidenciaEnTransaccion(runner as never, create);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(repository.bloquearSolicitud).toHaveBeenCalledWith(runner, create.solicitudSoporteId);
+    expect(repository.insertarIncidencia).toHaveBeenCalledWith(
+      runner,
+      expect.objectContaining({ codigo: create.codigoAsignado }),
+    );
+    expect(repository.insertarEstado).toHaveBeenCalledWith(runner, expect.any(Object));
+    expect(repository.insertarDeterminacion).toHaveBeenCalledWith(runner, expect.any(Object));
+  });
+
   it('crea Incidencia, estado REGISTRADA y CALCULADA inicial en la misma transaccion', async () => {
     const { repository, prioridad, service } = services();
     await expect(service.crearIncidenciaConCodigoAsignado(create)).resolves.toEqual({

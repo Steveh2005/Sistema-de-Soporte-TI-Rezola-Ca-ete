@@ -40,51 +40,51 @@ export class IncidenciaService {
   ) {}
 
   crearIncidenciaConCodigoAsignado(input: CrearIncidenciaConCodigoAsignado) {
+    return this.database.transaction((runner) => this.crearIncidenciaEnTransaccion(runner, input));
+  }
+
+  async crearIncidenciaEnTransaccion(runner: QueryRunner, input: CrearIncidenciaConCodigoAsignado) {
     const data = this.creacion(input);
-    return this.database.transaction(async (runner) => {
-      const solicitud = (
-        await this.repository.bloquearSolicitud(runner, data.solicitudSoporteId)
-      )[0];
-      if (!solicitud)
-        throw this.error('SOPORTE_SOLICITUD_NO_ENCONTRADA', 'La Solicitud no existe.', 404);
-      const clasificacion = (
-        await this.repository.clasificacionBloqueada(runner, data.clasificacionIncidenciaId)
-      )[0];
-      if (!clasificacion)
-        throw this.error('SOPORTE_CLASIFICACION_NO_ENCONTRADA', 'La Clasificacion no existe.', 404);
-      if (clasificacion.estado !== 'ACTIVO')
-        throw this.error('SOPORTE_CLASIFICACION_INACTIVA', 'La Clasificacion no esta activa.', 422);
-      if (
-        data.bienTecnologicoId !== null &&
-        !(await this.repository.bienExiste(runner, data.bienTecnologicoId))[0]
-      )
-        throw this.error('SOPORTE_BIEN_NO_ENCONTRADO', 'El Bien no existe.', 404);
-      try {
-        const inserted = (await this.repository.insertarIncidencia(runner, data))[0];
-        if (!inserted) throw new Error('No se obtuvo la Incidencia creada.');
-        await this.repository.insertarEstado(runner, {
-          incidenciaId: inserted.incidenciaId,
-          secuencia: 1,
-          estadoAnterior: null,
-          estadoNuevo: 'REGISTRADA',
-          motivo: null,
-          observaciones: null,
-        });
-        await this.insertarNuevaDeterminacionCalculada(
-          runner,
-          inserted.incidenciaId,
-          data.impacto,
-          data.severidad,
-          solicitud.unidadId,
-        );
-        return {
-          incidenciaId: inserted.incidenciaId,
-          version: Buffer.from(inserted.rowVersion).toString('base64url'),
-        };
-      } catch (error) {
-        this.duplicadoCodigo(error);
-      }
-    });
+    const solicitud = (await this.repository.bloquearSolicitud(runner, data.solicitudSoporteId))[0];
+    if (!solicitud)
+      throw this.error('SOPORTE_SOLICITUD_NO_ENCONTRADA', 'La Solicitud no existe.', 404);
+    const clasificacion = (
+      await this.repository.clasificacionBloqueada(runner, data.clasificacionIncidenciaId)
+    )[0];
+    if (!clasificacion)
+      throw this.error('SOPORTE_CLASIFICACION_NO_ENCONTRADA', 'La Clasificacion no existe.', 404);
+    if (clasificacion.estado !== 'ACTIVO')
+      throw this.error('SOPORTE_CLASIFICACION_INACTIVA', 'La Clasificacion no esta activa.', 422);
+    if (
+      data.bienTecnologicoId !== null &&
+      !(await this.repository.bienExiste(runner, data.bienTecnologicoId))[0]
+    )
+      throw this.error('SOPORTE_BIEN_NO_ENCONTRADO', 'El Bien no existe.', 404);
+    try {
+      const inserted = (await this.repository.insertarIncidencia(runner, data))[0];
+      if (!inserted) throw new Error('No se obtuvo la Incidencia creada.');
+      await this.repository.insertarEstado(runner, {
+        incidenciaId: inserted.incidenciaId,
+        secuencia: 1,
+        estadoAnterior: null,
+        estadoNuevo: 'REGISTRADA',
+        motivo: null,
+        observaciones: null,
+      });
+      await this.insertarNuevaDeterminacionCalculada(
+        runner,
+        inserted.incidenciaId,
+        data.impacto,
+        data.severidad,
+        solicitud.unidadId,
+      );
+      return {
+        incidenciaId: inserted.incidenciaId,
+        version: Buffer.from(inserted.rowVersion).toString('base64url'),
+      };
+    } catch (error) {
+      this.duplicadoCodigo(error);
+    }
   }
 
   cambiarEstado(
