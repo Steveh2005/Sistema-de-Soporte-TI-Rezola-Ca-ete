@@ -110,6 +110,13 @@ export class IncidenciaRepository {
       [id],
     ) as Promise<IncidenciaFila[]>;
   }
+  bloquearIncidenciasPorSolicitud(runner: QueryRunner, solicitudSoporteId: number) {
+    return runner.query(
+      `${this.selectIncidencia} WITH (UPDLOCK,HOLDLOCK)
+       WHERE solicitud_soporte_id=@0 ORDER BY incidencia_id ASC;`,
+      [solicitudSoporteId],
+    ) as Promise<IncidenciaFila[]>;
+  }
   actualizarImpactoSeveridad(
     runner: QueryRunner,
     id: number,
