@@ -28,10 +28,12 @@ function services(overrides: Record<string, unknown> = {}) {
         solicitudSoporteId: 4,
         impacto: 'BAJO',
         severidad: 'BAJA',
+        bienTecnologicoId: null,
         rowVersion: version,
       },
     ]),
     actualizarImpactoSeveridad: vi.fn().mockResolvedValue([{ rowVersion: versionActualizada }]),
+    actualizarBienTecnologico: vi.fn().mockResolvedValue([{ rowVersion: versionActualizada }]),
     cadenaEstados: vi.fn().mockResolvedValue([{ secuencia: 1, estadoNuevo: 'REGISTRADA' }]),
     obtener: vi.fn().mockResolvedValue([{ incidenciaId: 11, rowVersion: version }]),
     estados: vi.fn().mockResolvedValue([]),
@@ -244,6 +246,66 @@ describe('Incidencia interna y determinacion calculada', () => {
     expect(repository.actualizarImpactoSeveridad).not.toHaveBeenCalled();
     expect(repository.insertarDeterminacion).not.toHaveBeenCalled();
     expect(prioridad.resolverCalculada).not.toHaveBeenCalled();
+  });
+
+  it('identifica Bien con una transaccion sin afectar Estado ni Prioridad', async () => {
+    const { repository, prioridad, service } = services();
+    transaction.mockClear();
+    await expect(
+      service.identificarBien(11, { bienTecnologicoId: 7, version: version.toString('base64url') }),
+    ).resolves.toEqual({ incidenciaId: 11, version: versionActualizada.toString('base64url') });
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(repository.bloquearIncidencia).toHaveBeenCalledWith({}, 11);
+    expect(repository.bienExiste).toHaveBeenCalledWith({}, 7);
+    expect(repository.actualizarBienTecnologico).toHaveBeenCalledWith({}, 11, version, 7);
+    expect(repository.insertarEstado).not.toHaveBeenCalled();
+    expect(repository.insertarDeterminacion).not.toHaveBeenCalled();
+    expect(prioridad.resolverCalculada).not.toHaveBeenCalled();
+  });
+
+  it('prioriza version y terminalidad antes del no-op de Bien', async () => {
+    const noOp = services({
+      bloquearIncidencia: vi.fn().mockResolvedValue([
+        {
+          incidenciaId: 11,
+          solicitudSoporteId: 4,
+          bienTecnologicoId: 7,
+          rowVersion: version,
+        },
+      ]),
+    });
+    await expect(
+      noOp.service.identificarBien(11, {
+        bienTecnologicoId: 7,
+        version: version.toString('base64url'),
+      }),
+    ).resolves.toEqual({ incidenciaId: 11, version: version.toString('base64url') });
+    expect(noOp.repository.actualizarBienTecnologico).not.toHaveBeenCalled();
+    await expect(
+      noOp.service.identificarBien(11, {
+        bienTecnologicoId: 7,
+        version: Buffer.alloc(8, 9).toString('base64url'),
+      }),
+    ).rejects.toMatchObject({ code: 'SOPORTE_INCIDENCIA_VERSION_CONFLICTO', status: 409 });
+
+    const terminal = services({
+      bloquearIncidencia: vi
+        .fn()
+        .mockResolvedValue([
+          { incidenciaId: 11, solicitudSoporteId: 4, bienTecnologicoId: 7, rowVersion: version },
+        ]),
+      cadenaEstados: vi.fn().mockResolvedValue([{ secuencia: 2, estadoNuevo: 'CERRADA' }]),
+    });
+    await expect(
+      terminal.service.identificarBien(11, {
+        bienTecnologicoId: 7,
+        version: version.toString('base64url'),
+      }),
+    ).rejects.toMatchObject({
+      code: 'SOPORTE_INCIDENCIA_TERMINAL_BIEN_NO_MODIFICABLE',
+      status: 409,
+    });
+    expect(terminal.repository.actualizarBienTecnologico).not.toHaveBeenCalled();
   });
 });
 

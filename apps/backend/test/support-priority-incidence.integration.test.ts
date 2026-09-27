@@ -40,6 +40,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
   let solicitudId: number;
   let clasificacionActivaId: number;
   let clasificacionInactivaId: number;
+  let bienAId: number;
+  let bienBId: number;
 
   async function completeAndActivate(suffix: string, priority = 'CRITICA') {
     const policy = await politicas.crear({
@@ -93,6 +95,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     await pool.request().input('tag', sql.VarChar(100), `${tag}%`).query(`
       DELETE FROM sop.solicitud_soporte WHERE asunto LIKE @tag;
       DELETE FROM sop.clasificacion_incidencia WHERE codigo LIKE @tag;
+      DELETE FROM inv.bien_tecnologico WHERE descripcion_institucional LIKE @tag;
+      DELETE FROM inv.tipo_elemento_tecnologico WHERE codigo=@tag;
       DELETE FROM org.unidad_organizacional WHERE nombre_oficial LIKE @tag;
     `);
   }
@@ -104,17 +108,28 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
       INSERT org.unidad_organizacional(unidad_padre_id,nombre_oficial,tipo_unidad,criticidad_configurada,estado,observaciones) VALUES(@p,@tag+N' hijo',NULL,NULL,'ACTIVA',NULL); DECLARE @h INT=SCOPE_IDENTITY();
       INSERT sop.solicitud_soporte(asunto,descripcion,unidad_solicitante_id) VALUES(@tag,N'descripcion',@h); DECLARE @s INT=SCOPE_IDENTITY();
       INSERT sop.clasificacion_incidencia(codigo,nombre,estado) VALUES(@tag+'A',@tag+N' activa','ACTIVO'),(@tag+'I',@tag+N' inactiva','INACTIVO');
-      SELECT @s AS solicitudId,@h AS unidadHijaId,(SELECT clasificacion_incidencia_id FROM sop.clasificacion_incidencia WHERE codigo=@tag+'A') AS activaId,(SELECT clasificacion_incidencia_id FROM sop.clasificacion_incidencia WHERE codigo=@tag+'I') AS inactivaId;
+      INSERT inv.tipo_elemento_tecnologico(codigo,nombre,descripcion,estado) VALUES(@tag,@tag+N' tipo',NULL,'ACTIVO'); DECLARE @t INT=SCOPE_IDENTITY();
+      INSERT inv.bien_tecnologico(tipo_elemento_tecnologico_id,descripcion_institucional,condicion,estado_tecnico,estado_patrimonial)
+      VALUES(@t,@tag+N' bien A','OPERATIVO','BUENO','ACTIVO'),(@t,@tag+N' bien B','INOPERATIVO','MALO_PARA_BAJA','BAJA_RECOMENDADA');
+      SELECT @s AS solicitudId,@h AS unidadHijaId,
+        (SELECT clasificacion_incidencia_id FROM sop.clasificacion_incidencia WHERE codigo=@tag+'A') AS activaId,
+        (SELECT clasificacion_incidencia_id FROM sop.clasificacion_incidencia WHERE codigo=@tag+'I') AS inactivaId,
+        (SELECT bien_tecnologico_id FROM inv.bien_tecnologico WHERE descripcion_institucional=@tag+N' bien A') AS bienAId,
+        (SELECT bien_tecnologico_id FROM inv.bien_tecnologico WHERE descripcion_institucional=@tag+N' bien B') AS bienBId;
     `);
     ({
       solicitudId,
       activaId: clasificacionActivaId,
       inactivaId: clasificacionInactivaId,
+      bienAId,
+      bienBId,
     } = fixture.recordset[0] as {
       solicitudId: number;
       unidadHijaId: number;
       activaId: number;
       inactivaId: number;
+      bienAId: number;
+      bienBId: number;
     });
     app = await createApplication();
     await app.init();
@@ -493,6 +508,187 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
         version: versionInicial,
       }),
     ).rejects.toMatchObject({ code: 'SOPORTE_INCIDENCIA_VERSION_CONFLICTO', status: 409 });
+  }, 60_000);
+
+  it('identifica, corrige y desasocia Bien sin alterar snapshots ni historiales', async () => {
+    await limpiarTrabajo();
+    await completeAndActivate('F3');
+    const referencia = 'PC de Farmacia, junto a impresora';
+    const creada = await incidencias.crearIncidenciaConCodigoAsignado({
+      solicitudSoporteId: solicitudId,
+      codigoAsignado: `${tag}_F3`,
+      clasificacionIncidenciaId: clasificacionActivaId,
+      referenciaOriginalBien: referencia,
+      problema: 'Problema',
+      impacto: 'BAJO',
+      severidad: 'BAJA',
+    });
+    const snapshot = async (id: number) => {
+      const rows = await pool.request().input('id', sql.Int, id).query(`
+        SELECT bien_tecnologico_id AS bienId,referencia_original_bien AS referencia,row_version AS rowVersion FROM sop.incidencia WHERE incidencia_id=@id;
+        SELECT COUNT(*) AS total FROM sop.cambio_estado_incidencia WHERE incidencia_id=@id;
+        SELECT COUNT(*) AS total FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id;
+      `);
+      return rows.recordsets as unknown as Array<
+        Array<{
+          bienId?: number | null;
+          referencia?: string | null;
+          rowVersion?: Buffer;
+          total?: number;
+        }>
+      >;
+    };
+    const identificada = await incidencias.identificarBien(creada.incidenciaId, {
+      bienTecnologicoId: bienAId,
+      version: creada.version,
+    });
+    const despuesA = await snapshot(creada.incidenciaId);
+    expect(despuesA[0]![0]).toMatchObject({ bienId: bienAId, referencia });
+    expect(despuesA[1]![0]!.total).toBe(1);
+    expect(despuesA[2]![0]!.total).toBe(1);
+    const noOp = await incidencias.identificarBien(creada.incidenciaId, {
+      bienTecnologicoId: bienAId,
+      version: identificada.version,
+    });
+    expect(noOp).toEqual(identificada);
+    expect((await snapshot(creada.incidenciaId))[0]![0]!.rowVersion).toEqual(
+      despuesA[0]![0]!.rowVersion,
+    );
+    await expect(
+      incidencias.identificarBien(creada.incidenciaId, {
+        bienTecnologicoId: bienAId,
+        version: creada.version,
+      }),
+    ).rejects.toMatchObject({ code: 'SOPORTE_INCIDENCIA_VERSION_CONFLICTO', status: 409 });
+    const corregida = await incidencias.identificarBien(creada.incidenciaId, {
+      bienTecnologicoId: bienBId,
+      version: identificada.version,
+    });
+    await expect(
+      incidencias.identificarBien(creada.incidenciaId, {
+        bienTecnologicoId: 999999999,
+        version: corregida.version,
+      }),
+    ).rejects.toMatchObject({ code: 'SOPORTE_BIEN_NO_ENCONTRADO', status: 404 });
+    await incidencias.identificarBien(creada.incidenciaId, {
+      bienTecnologicoId: null,
+      version: corregida.version,
+    });
+    const final = await snapshot(creada.incidenciaId);
+    expect(final[0]![0]).toMatchObject({ bienId: null, referencia });
+    expect(final[1]![0]!.total).toBe(1);
+    expect(final[2]![0]!.total).toBe(1);
+
+    const cerrada = await incidencias.crearIncidenciaConCodigoAsignado({
+      solicitudSoporteId: solicitudId,
+      codigoAsignado: `${tag}_F3_CERRADA`,
+      clasificacionIncidenciaId: clasificacionActivaId,
+      referenciaOriginalBien: referencia,
+      problema: 'Problema',
+      impacto: 'BAJO',
+      severidad: 'BAJA',
+    });
+    await incidencias.cambiarEstado(cerrada.incidenciaId, 'EN_ATENCION', null, null, 1);
+    await incidencias.cambiarEstado(cerrada.incidenciaId, 'RESUELTA', null, null, 2);
+    await incidencias.cambiarEstado(cerrada.incidenciaId, 'CERRADA', null, null, 3);
+    const antesCerrada = await snapshot(cerrada.incidenciaId);
+    await expect(
+      incidencias.identificarBien(cerrada.incidenciaId, {
+        bienTecnologicoId: bienAId,
+        version: cerrada.version,
+      }),
+    ).rejects.toMatchObject({
+      code: 'SOPORTE_INCIDENCIA_TERMINAL_BIEN_NO_MODIFICABLE',
+      status: 409,
+    });
+    await expect(
+      incidencias.identificarBien(cerrada.incidenciaId, {
+        bienTecnologicoId: bienBId,
+        version: creada.version,
+      }),
+    ).rejects.toMatchObject({ code: 'SOPORTE_INCIDENCIA_VERSION_CONFLICTO', status: 409 });
+    expect(await snapshot(cerrada.incidenciaId)).toEqual(antesCerrada);
+
+    const anulada = await incidencias.crearIncidenciaConCodigoAsignado({
+      solicitudSoporteId: solicitudId,
+      codigoAsignado: `${tag}_F3_ANULADA`,
+      clasificacionIncidenciaId: clasificacionActivaId,
+      bienTecnologicoId: bienAId,
+      referenciaOriginalBien: referencia,
+      problema: 'Problema',
+      impacto: 'BAJO',
+      severidad: 'BAJA',
+    });
+    await incidencias.cambiarEstado(anulada.incidenciaId, 'ANULADA', 'motivo', null, 1);
+    const antesTerminal = await snapshot(anulada.incidenciaId);
+    await expect(
+      incidencias.identificarBien(anulada.incidenciaId, {
+        bienTecnologicoId: null,
+        version: anulada.version,
+      }),
+    ).rejects.toMatchObject({
+      code: 'SOPORTE_INCIDENCIA_TERMINAL_BIEN_NO_MODIFICABLE',
+      status: 409,
+    });
+    await expect(
+      incidencias.identificarBien(anulada.incidenciaId, {
+        bienTecnologicoId: bienAId,
+        version: anulada.version,
+      }),
+    ).rejects.toMatchObject({
+      code: 'SOPORTE_INCIDENCIA_TERMINAL_BIEN_NO_MODIFICABLE',
+      status: 409,
+    });
+    expect(await snapshot(anulada.incidenciaId)).toEqual(antesTerminal);
+  }, 60_000);
+
+  it('serializa la identificacion concurrente de Bien con el mismo ROWVERSION', async () => {
+    await limpiarTrabajo();
+    await completeAndActivate('F3_CONCURRENCIA');
+    const referencia = 'Equipo pendiente de identificar';
+    const creada = await incidencias.crearIncidenciaConCodigoAsignado({
+      solicitudSoporteId: solicitudId,
+      codigoAsignado: `${tag}_F3_CONCURRENCIA`,
+      clasificacionIncidenciaId: clasificacionActivaId,
+      referenciaOriginalBien: referencia,
+      problema: 'Problema',
+      impacto: 'BAJO',
+      severidad: 'BAJA',
+    });
+    const resultados = await Promise.allSettled([
+      incidencias.identificarBien(creada.incidenciaId, {
+        bienTecnologicoId: bienAId,
+        version: creada.version,
+      }),
+      incidencias.identificarBien(creada.incidenciaId, {
+        bienTecnologicoId: bienBId,
+        version: creada.version,
+      }),
+    ]);
+    const ganador = resultados.findIndex((resultado) => resultado.status === 'fulfilled');
+    expect(ganador).toBeGreaterThanOrEqual(0);
+    expect(resultados.filter((resultado) => resultado.status === 'fulfilled')).toHaveLength(1);
+    expect(resultados.filter((resultado) => resultado.status === 'rejected')).toHaveLength(1);
+    expect(resultados.find((resultado) => resultado.status === 'rejected')).toMatchObject({
+      reason: { code: 'SOPORTE_INCIDENCIA_VERSION_CONFLICTO', status: 409 },
+    });
+    const observada = await pool.request().input('id', sql.Int, creada.incidenciaId).query(`
+      SELECT bien_tecnologico_id AS bienId,referencia_original_bien AS referencia,row_version AS rowVersion FROM sop.incidencia WHERE incidencia_id=@id;
+      SELECT COUNT(*) AS total FROM sop.cambio_estado_incidencia WHERE incidencia_id=@id;
+      SELECT COUNT(*) AS total FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id;
+    `);
+    const sets = observada.recordsets as unknown as Array<
+      Array<{ bienId?: number; referencia?: string; rowVersion?: Buffer; total?: number }>
+    >;
+    expect(sets[0]![0]).toMatchObject({
+      bienId: ganador === 0 ? bienAId : bienBId,
+      referencia,
+    });
+    expect(Buffer.from(sets[0]![0]!.rowVersion!)).not.toEqual(
+      Buffer.from(creada.version, 'base64url'),
+    );
+    expect(sets[1]![0]!.total).toBe(1);
+    expect(sets[2]![0]!.total).toBe(1);
   }, 60_000);
 
   it('revierte el cambio de impacto y severidad si falta Politica o Regla activa', async () => {

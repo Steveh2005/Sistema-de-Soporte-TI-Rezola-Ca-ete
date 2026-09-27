@@ -39,6 +39,11 @@ export type ActualizarImpactoSeveridadIncidencia = {
   version: string;
 };
 
+export type IdentificarBienIncidencia = {
+  bienTecnologicoId: number | null;
+  version: string;
+};
+
 @Injectable()
 export class IncidenciaService {
   constructor(
@@ -190,6 +195,49 @@ export class IncidenciaService {
         severidad,
         solicitud.unidadId,
       );
+      return { incidenciaId, version: encodeVersion(Buffer.from(changed.rowVersion)) };
+    });
+  }
+
+  identificarBien(incidenciaId: number, input: IdentificarBienIncidencia) {
+    return this.database.transaction(async (runner) => {
+      const incidencia = await this.incidenciaBloqueada(runner, incidenciaId);
+      const versionEsperada = decodeVersion(input.version);
+      if (!Buffer.from(incidencia.rowVersion).equals(versionEsperada))
+        throw this.error(
+          'SOPORTE_INCIDENCIA_VERSION_CONFLICTO',
+          'La Incidencia fue modificada por otra operacion.',
+          409,
+        );
+      const estadoActual = (await this.repository.cadenaEstados(runner, incidenciaId))[0]
+        ?.estadoNuevo;
+      if (estadoActual === 'CERRADA' || estadoActual === 'ANULADA')
+        throw this.error(
+          'SOPORTE_INCIDENCIA_TERMINAL_BIEN_NO_MODIFICABLE',
+          'No se puede modificar el Bien asociado a una incidencia en estado terminal.',
+          409,
+        );
+      if (incidencia.bienTecnologicoId === input.bienTecnologicoId)
+        return { incidenciaId, version: encodeVersion(Buffer.from(incidencia.rowVersion)) };
+      if (
+        input.bienTecnologicoId !== null &&
+        !(await this.repository.bienExiste(runner, input.bienTecnologicoId))[0]
+      )
+        throw this.error('SOPORTE_BIEN_NO_ENCONTRADO', 'El Bien no existe.', 404);
+      const changed = (
+        await this.repository.actualizarBienTecnologico(
+          runner,
+          incidenciaId,
+          versionEsperada,
+          input.bienTecnologicoId,
+        )
+      )[0];
+      if (!changed)
+        throw this.error(
+          'SOPORTE_INCIDENCIA_VERSION_CONFLICTO',
+          'La Incidencia fue modificada por otra operacion.',
+          409,
+        );
       return { incidenciaId, version: encodeVersion(Buffer.from(changed.rowVersion)) };
     });
   }
