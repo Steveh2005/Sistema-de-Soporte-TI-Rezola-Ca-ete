@@ -158,7 +158,11 @@ describe('Cambio de Unidad de Solicitud', () => {
         unidadSolicitanteId: 4,
         version: Buffer.alloc(8, 9).toString('base64url'),
       }),
-    ).rejects.toMatchObject({ code: 'SOPORTE_SOLICITUD_VERSION_CONFLICTO', status: 409 });
+    ).rejects.toMatchObject({
+      code: 'SOPORTE_SOLICITUD_VERSION_CONFLICTO',
+      status: 409,
+      message: 'La solicitud fue modificada por otra operación.',
+    });
   });
 
   it('rechaza una Solicitud sin Incidencias antes de actualizarla', async () => {

@@ -57,7 +57,7 @@ export class SolicitudService {
       if (!Buffer.from(solicitud.rowVersion).equals(versionEsperada))
         throw this.error(
           'SOPORTE_SOLICITUD_VERSION_CONFLICTO',
-          'La solicitud fue modificada por otra operacion.',
+          'La solicitud fue modificada por otra operación.',
           409,
         );
       if (solicitud.unidadSolicitanteId === input.unidadSolicitanteId)
@@ -94,7 +94,7 @@ export class SolicitudService {
       if (!changed)
         throw this.error(
           'SOPORTE_SOLICITUD_VERSION_CONFLICTO',
-          'La solicitud fue modificada por otra operacion.',
+          'La solicitud fue modificada por otra operación.',
           409,
         );
 
