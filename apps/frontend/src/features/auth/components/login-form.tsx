@@ -66,7 +66,14 @@ export function LoginForm({
   } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
 
   return (
-    <Stack component="form" spacing={2.5} onSubmit={handleSubmit(onSubmit)} noValidate>
+    <Stack
+      component="form"
+      spacing={2.5}
+      onSubmit={handleSubmit((values) => {
+        if (!disabled) onSubmit(values);
+      })}
+      noValidate
+    >
       {error && (
         <Alert
           severity="error"

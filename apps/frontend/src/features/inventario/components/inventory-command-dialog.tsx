@@ -16,6 +16,7 @@ import {
 import { useEffect } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { RemoteOrganizationSelector } from '../../organizacion/components/remote-organization-selector';
+import { nowInLimaLocal } from '../../../shared/dates/institutional-time';
 import {
   inventoryCommandSchema,
   type InventoryCommandValues,
@@ -77,11 +78,7 @@ const definitions: Record<
   },
 };
 
-function localDateTimeDefault(): string {
-  const date = new Date(Date.now() - 60_000);
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
+const localDateTimeDefault = () => nowInLimaLocal();
 
 export function InventoryCommandDialog({
   open,
@@ -120,6 +117,7 @@ export function InventoryCommandDialog({
     handleSubmit,
     reset,
     setError,
+    setValue,
     formState: { errors },
   } = useForm<InventoryCommandValues>({
     resolver: zodResolver(inventoryCommandSchema),
@@ -183,7 +181,16 @@ export function InventoryCommandDialog({
                 name="modalidad"
                 control={control}
                 render={({ field }) => (
-                  <TextField {...field} select label="Modalidad" required>
+                  <TextField
+                    {...field}
+                    select
+                    label="Modalidad"
+                    required
+                    onChange={(event) => {
+                      field.onChange(event);
+                      setValue('personaId', null);
+                    }}
+                  >
                     <MenuItem value="UNIDAD_ORGANIZACIONAL">Unidad organizacional</MenuItem>
                     <MenuItem value="INDIVIDUAL">Individual</MenuItem>
                   </TextField>
@@ -202,7 +209,10 @@ export function InventoryCommandDialog({
                     required
                     error={Boolean(errors.unidadId)}
                     helperText={errors.unidadId?.message}
-                    onChange={field.onChange}
+                    onChange={(value) => {
+                      field.onChange(value);
+                      setValue('personaId', null);
+                    }}
                   />
                 )}
               />
@@ -252,6 +262,10 @@ export function InventoryCommandDialog({
                   error={Boolean(errors.fecha)}
                   helperText={errors.fecha?.message}
                   slotProps={{ inputLabel: { shrink: true } }}
+                  onChange={(event) => {
+                    field.onChange(event);
+                    setValue('personaId', null);
+                  }}
                 />
               )}
             />

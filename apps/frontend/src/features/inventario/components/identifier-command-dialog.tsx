@@ -16,6 +16,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { nowInLimaLocal } from '../../../shared/dates/institutional-time';
 import { inventarioApi } from '../api/inventario-api';
 import { inventarioKeys } from '../api/inventario-query-keys';
 import {
@@ -25,10 +26,7 @@ import {
 
 export type IdentifierCommandKind = 'abrir' | 'cerrar' | 'reemplazar';
 
-function localDateTimeDefault(): string {
-  const date = new Date(Date.now() - 60_000);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
+const localDateTimeDefault = () => nowInLimaLocal();
 
 export function IdentifierCommandDialog({
   open,

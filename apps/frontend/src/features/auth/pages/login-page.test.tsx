@@ -107,6 +107,10 @@ describe('LoginPage', () => {
       await screen.findByText('No fue posible preparar el inicio de sesión.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Usuario'), 'usuario');
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'password-seguro');
+    await userEvent.type(screen.getByLabelText('Contraseña'), '{enter}');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByRole('button', { name: 'Iniciar sesión' })).toBeEnabled();
     expect(fetchMock).toHaveBeenCalledTimes(2);

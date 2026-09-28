@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { organizacionApi } from '../../organizacion/api/organizacion-api';
 import { formatPersonFullName } from '../../../shared/text/person-name';
+import { toIsoWithZone } from '../../../shared/dates/institutional-time';
 
 type PersonOption = { id: number; label: string };
 
@@ -32,7 +33,7 @@ export function RemotePersonSelector({
     queryFn: async ({ signal }): Promise<PersonOption[]> => {
       const response = await organizacionApi.personasUnidad(
         unidadId!,
-        new Date(effectiveAt).toISOString(),
+        toIsoWithZone(effectiveAt),
         1,
         100,
         signal,

@@ -16,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/http-client';
+import { toIsoWithZone } from '../../../shared/dates/institutional-time';
 import { inventarioApi } from '../api/inventario-api';
 import { inventarioKeys } from '../api/inventario-query-keys';
 import { EmptyState, ErrorState, LoadingState } from '../components/page-state';
@@ -253,7 +254,7 @@ export default function BienDetailPage(): React.JSX.Element {
       command: NonNullable<typeof identifierCommand>;
       values: IdentifierCommandValues;
     }) => {
-      const date = new Date(values.fecha).toISOString();
+      const date = toIsoWithZone(values.fecha);
       if (command.kind === 'abrir') {
         return inventarioApi.abrirIdentificador(bienId, {
           tipoIdentificadorBienId: values.tipoId!,

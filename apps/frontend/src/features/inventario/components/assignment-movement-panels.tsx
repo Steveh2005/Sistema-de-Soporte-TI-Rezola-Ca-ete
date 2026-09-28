@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { toIsoWithZone } from '../../../shared/dates/institutional-time';
 import { inventarioApi } from '../api/inventario-api';
 import { inventarioKeys } from '../api/inventario-query-keys';
 import type { InventoryCommandValues } from '../schemas/inventory-command.schema';
@@ -29,7 +30,7 @@ function formatInstant(value: string | null | undefined): string {
 }
 
 const nullable = (value?: string) => value?.trim() || null;
-const iso = (value: string) => new Date(value).toISOString();
+const iso = toIsoWithZone;
 
 export function AssignmentsPanel({
   bienId,
@@ -92,7 +93,9 @@ export function AssignmentsPanel({
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 
   const current = query.data?.actual;
-  const history = query.data?.historial ?? [];
+  const history = (query.data?.historial ?? []).filter(
+    (item) => item.asignacionId !== current?.asignacionId,
+  );
 
   return (
     <Stack spacing={2}>
