@@ -10,5 +10,11 @@ export function useInventoryPermissions() {
     identificadoresConsultar: permisos.has('inventario.identificadores.consultar'),
     identificadoresCrear: permisos.has('inventario.identificadores.crear'),
     identificadoresActualizar: permisos.has('inventario.identificadores.actualizar'),
+    asignacionesConsultar: permisos.has('inventario.asignaciones.consultar'),
+    asignacionesCrear: permisos.has('inventario.asignaciones.crear'),
+    asignacionesActualizar: permisos.has('inventario.asignaciones.actualizar'),
+    movimientosConsultar: permisos.has('inventario.movimientos.consultar'),
+    movimientosRegistrar: permisos.has('inventario.movimientos.registrar'),
+    organizacionConsultar: permisos.has('organizacion.consultar'),
   };
 }

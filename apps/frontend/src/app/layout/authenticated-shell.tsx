@@ -17,7 +17,6 @@ import {
   Avatar,
   Box,
   ButtonBase,
-  Chip,
   Collapse,
   Divider,
   Drawer,
@@ -41,6 +40,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { logout } from '../../features/auth/api/auth-api';
 import { authQueryKeys } from '../../features/auth/api/auth-query-keys';
 import { useCurrentSession } from '../../features/auth/hooks/use-current-session';
+import { formatPersonFullName } from '../../shared/text/person-name';
 
 const sections = [
   { label: 'Panel General', icon: <DashboardOutlined />, active: true },
@@ -130,7 +130,7 @@ function Navigation({
         return (
           <Box key={section.label}>
             <ListItemButton
-              selected={'active' in section && section.active}
+              selected={'active' in section && section.active && location.pathname === '/panel'}
               aria-disabled={!isOrganization && !('active' in section) && !('children' in section)}
               tabIndex={
                 !isOrganization && !('active' in section) && !('children' in section) ? -1 : 0
@@ -158,6 +158,7 @@ function Navigation({
                 },
                 '&.Mui-selected': {
                   bgcolor: 'rgba(255,255,255,.16)',
+                  boxShadow: 'inset 3px 0 0 #E51B3E',
                   '&:hover': { bgcolor: 'rgba(255,255,255,.20)' },
                 },
                 '&[aria-disabled="true"]': {
@@ -185,20 +186,6 @@ function Navigation({
               />
               {('children' in section || isOrganization) &&
                 (isExpanded ? <ExpandLess /> : <ExpandMore />)}
-              {!isOrganization && !('active' in section) && !('children' in section) && (
-                <Chip
-                  label="Próximamente"
-                  size="small"
-                  sx={{
-                    flex: '0 0 auto',
-                    height: 22,
-                    color: 'rgba(255,255,255,.82)',
-                    bgcolor: 'rgba(255,255,255,.10)',
-                    border: '1px solid rgba(255,255,255,.14)',
-                    '& .MuiChip-label': { px: 0.75, fontSize: 10, fontWeight: 600 },
-                  }}
-                />
-              )}
             </ListItemButton>
             {'children' in section && (
               <Collapse in={isExpanded} timeout="auto" unmountOnExit>
@@ -206,12 +193,20 @@ function Navigation({
                   {section.children.map((item) => {
                     const isBienes =
                       section.label === 'Inventario' && item === 'Bienes tecnológicos';
+                    const isPerAssetInventory =
+                      section.label === 'Inventario' && item === 'Movimientos';
                     const enabled = isBienes && canReadInventory;
                     const selected = enabled && location.pathname.startsWith('/inventario/bienes');
                     return (
                       <Tooltip
                         key={item}
-                        title={enabled ? '' : 'Módulo próximamente'}
+                        title={
+                          enabled
+                            ? ''
+                            : isPerAssetInventory
+                              ? 'Disponible desde el detalle de cada Bien'
+                              : 'Módulo próximamente'
+                        }
                         placement="right"
                       >
                         <span>
@@ -336,8 +331,10 @@ export function AuthenticatedShell(): React.JSX.Element {
       await navigate('/login', { replace: true });
     },
   });
-  const fullName =
-    `${session.data?.persona.nombres ?? ''} ${session.data?.persona.apellidos ?? ''}`.trim();
+  const fullName = formatPersonFullName(
+    session.data?.persona.nombres,
+    session.data?.persona.apellidos,
+  );
   const initials = fullName
     .split(/\s+/)
     .slice(0, 2)
@@ -363,7 +360,7 @@ export function AuthenticatedShell(): React.JSX.Element {
         display: 'flex',
         flexDirection: 'column',
         color: 'common.white',
-        background: 'linear-gradient(180deg, #064663 0%, #075985 62%, #064663 100%)',
+        background: 'linear-gradient(145deg, #032B4B 0%, #064C73 54%, #02243E 100%)',
       }}
     >
       <Stack direction="row" spacing={1.5} sx={{ minHeight: 88, px: 2.5, alignItems: 'center' }}>
@@ -407,19 +404,6 @@ export function AuthenticatedShell(): React.JSX.Element {
           onNavigate={() => setDrawerOpen(false)}
         />
       </Box>
-      <Typography
-        variant="caption"
-        sx={{
-          flex: '0 0 auto',
-          px: 3,
-          py: 1.5,
-          color: 'rgba(255,255,255,.68)',
-          borderTop: '1px solid rgba(255,255,255,.10)',
-          bgcolor: 'rgba(6,70,99,.96)',
-        }}
-      >
-        Hospital Regional de Cañete – Rezola
-      </Typography>
     </Box>
   );
 
@@ -450,8 +434,9 @@ export function AuthenticatedShell(): React.JSX.Element {
           sx={{
             borderBottom: '1px solid',
             borderColor: 'divider',
-            bgcolor: 'rgba(255,255,255,.88)',
+            bgcolor: 'rgba(255,255,255,.96)',
             backdropFilter: 'blur(14px)',
+            color: '#04184B',
           }}
         >
           <Toolbar sx={{ minHeight: `${theme.custom.layout.headerHeight}px !important`, gap: 2 }}>
@@ -537,8 +522,8 @@ export function AuthenticatedShell(): React.JSX.Element {
         <Box
           component="main"
           sx={{
-            p: { xs: 2, sm: 3, lg: 4 },
-            maxWidth: theme.custom.layout.contentMaxWidth,
+            p: location.pathname === '/panel' ? 0 : { xs: 2, sm: 3, lg: 4 },
+            maxWidth: location.pathname === '/panel' ? 'none' : theme.custom.layout.contentMaxWidth,
             mx: 'auto',
           }}
         >

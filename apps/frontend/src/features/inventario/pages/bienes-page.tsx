@@ -1,11 +1,13 @@
+import { Add } from '@mui/icons-material';
 import { Box, Button, MenuItem, Pagination, Stack, TextField, Typography } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/http-client';
 import { inventarioApi } from '../api/inventario-api';
 import { inventarioKeys } from '../api/inventario-query-keys';
 import { BienesTable } from '../components/bienes-table';
+import { BienFormDialog } from '../components/bien-form-dialog';
 import { EmptyState, ErrorState, LoadingState } from '../components/page-state';
 import { useInventoryPermissions } from '../hooks/use-inventory-permissions';
 
@@ -30,12 +32,22 @@ export default function BienesPage(): React.JSX.Element {
   const pageSize = validPageSize(params.get('pageSize'));
   const search = params.get('q') ?? '';
   const [draft, setDraft] = useState(search);
+  const [creating, setCreating] = useState(false);
   const permissions = useInventoryPermissions();
+  const queryClient = useQueryClient();
 
   const bienes = useQuery({
     queryKey: inventarioKeys.bienes(page, pageSize, search),
     queryFn: ({ signal }) => inventarioApi.bienes(page, pageSize, search || undefined, signal),
     enabled: permissions.bienesConsultar,
+  });
+  const create = useMutation({
+    mutationFn: inventarioApi.crearBien,
+    onSuccess: async (created) => {
+      setCreating(false);
+      await queryClient.invalidateQueries({ queryKey: inventarioKeys.all });
+      await navigate(`/inventario/bienes/${created.bienId}`);
+    },
   });
 
   if (!permissions.bienesConsultar) {
@@ -54,12 +66,22 @@ export default function BienesPage(): React.JSX.Element {
 
   return (
     <Stack spacing={3}>
-      <Box>
-        <Typography variant="h4">Bienes tecnológicos</Typography>
-        <Typography color="text.secondary">
-          Consulta el inventario tecnológico registrado por la institución.
-        </Typography>
-      </Box>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        sx={{ gap: 2, justifyContent: 'space-between', alignItems: { sm: 'flex-start' } }}
+      >
+        <Box>
+          <Typography variant="h4">Bienes tecnológicos</Typography>
+          <Typography color="text.secondary">
+            Consulta y administra el inventario tecnológico registrado por la institución.
+          </Typography>
+        </Box>
+        {permissions.bienesCrear && (
+          <Button variant="contained" startIcon={<Add />} onClick={() => setCreating(true)}>
+            Registrar Bien
+          </Button>
+        )}
+      </Stack>
 
       <Stack
         component="form"
@@ -127,6 +149,16 @@ export default function BienesPage(): React.JSX.Element {
           </Stack>
         </Stack>
       )}
+      <BienFormDialog
+        open={creating}
+        pending={create.isPending}
+        error={create.error instanceof Error ? create.error.message : undefined}
+        onClose={() => {
+          create.reset();
+          setCreating(false);
+        }}
+        onSubmit={(input) => create.mutate(input)}
+      />
     </Stack>
   );
 }

@@ -15,6 +15,8 @@ vi.mock('../api/inventario-api', () => ({
     bien: vi.fn(),
     caracteristicas: vi.fn(),
     identificadores: vi.fn(),
+    asignaciones: vi.fn(),
+    movimientos: vi.fn(),
   },
 }));
 vi.mock('../hooks/use-inventory-permissions', () => ({
@@ -24,15 +26,28 @@ vi.mock('../hooks/use-inventory-permissions', () => ({
 const bienMock = vi.mocked(inventarioApi.bien);
 const configurationMock = vi.mocked(inventarioApi.caracteristicas);
 const identifiersMock = vi.mocked(inventarioApi.identificadores);
+const assignmentsMock = vi.mocked(inventarioApi.asignaciones);
+const movementsMock = vi.mocked(inventarioApi.movimientos);
 const permissionsMock = vi.mocked(useInventoryPermissions);
 
-const permissions = (identifiers = true, bienes = true) => ({
+const permissions = (
+  identifiers = true,
+  bienes = true,
+  assignments = false,
+  movements = false,
+) => ({
   bienesConsultar: bienes,
   bienesCrear: false,
   bienesActualizar: false,
   identificadoresConsultar: identifiers,
   identificadoresCrear: false,
   identificadoresActualizar: false,
+  asignacionesConsultar: assignments,
+  asignacionesCrear: false,
+  asignacionesActualizar: false,
+  movimientosConsultar: movements,
+  movimientosRegistrar: false,
+  organizacionConsultar: false,
 });
 
 const bien = {
@@ -93,6 +108,8 @@ describe('BienDetailPage', () => {
     bienMock.mockResolvedValue(bien);
     configurationMock.mockResolvedValue(configuration);
     identifiersMock.mockResolvedValue([]);
+    assignmentsMock.mockResolvedValue({ actual: null, historial: [] });
+    movementsMock.mockResolvedValue({ situacionActual: null, historial: [] });
   });
 
   it('muestra un detalle válido sin presentar Serie como propiedad', async () => {
@@ -125,6 +142,8 @@ describe('BienDetailPage', () => {
     expect(screen.getByRole('tab', { name: 'Resumen' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Características' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Identificadores' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Asignación' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Movimientos' })).toBeInTheDocument();
   });
 
   it('muestra características existentes con nombre y unidad en modo read-only', async () => {
@@ -203,6 +222,7 @@ describe('BienDetailPage', () => {
       expect(dateTimeFormatSpy).toHaveBeenCalledWith('es-PE', {
         dateStyle: 'medium',
         timeStyle: 'short',
+        timeZone: 'America/Lima',
       });
     } finally {
       dateTimeFormatSpy.mockRestore();
@@ -218,5 +238,22 @@ describe('BienDetailPage', () => {
       screen.getByText('No tienes acceso a los identificadores de este Bien.'),
     ).toBeInTheDocument();
     expect(identifiersMock).not.toHaveBeenCalled();
+  });
+
+  it('consulta asignaciones y movimientos desde el detalle sin usar endpoints globales', async () => {
+    permissionsMock.mockReturnValue(permissions(true, true, true, true));
+    renderPage();
+    await screen.findByRole('heading', { name: 'Laptop de soporte' });
+    await userEvent.click(screen.getByRole('tab', { name: 'Asignación' }));
+    expect(
+      await screen.findByText('El Bien no tiene una asignación formal vigente.'),
+    ).toBeInTheDocument();
+    expect(assignmentsMock).toHaveBeenCalledWith(7, expect.anything());
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Movimientos' }));
+    expect(
+      await screen.findByText('La historia física aún no fue inicializada.'),
+    ).toBeInTheDocument();
+    expect(movementsMock).toHaveBeenCalledWith(7, expect.anything());
   });
 });

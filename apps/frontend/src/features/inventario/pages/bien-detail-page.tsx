@@ -1,4 +1,4 @@
-import { ArrowBack } from '@mui/icons-material';
+import { Add, ArrowBack, Edit, History } from '@mui/icons-material';
 import {
   Alert,
   Box,
@@ -12,7 +12,7 @@ import {
   Tabs,
   Typography,
 } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/http-client';
@@ -20,12 +20,20 @@ import { inventarioApi } from '../api/inventario-api';
 import { inventarioKeys } from '../api/inventario-query-keys';
 import { EmptyState, ErrorState, LoadingState } from '../components/page-state';
 import { StatusChip } from '../components/status-chip';
+import { BienFormDialog } from '../components/bien-form-dialog';
+import {
+  IdentifierCommandDialog,
+  type IdentifierCommandKind,
+} from '../components/identifier-command-dialog';
+import { AssignmentsPanel, MovementsPanel } from '../components/assignment-movement-panels';
 import { useInventoryPermissions } from '../hooks/use-inventory-permissions';
 import type {
   CaracteristicaValor,
   ConfiguracionCaracteristica,
   IdentificadorBien,
+  CrearBienInput,
 } from '../types/inventario';
+import type { IdentifierCommandValues } from '../schemas/identifier-command.schema';
 
 function DetailField({
   label,
@@ -51,6 +59,7 @@ function formatInstant(value: unknown): string {
   return new Intl.DateTimeFormat('es-PE', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: 'America/Lima',
   }).format(date);
 }
 
@@ -110,10 +119,14 @@ function IdentifierGroup({
   title,
   items,
   empty,
+  canUpdate,
+  onCommand,
 }: {
   title: string;
   items: IdentificadorBien[];
   empty: string;
+  canUpdate?: boolean;
+  onCommand?: (kind: IdentifierCommandKind, item: IdentificadorBien) => void;
 }): React.JSX.Element {
   return (
     <Stack spacing={1.5}>
@@ -137,6 +150,25 @@ function IdentifierGroup({
                   <StatusChip value={item.tipoEstado} />
                 </Stack>
               </Stack>
+              {!item.vigenteHasta && canUpdate && onCommand && (
+                <Stack direction="row" sx={{ gap: 1, mt: 1.5 }}>
+                  <Button
+                    size="small"
+                    startIcon={<Edit />}
+                    onClick={() => onCommand('reemplazar', item)}
+                  >
+                    Reemplazar
+                  </Button>
+                  <Button
+                    size="small"
+                    color="warning"
+                    startIcon={<History />}
+                    onClick={() => onCommand('cerrar', item)}
+                  >
+                    Cerrar vigencia
+                  </Button>
+                </Stack>
+              )}
               <Divider sx={{ my: 1.5 }} />
               <Typography variant="body2" color="text.secondary">
                 Desde: {formatInstant(item.vigenteDesde)}
@@ -158,7 +190,13 @@ export default function BienDetailPage(): React.JSX.Element {
   const bienId = Number(routeBienId);
   const validId = Number.isInteger(bienId) && bienId > 0;
   const [tab, setTab] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [identifierCommand, setIdentifierCommand] = useState<{
+    kind: IdentifierCommandKind;
+    item?: IdentificadorBien;
+  } | null>(null);
   const permissions = useInventoryPermissions();
+  const queryClient = useQueryClient();
 
   const bien = useQuery({
     queryKey: inventarioKeys.bien(validId ? bienId : 0),
@@ -176,6 +214,70 @@ export default function BienDetailPage(): React.JSX.Element {
     queryKey: inventarioKeys.identificadores(validId ? bienId : 0),
     queryFn: ({ signal }) => inventarioApi.identificadores(bienId, signal),
     enabled: permissions.identificadoresConsultar && validId && tab === 2,
+  });
+  const assignments = useQuery({
+    queryKey: inventarioKeys.asignaciones(validId ? bienId : 0),
+    queryFn: ({ signal }) => inventarioApi.asignaciones(bienId, signal),
+    enabled:
+      permissions.asignacionesConsultar &&
+      validId &&
+      (tab === 3 || (tab === 4 && permissions.movimientosConsultar)),
+  });
+  const update = useMutation({
+    mutationFn: (input: CrearBienInput) => {
+      return inventarioApi.actualizarBien(bienId, {
+        tipoId: input.tipoId,
+        marcaId: input.marcaId ?? null,
+        modeloId: input.modeloId ?? null,
+        descripcionInstitucional: input.descripcionInstitucional,
+        color: input.color ?? null,
+        fechaAdquisicion: input.fechaAdquisicion ?? null,
+        condicion: input.condicion,
+        estadoTecnico: input.estadoTecnico,
+        observaciones: input.observaciones ?? null,
+        caracteristicas: input.caracteristicas ?? [],
+        version: bien.data!.version,
+      });
+    },
+    onSuccess: async () => {
+      setEditing(false);
+      await queryClient.invalidateQueries({ queryKey: inventarioKeys.bien(bienId) });
+      await queryClient.invalidateQueries({ queryKey: ['inventario', 'bienes'] });
+    },
+  });
+  const identifierMutation = useMutation({
+    mutationFn: ({
+      command,
+      values,
+    }: {
+      command: NonNullable<typeof identifierCommand>;
+      values: IdentifierCommandValues;
+    }) => {
+      const date = new Date(values.fecha).toISOString();
+      if (command.kind === 'abrir') {
+        return inventarioApi.abrirIdentificador(bienId, {
+          tipoIdentificadorBienId: values.tipoId!,
+          valor: values.valor.trim(),
+          vigenteDesde: date,
+        });
+      }
+      if (!command.item) throw new Error('El identificador vigente ya no está disponible.');
+      if (command.kind === 'cerrar') {
+        return inventarioApi.cerrarIdentificador(bienId, command.item.identificadorId, {
+          version: command.item.version,
+          fechaCierre: date,
+        });
+      }
+      return inventarioApi.reemplazarIdentificador(bienId, command.item.identificadorId, {
+        version: command.item.version,
+        valor: values.valor.trim(),
+        fechaEfectiva: date,
+      });
+    },
+    onSuccess: async () => {
+      setIdentifierCommand(null);
+      await queryClient.invalidateQueries({ queryKey: inventarioKeys.identificadores(bienId) });
+    },
   });
 
   if (!permissions.bienesConsultar) {
@@ -197,9 +299,17 @@ export default function BienDetailPage(): React.JSX.Element {
         <Button startIcon={<ArrowBack />} onClick={() => void navigate('/inventario/bienes')}>
           Volver al listado
         </Button>
-        <Typography variant="h4" sx={{ mt: 1 }}>
-          {bien.data.descripcionInstitucional}
-        </Typography>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          sx={{ mt: 1, gap: 2, justifyContent: 'space-between', alignItems: { sm: 'flex-start' } }}
+        >
+          <Typography variant="h4">{bien.data.descripcionInstitucional}</Typography>
+          {permissions.bienesActualizar && (
+            <Button variant="outlined" startIcon={<Edit />} onClick={() => setEditing(true)}>
+              Editar Bien
+            </Button>
+          )}
+        </Stack>
         <Typography color="text.secondary">
           {bien.data.tipoNombre}
           {bien.data.marcaNombre ? ` · ${bien.data.marcaNombre}` : ''}
@@ -217,6 +327,8 @@ export default function BienDetailPage(): React.JSX.Element {
         <Tab label="Resumen" />
         <Tab label="Características" />
         <Tab label="Identificadores" />
+        <Tab label="Asignación" />
+        <Tab label="Movimientos" />
       </Tabs>
 
       {tab === 0 ? (
@@ -294,10 +406,23 @@ export default function BienDetailPage(): React.JSX.Element {
           <ErrorState error={identifiers.error} onRetry={() => void identifiers.refetch()} />
         ) : (
           <Stack spacing={3}>
+            {permissions.identificadoresCrear && (
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button
+                  variant="contained"
+                  startIcon={<Add />}
+                  onClick={() => setIdentifierCommand({ kind: 'abrir' })}
+                >
+                  Agregar identificador
+                </Button>
+              </Box>
+            )}
             <IdentifierGroup
               title="Vigentes"
               items={currentIdentifiers}
               empty="No hay identificadores vigentes."
+              canUpdate={permissions.identificadoresActualizar}
+              onCommand={(kind, item) => setIdentifierCommand({ kind, item })}
             />
             <IdentifierGroup
               title="Historial"
@@ -307,6 +432,63 @@ export default function BienDetailPage(): React.JSX.Element {
           </Stack>
         )
       ) : null}
+
+      {tab === 3 ? (
+        !permissions.asignacionesConsultar ? (
+          <Alert severity="info">No tienes acceso a las asignaciones de este Bien.</Alert>
+        ) : (
+          <AssignmentsPanel
+            bienId={bienId}
+            canCreate={permissions.asignacionesCrear}
+            canUpdate={permissions.asignacionesActualizar}
+            canSelectOrganization={permissions.organizacionConsultar}
+          />
+        )
+      ) : null}
+
+      {tab === 4 ? (
+        !permissions.movimientosConsultar ? (
+          <Alert severity="info">No tienes acceso a los movimientos de este Bien.</Alert>
+        ) : assignments.isLoading && permissions.asignacionesConsultar ? (
+          <LoadingState />
+        ) : (
+          <MovementsPanel
+            bienId={bienId}
+            assignment={assignments.data?.actual ?? null}
+            canCreateAssignment={permissions.asignacionesCrear}
+            canUpdateAssignment={permissions.asignacionesActualizar}
+            canRegister={permissions.movimientosRegistrar}
+            canSelectOrganization={permissions.organizacionConsultar}
+          />
+        )
+      ) : null}
+
+      <BienFormDialog
+        open={editing}
+        item={bien.data}
+        pending={update.isPending}
+        error={update.error instanceof Error ? update.error.message : undefined}
+        onClose={() => {
+          update.reset();
+          setEditing(false);
+        }}
+        onSubmit={(input) => update.mutate(input)}
+      />
+      {identifierCommand && (
+        <IdentifierCommandDialog
+          open
+          kind={identifierCommand.kind}
+          pending={identifierMutation.isPending}
+          error={
+            identifierMutation.error instanceof Error ? identifierMutation.error.message : undefined
+          }
+          onClose={() => {
+            identifierMutation.reset();
+            setIdentifierCommand(null);
+          }}
+          onSubmit={(values) => identifierMutation.mutate({ command: identifierCommand, values })}
+        />
+      )}
     </Stack>
   );
 }

@@ -11,4 +11,6 @@ export const inventarioKeys = {
     ['inventario', 'catalogos', 'tipos-elemento', tipoId, 'caracteristicas'] as const,
   identificadores: (bienId: number) => ['inventario', 'bienes', bienId, 'identificadores'] as const,
   tiposIdentificador: ['inventario', 'catalogos', 'tipos-identificador'] as const,
+  asignaciones: (bienId: number) => ['inventario', 'bienes', bienId, 'asignaciones'] as const,
+  movimientos: (bienId: number) => ['inventario', 'bienes', bienId, 'movimientos'] as const,
 };

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sql from 'mssql';
@@ -6,6 +7,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const integration =
   process.env.INVENTORY_IDENTIFIER_PERMISSION_SQL_INTEGRATION === 'true' ? describe : describe.skip;
+const rootMigrationsDirectory = resolve(process.cwd(), 'database/migrations');
+const migrationsDirectory = existsSync(rootMigrationsDirectory)
+  ? rootMigrationsDirectory
+  : resolve(process.cwd(), '../../database/migrations');
 const migrationIds = [
   '000340_seed_permisos_inventario_identificadores.sql',
   '000350_grant_inventory_identifier_runtime_permissions.sql',
@@ -127,7 +132,7 @@ integration('permisos funcionales y runtime de Identificadores de Inventario', (
     `);
     expect(ledger.recordset.map((row) => row.migration_id)).toEqual(migrationIds);
     for (const row of ledger.recordset) {
-      const bytes = await readFile(resolve(process.cwd(), 'database/migrations', row.migration_id));
+      const bytes = await readFile(resolve(migrationsDirectory, row.migration_id));
       expect(Buffer.from(row.checksum_sha256)).toEqual(createHash('sha256').update(bytes).digest());
     }
     const permissions = await runtime.request().query(`

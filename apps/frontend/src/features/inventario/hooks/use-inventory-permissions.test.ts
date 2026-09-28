@@ -12,7 +12,7 @@ describe('useInventoryPermissions', () => {
     permissions = [];
   });
 
-  it('expone exactamente los seis permisos de Inventario', () => {
+  it('expone los permisos implementados de Bienes, identificadores, asignaciones y movimientos', () => {
     permissions = [
       'inventario.bienes.consultar',
       'inventario.bienes.crear',
@@ -20,6 +20,12 @@ describe('useInventoryPermissions', () => {
       'inventario.identificadores.consultar',
       'inventario.identificadores.crear',
       'inventario.identificadores.actualizar',
+      'inventario.asignaciones.consultar',
+      'inventario.asignaciones.crear',
+      'inventario.asignaciones.actualizar',
+      'inventario.movimientos.consultar',
+      'inventario.movimientos.registrar',
+      'organizacion.consultar',
     ];
 
     expect(renderHook(() => useInventoryPermissions()).result.current).toEqual({
@@ -29,6 +35,12 @@ describe('useInventoryPermissions', () => {
       identificadoresConsultar: true,
       identificadoresCrear: true,
       identificadoresActualizar: true,
+      asignacionesConsultar: true,
+      asignacionesCrear: true,
+      asignacionesActualizar: true,
+      movimientosConsultar: true,
+      movimientosRegistrar: true,
+      organizacionConsultar: true,
     });
   });
 

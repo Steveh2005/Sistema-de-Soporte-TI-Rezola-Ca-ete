@@ -26,6 +26,12 @@ const permissionSet = (consultar = true) => ({
   identificadoresConsultar: false,
   identificadoresCrear: false,
   identificadoresActualizar: false,
+  asignacionesConsultar: false,
+  asignacionesCrear: false,
+  asignacionesActualizar: false,
+  movimientosConsultar: false,
+  movimientosRegistrar: false,
+  organizacionConsultar: false,
 });
 const page = (items: Array<Record<string, unknown>> = [], totalPages = items.length ? 1 : 0) => ({
   items,
