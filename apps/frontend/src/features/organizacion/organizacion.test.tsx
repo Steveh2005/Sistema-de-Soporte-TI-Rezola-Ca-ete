@@ -69,7 +69,9 @@ describe('Organización — Suite Integral de Pruebas', () => {
   describe('Portada y Permiso de Consulta', () => {
     it('muestra la portada y sus 4 accesos cuando tiene permiso organizacion.consultar', () => {
       renderWithProviders(<OrganizationHomePage />);
-      expect(screen.getByRole('heading', { name: 'Organización' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Gestiona todo desde un solo lugar' }),
+      ).toBeInTheDocument();
       expect(screen.getByText('Unidades organizacionales')).toBeInTheDocument();
       expect(screen.getByText('Ubicaciones físicas')).toBeInTheDocument();
       expect(screen.getByText('Asignaciones de personas')).toBeInTheDocument();

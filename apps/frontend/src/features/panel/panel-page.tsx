@@ -89,7 +89,7 @@ export function PanelPage(): React.JSX.Element {
         aria-labelledby="panel-welcome-title"
         sx={{
           position: 'relative',
-          minHeight: { xs: 210, sm: 230, lg: 246 },
+          minHeight: { xs: 210, sm: 230, lg: 270 },
           display: 'flex',
           alignItems: 'center',
           overflow: 'hidden',
@@ -119,7 +119,7 @@ export function PanelPage(): React.JSX.Element {
           },
         }}
       >
-        <Box sx={{ position: 'relative', zIndex: 1 }}>
+        <Box sx={{ position: 'relative', zIndex: 2 }}>
           <Box sx={{ width: 42, height: 4, borderRadius: 4, bgcolor: '#E51B3E', mb: 2 }} />
           <Typography sx={{ fontSize: { xs: '.95rem', sm: '1.05rem' }, letterSpacing: '.04em' }}>
             HOLA,
@@ -141,6 +141,27 @@ export function PanelPage(): React.JSX.Element {
             Este es tu espacio de trabajo institucional.
           </Typography>
         </Box>
+        <Box
+          component="img"
+          src="/branding/mascota-soporte-ti-hero.png"
+          alt=""
+          aria-hidden="true"
+          sx={{
+            position: 'absolute',
+            zIndex: 1,
+            display: { xs: 'none', md: 'block' },
+            left: { md: '48%', lg: '31%', xl: '25%' },
+            right: 'auto',
+            bottom: 0,
+            height: { md: 215, lg: 245, xl: 258 },
+            width: 'auto',
+            maxWidth: '25%',
+            objectFit: 'contain',
+            objectPosition: 'bottom center',
+            filter: 'drop-shadow(0 14px 16px rgba(1, 28, 48, .34))',
+            pointerEvents: 'none',
+          }}
+        />
       </Box>
 
       <Stack spacing={2.5} sx={{ p: { xs: 2, sm: 3, lg: 4 } }}>

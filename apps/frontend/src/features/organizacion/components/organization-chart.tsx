@@ -1,4 +1,19 @@
-import { Add, Remove, RestartAlt, Search, UnfoldLess, UnfoldMore } from '@mui/icons-material';
+import {
+  Add,
+  AccountTreeOutlined,
+  EditOutlined,
+  Fullscreen,
+  FullscreenExit,
+  PanToolOutlined,
+  PowerSettingsNewOutlined,
+  Remove,
+  RestartAlt,
+  Search,
+  UnfoldLess,
+  UnfoldMore,
+  Visibility,
+  VisibilityOff,
+} from '@mui/icons-material';
 import {
   Box,
   Button,
@@ -9,9 +24,10 @@ import {
   InputAdornment,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 export type OrganizationChartNode = {
   id: number;
@@ -55,27 +71,70 @@ function ancestorIds(
 
 export function OrganizationChart({
   nodes,
+  canManage = false,
+  onEdit,
+  onChangeParent,
+  onChangeStatus,
 }: {
   nodes: OrganizationChartNode[];
+  canManage?: boolean;
+  onEdit?: (node: OrganizationChartNode) => void;
+  onChangeParent?: (node: OrganizationChartNode) => void;
+  onChangeStatus?: (node: OrganizationChartNode) => void;
 }): React.JSX.Element {
   const [zoom, setZoom] = useState(100);
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState<Set<number>>(() => new Set());
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
+  const [hideInactive, setHideInactive] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const panStart = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const nodeRefs = useRef(new Map<number, HTMLDivElement>());
   const highlightTimer = useRef<number | undefined>(undefined);
-  const forest = useMemo(() => buildForest(nodes), [nodes]);
-  const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+  const visibleNodes = useMemo(
+    () => (hideInactive ? nodes.filter((node) => node.estado !== 'INACTIVA') : nodes),
+    [hideInactive, nodes],
+  );
+  const forest = useMemo(() => buildForest(visibleNodes), [visibleNodes]);
+  const nodesById = useMemo(
+    () => new Map(visibleNodes.map((node) => [node.id, node])),
+    [visibleNodes],
+  );
   const match = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
-    return term ? nodes.find((node) => node.nombre.toLocaleLowerCase().includes(term)) : undefined;
-  }, [nodes, search]);
+    return term
+      ? visibleNodes.find((node) => node.nombre.toLocaleLowerCase().includes(term))
+      : undefined;
+  }, [search, visibleNodes]);
+
+  useEffect(() => {
+    const updateFullscreen = () =>
+      setIsFullscreen(document.fullscreenElement === canvasRef.current);
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
+  }, []);
 
   const resetView = () => {
     setZoom(100);
     setCollapsed(new Set());
     setSearch('');
     setHighlightedId(null);
+    setHideInactive(false);
+  };
+  const toggleFullscreen = async () => {
+    if (!canvasRef.current) return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen?.();
+        setIsFullscreen(false);
+        return;
+      }
+      await canvasRef.current.requestFullscreen?.();
+      setIsFullscreen(true);
+    } catch {
+      setIsFullscreen(false);
+    }
   };
   const toggle = (id: number) =>
     setCollapsed((current) => {
@@ -84,6 +143,32 @@ export function OrganizationChart({
       else next.add(id);
       return next;
     });
+
+  const startPanning = (event: React.PointerEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('button, input, [role="treeitem"]')) return;
+    const canvas = event.currentTarget;
+    panStart.current = {
+      x: event.clientX,
+      y: event.clientY,
+      left: canvas.scrollLeft,
+      top: canvas.scrollTop,
+    };
+    canvas.setPointerCapture(event.pointerId);
+  };
+
+  const pan = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!panStart.current) return;
+    const canvas = event.currentTarget;
+    canvas.scrollLeft = panStart.current.left - (event.clientX - panStart.current.x);
+    canvas.scrollTop = panStart.current.top - (event.clientY - panStart.current.y);
+  };
+
+  const stopPanning = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!panStart.current) return;
+    panStart.current = null;
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+  };
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
@@ -112,6 +197,7 @@ export function OrganizationChart({
     const hasChildren = node.children.length > 0;
     const isCollapsed = collapsed.has(node.id);
     const isRoot = depth === 0;
+    const parentName = node.parentId === null ? undefined : nodesById.get(node.parentId)?.nombre;
     return (
       <Box
         component="li"
@@ -123,6 +209,29 @@ export function OrganizationChart({
           alignItems: 'center',
           position: 'relative',
           px: 1,
+          ...(depth > 0
+            ? {
+                '&::before': {
+                  content: '""',
+                  position: 'absolute',
+                  top: -32,
+                  height: 24,
+                  borderLeft: 3,
+                  borderColor: 'primary.main',
+                },
+                '&::after': {
+                  content: '""',
+                  position: 'absolute',
+                  top: -10,
+                  width: 0,
+                  height: 0,
+                  borderLeft: '7px solid transparent',
+                  borderRight: '7px solid transparent',
+                  borderTop: '9px solid',
+                  borderTopColor: 'primary.main',
+                },
+              }
+            : {}),
         }}
       >
         <Card
@@ -152,6 +261,15 @@ export function OrganizationChart({
                 <Typography sx={{ fontWeight: isRoot ? 800 : 700, lineHeight: 1.25 }}>
                   {node.nombre}
                 </Typography>
+                {parentName ? (
+                  <Typography variant="caption" sx={{ display: 'block', mt: 0.5, opacity: 0.82 }}>
+                    Depende de: {parentName}
+                  </Typography>
+                ) : (
+                  <Typography variant="caption" sx={{ display: 'block', mt: 0.5, opacity: 0.82 }}>
+                    Unidad principal
+                  </Typography>
+                )}
                 <Stack direction="row" sx={{ mt: 1, gap: 0.75, flexWrap: 'wrap' }}>
                   <Chip
                     size="small"
@@ -199,6 +317,49 @@ export function OrganizationChart({
                   {isCollapsed ? <UnfoldMore fontSize="small" /> : <UnfoldLess fontSize="small" />}
                 </IconButton>
               ) : null}
+              {canManage ? (
+                <Stack direction="row" spacing={0.25}>
+                  <Tooltip title="Editar unidad">
+                    <IconButton
+                      aria-label={`Editar ${node.nombre}`}
+                      size="small"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onEdit?.(node);
+                      }}
+                      sx={isRoot ? { color: 'inherit' } : undefined}
+                    >
+                      <EditOutlined fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                  <Tooltip title="Cambiar unidad padre">
+                    <IconButton
+                      aria-label={`Cambiar padre de ${node.nombre}`}
+                      size="small"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onChangeParent?.(node);
+                      }}
+                      sx={isRoot ? { color: 'inherit' } : undefined}
+                    >
+                      <AccountTreeOutlined fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                  <Tooltip title={node.estado === 'ACTIVA' ? 'Inactivar unidad' : 'Activar unidad'}>
+                    <IconButton
+                      aria-label={`${node.estado === 'ACTIVA' ? 'Inactivar' : 'Activar'} ${node.nombre}`}
+                      size="small"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onChangeStatus?.(node);
+                      }}
+                      sx={isRoot ? { color: 'inherit' } : undefined}
+                    >
+                      <PowerSettingsNewOutlined fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                </Stack>
+              ) : null}
             </Stack>
           </CardContent>
         </Card>
@@ -211,27 +372,28 @@ export function OrganizationChart({
               justifyContent: 'center',
               alignItems: 'flex-start',
               gap: 1,
-              mt: 3,
-              pt: 3,
+              mt: 4,
+              pt: 4,
               px: 0,
               mb: 0,
               position: 'relative',
               '&::before': {
                 content: '""',
                 position: 'absolute',
-                top: 0,
+                top: -32,
                 left: '50%',
-                height: 24,
-                borderLeft: 1,
-                borderColor: 'divider',
+                height: 32,
+                borderLeft: 3,
+                borderColor: 'primary.main',
               },
-              '& > li::before': {
+              '&::after': {
                 content: '""',
                 position: 'absolute',
-                top: -24,
-                height: 24,
-                borderLeft: 1,
-                borderColor: 'divider',
+                top: 0,
+                left: '12%',
+                right: '12%',
+                borderTop: 3,
+                borderColor: 'primary.main',
               },
             }}
           >
@@ -292,13 +454,38 @@ export function OrganizationChart({
           <Button startIcon={<RestartAlt />} variant="outlined" onClick={resetView}>
             Ajustar vista
           </Button>
+          <Button
+            startIcon={hideInactive ? <Visibility /> : <VisibilityOff />}
+            variant="outlined"
+            onClick={() => setHideInactive((current) => !current)}
+          >
+            {hideInactive ? 'Mostrar inactivas' : 'Ocultar inactivas'}
+          </Button>
+          <Button
+            startIcon={isFullscreen ? <FullscreenExit /> : <Fullscreen />}
+            variant="outlined"
+            onClick={() => void toggleFullscreen()}
+          >
+            {isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+          </Button>
+        </Stack>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+          <PanToolOutlined fontSize="small" color="action" />
+          <Typography variant="caption" color="text.secondary">
+            Arrastra el espacio vacío para mover la vista.
+          </Typography>
         </Stack>
       </Stack>
       {search.trim() && !match ? (
         <Typography color="text.secondary">No se encontró una unidad con ese nombre.</Typography>
       ) : null}
       <Box
+        ref={canvasRef}
         aria-label="Lienzo del organigrama"
+        onPointerDown={startPanning}
+        onPointerMove={pan}
+        onPointerUp={stopPanning}
+        onPointerCancel={stopPanning}
         sx={{
           overflow: 'auto',
           border: 1,
@@ -307,6 +494,15 @@ export function OrganizationChart({
           backgroundColor: 'background.default',
           p: 3,
           minHeight: 420,
+          cursor: 'grab',
+          '&:active': { cursor: 'grabbing' },
+          '& [role="treeitem"], & button, & input': { cursor: 'auto' },
+          ...(isFullscreen
+            ? {
+                backgroundColor: 'background.default',
+                p: 4,
+              }
+            : {}),
         }}
       >
         <Box
@@ -331,7 +527,15 @@ export function OrganizationChart({
               p: 0,
             }}
           >
-            {forest.map((root) => branch(root, 0))}
+            {visibleNodes.length ? (
+              forest.map((root) => branch(root, 0))
+            ) : (
+              <Box component="li" sx={{ listStyle: 'none', py: 4 }}>
+                <Typography color="text.secondary">
+                  No hay unidades activas para representar.
+                </Typography>
+              </Box>
+            )}
           </Box>
         </Box>
       </Box>

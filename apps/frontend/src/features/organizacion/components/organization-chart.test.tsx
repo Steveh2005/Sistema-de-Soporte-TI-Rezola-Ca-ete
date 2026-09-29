@@ -1,7 +1,7 @@
 import { ThemeProvider } from '@mui/material';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { theme } from '../../../app/theme/theme';
 import { OrganizationChart, type OrganizationChartNode } from './organization-chart';
 
@@ -75,10 +75,47 @@ describe('OrganizationChart', () => {
     expect(screen.getByText('100%')).toBeInTheDocument();
   });
 
+  it('can hide inactive units without deleting their data', async () => {
+    const user = userEvent.setup();
+    renderChart();
+
+    await user.click(screen.getByRole('button', { name: 'Ocultar inactivas' }));
+    expect(screen.getAllByRole('treeitem')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Mostrar inactivas' })).toBeInTheDocument();
+  });
+
   it('renders the empty state without inventing hierarchy data', () => {
     renderChart([]);
     expect(
       screen.getByText('No hay unidades organizacionales para representar.'),
     ).toBeInTheDocument();
+  });
+
+  it('provides edit and status actions for each unit when management is allowed', async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    const onChangeParent = vi.fn();
+    const onChangeStatus = vi.fn();
+
+    render(
+      <ThemeProvider theme={theme}>
+        <OrganizationChart
+          nodes={nodes}
+          canManage
+          onEdit={onEdit}
+          onChangeParent={onChangeParent}
+          onChangeStatus={onChangeStatus}
+        />
+      </ThemeProvider>,
+    );
+
+    await user.click(screen.getAllByRole('button', { name: /^Editar / })[1]!);
+    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
+
+    await user.click(screen.getAllByRole('button', { name: /^Cambiar padre de / })[1]!);
+    expect(onChangeParent).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
+
+    await user.click(screen.getAllByRole('button', { name: /^Inactivar / })[1]!);
+    expect(onChangeStatus).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
   });
 });
