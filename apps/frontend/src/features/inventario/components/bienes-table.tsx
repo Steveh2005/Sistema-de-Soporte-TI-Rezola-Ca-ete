@@ -36,30 +36,41 @@ export function BienesTable({
       <TableContainer
         component={Card}
         variant="outlined"
-        sx={{ display: { xs: 'none', md: 'block' } }}
+        sx={{ display: { xs: 'none', md: 'block' }, borderRadius: 2, overflow: 'hidden' }}
       >
-        <Table aria-label="Bienes tecnológicos">
+        <Table aria-label="Bienes tecnológicos" size="small" sx={{ tableLayout: 'fixed' }}>
           <TableHead>
-            <TableRow>
-              <TableCell>Descripción</TableCell>
-              <TableCell>Tipo / marca / modelo</TableCell>
-              <TableCell>Condición</TableCell>
-              <TableCell>Estado técnico</TableCell>
-              <TableCell>Patrimonio</TableCell>
-              <TableCell>Validación</TableCell>
-              <TableCell align="right">Acciones</TableCell>
+            <TableRow
+              sx={{
+                '& .MuiTableCell-root': { bgcolor: 'action.hover', fontWeight: 700, py: 1.25 },
+              }}
+            >
+              <TableCell sx={{ width: '17%' }}>Descripción</TableCell>
+              <TableCell sx={{ width: '20%' }}>Tipo / marca / modelo</TableCell>
+              <TableCell sx={{ width: '11%' }}>Condición</TableCell>
+              <TableCell sx={{ width: '13%' }}>Estado técnico</TableCell>
+              <TableCell sx={{ width: '12%' }}>Patrimonio</TableCell>
+              <TableCell sx={{ width: '16%' }}>Validación</TableCell>
+              <TableCell align="right" sx={{ width: '11%' }}>
+                Acciones
+              </TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {items.map((item) => (
-              <TableRow key={item.bienId} hover>
-                <TableCell sx={{ maxWidth: 260 }}>
-                  <Typography sx={{ fontWeight: 700 }}>{item.descripcionInstitucional}</Typography>
+              <TableRow key={item.bienId} hover sx={{ '& .MuiTableCell-root': { py: 1.25 } }}>
+                <TableCell>
+                  <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
+                    {item.descripcionInstitucional}
+                  </Typography>
                 </TableCell>
                 <TableCell>
-                  <Typography variant="body2">{item.tipoNombre}</Typography>
-                  <Secondary>{item.marcaNombre ?? '—'}</Secondary>
-                  <Secondary>{item.modeloDenominacion ?? '—'}</Secondary>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    {item.tipoNombre}
+                  </Typography>
+                  <Secondary>
+                    {[item.marcaNombre, item.modeloDenominacion].filter(Boolean).join(' · ') || '—'}
+                  </Secondary>
                 </TableCell>
                 <TableCell>
                   <StatusChip value={item.condicion} />
@@ -78,6 +89,7 @@ export function BienesTable({
                     size="small"
                     startIcon={<VisibilityOutlined />}
                     onClick={() => onView(item.bienId)}
+                    sx={{ whiteSpace: 'nowrap' }}
                   >
                     Ver detalle
                   </Button>

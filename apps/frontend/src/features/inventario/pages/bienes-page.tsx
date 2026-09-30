@@ -1,4 +1,4 @@
-import { Add } from '@mui/icons-material';
+import { Add, Search } from '@mui/icons-material';
 import { Box, Button, MenuItem, Pagination, Stack, TextField, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -65,19 +65,26 @@ export default function BienesPage(): React.JSX.Element {
   };
 
   return (
-    <Stack spacing={3}>
+    <Stack spacing={2.25}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
-        sx={{ gap: 2, justifyContent: 'space-between', alignItems: { sm: 'flex-start' } }}
+        sx={{ gap: 2, justifyContent: 'space-between', alignItems: { sm: 'center' } }}
       >
         <Box>
-          <Typography variant="h4">Bienes tecnológicos</Typography>
-          <Typography color="text.secondary">
+          <Typography variant="h4" sx={{ lineHeight: 1.15 }}>
+            Bienes tecnológicos
+          </Typography>
+          <Typography color="text.secondary" variant="body2" sx={{ mt: 0.5 }}>
             Consulta y administra el inventario tecnológico registrado por la institución.
           </Typography>
         </Box>
         {permissions.bienesCrear && (
-          <Button variant="contained" startIcon={<Add />} onClick={() => setCreating(true)}>
+          <Button
+            variant="contained"
+            startIcon={<Add />}
+            onClick={() => setCreating(true)}
+            sx={{ minHeight: 42, px: 2.25, whiteSpace: 'nowrap' }}
+          >
             Registrar Bien
           </Button>
         )}
@@ -96,9 +103,11 @@ export default function BienesPage(): React.JSX.Element {
           label="Buscar bienes"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          helperText="Busca por descripción institucional o tipo."
+          placeholder="Descripción institucional o tipo"
+          slotProps={{ input: { startAdornment: <Search color="action" sx={{ mr: 1 }} /> } }}
+          sx={{ flex: 1 }}
         />
-        <Button type="submit" variant="contained" sx={{ minHeight: 52, px: 3 }}>
+        <Button type="submit" variant="contained" sx={{ minHeight: 48, px: 3 }}>
           Buscar
         </Button>
       </Stack>
