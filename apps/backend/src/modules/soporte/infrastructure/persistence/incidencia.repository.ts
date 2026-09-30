@@ -41,6 +41,15 @@ export type DeterminacionFila = {
   reglaPoliticaPrioridadId: number | null;
   fecha: Date;
 };
+export type AjusteManualDeterminacion = {
+  incidenciaId: number;
+  secuencia: number;
+  criticidadSnapshot: string;
+  impactoSnapshot: ImpactoIncidencia;
+  severidadSnapshot: SeveridadIncidencia;
+  prioridadSnapshot: string;
+  motivoAjuste: string;
+};
 
 @Injectable()
 export class IncidenciaRepository {
@@ -187,6 +196,22 @@ export class IncidenciaRepository {
         data.severidadSnapshot,
         data.prioridadSnapshot,
         data.reglaPoliticaPrioridadId,
+      ],
+    ) as Promise<Array<{ determinacionPrioridadId: number; fecha: Date }>>;
+  }
+  insertarAjusteManual(runner: QueryRunner, data: AjusteManualDeterminacion) {
+    return runner.query(
+      `INSERT sop.determinacion_prioridad_incidencia(incidencia_id,secuencia,tipo,criticidad_snapshot,impacto_snapshot,severidad_snapshot,prioridad_snapshot,regla_politica_prioridad_id,motivo_ajuste)
+       OUTPUT inserted.determinacion_prioridad_incidencia_id AS determinacionPrioridadId, inserted.fecha
+       VALUES(@0,@1,'AJUSTE_MANUAL',@2,@3,@4,@5,NULL,@6);`,
+      [
+        data.incidenciaId,
+        data.secuencia,
+        data.criticidadSnapshot,
+        data.impactoSnapshot,
+        data.severidadSnapshot,
+        data.prioridadSnapshot,
+        data.motivoAjuste,
       ],
     ) as Promise<Array<{ determinacionPrioridadId: number; fecha: Date }>>;
   }

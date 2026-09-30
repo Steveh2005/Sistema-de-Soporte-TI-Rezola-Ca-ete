@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import type { QueryRunner } from 'typeorm';
 import { DatabaseService } from '../../../infrastructure/database/database.service';
 import { ResolucionPrioridadService } from '../../prioridad/application/resolucion-prioridad.service';
-import type { Criticidad } from '../../prioridad/domain/prioridad.values';
+import {
+  prioridades,
+  type Criticidad,
+  type Prioridad,
+} from '../../prioridad/domain/prioridad.values';
 import { SoporteError } from '../domain/soporte.errors';
 import {
   decodeVersion,
@@ -42,6 +46,12 @@ export type ActualizarImpactoSeveridadIncidencia = {
 export type IdentificarBienIncidencia = {
   bienTecnologicoId: number | null;
   version: string;
+};
+
+export type AjustarPrioridadManualIncidencia = {
+  prioridad: Prioridad;
+  motivo: string | null | undefined;
+  secuenciaPrioridadEsperada: number;
 };
 
 @Injectable()
@@ -242,6 +252,53 @@ export class IncidenciaService {
     });
   }
 
+  ajustarPrioridadManual(incidenciaId: number, input: AjustarPrioridadManualIncidencia) {
+    const prioridad = this.prioridad(input.prioridad);
+    const motivo = this.motivoAjustePrioridad(input.motivo);
+    return this.database.transaction(async (runner) => {
+      const incidencia = await this.incidenciaBloqueada(runner, incidenciaId);
+      const estadoActual = (await this.repository.cadenaEstados(runner, incidenciaId))[0]
+        ?.estadoNuevo;
+      if (estadoActual === 'CERRADA' || estadoActual === 'ANULADA')
+        throw this.error(
+          'SOPORTE_INCIDENCIA_TERMINAL_PRIORIDAD_NO_AJUSTABLE',
+          'No se puede ajustar manualmente la prioridad de una incidencia en estado terminal.',
+          409,
+        );
+      const solicitud = (
+        await this.repository.bloquearSolicitud(runner, incidencia.solicitudSoporteId)
+      )[0];
+      if (!solicitud)
+        throw this.error('SOPORTE_SOLICITUD_NO_ENCONTRADA', 'La Solicitud no existe.', 404);
+      const cadena = await this.repository.cadenaDeterminaciones(runner, incidenciaId);
+      const secuenciaActual = cadena[0]?.secuencia ?? 0;
+      if (secuenciaActual !== input.secuenciaPrioridadEsperada)
+        throw this.error(
+          'SOPORTE_PRIORIDAD_CONFLICTO',
+          'La prioridad de la incidencia fue modificada por otra operación.',
+          409,
+        );
+      const criticidad = await this.criticidadEfectiva(runner, solicitud.unidadId);
+      const inserted = (
+        await this.repository.insertarAjusteManual(runner, {
+          incidenciaId,
+          secuencia: secuenciaActual + 1,
+          criticidadSnapshot: criticidad,
+          impactoSnapshot: incidencia.impacto,
+          severidadSnapshot: incidencia.severidad,
+          prioridadSnapshot: prioridad,
+          motivoAjuste: motivo,
+        })
+      )[0];
+      if (!inserted) throw new Error('No se obtuvo la Determinacion creada.');
+      return {
+        determinacionPrioridadId: inserted.determinacionPrioridadId,
+        secuencia: secuenciaActual + 1,
+        fecha: new Date(inserted.fecha).toISOString(),
+      };
+    });
+  }
+
   async obtenerPorId(incidenciaId: number) {
     const incidencia = await this.incidencia(incidenciaId);
     const [estados, determinaciones] = await Promise.all([
@@ -346,6 +403,21 @@ export class IncidenciaService {
     if (!severidadesIncidencia.includes(value as SeveridadIncidencia))
       throw this.error('SOPORTE_INCIDENCIA_INVALIDA', 'La severidad no es valida.', 422);
     return value as SeveridadIncidencia;
+  }
+  private prioridad(value: string): Prioridad {
+    if (!prioridades.includes(value as Prioridad))
+      throw this.error('SOPORTE_INCIDENCIA_INVALIDA', 'La prioridad no es valida.', 422);
+    return value as Prioridad;
+  }
+  private motivoAjustePrioridad(value: string | null | undefined) {
+    const normalized = value?.trim();
+    if (!normalized)
+      throw this.error(
+        'SOPORTE_MOTIVO_AJUSTE_PRIORIDAD_REQUERIDO',
+        'El motivo del ajuste manual de prioridad es obligatorio.',
+        422,
+      );
+    return normalized;
   }
   private estado(value: string): asserts value is EstadoIncidencia {
     if (!estadosIncidencia.includes(value as EstadoIncidencia))

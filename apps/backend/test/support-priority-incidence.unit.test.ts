@@ -41,6 +41,9 @@ function services(overrides: Record<string, unknown> = {}) {
     insertarDeterminacion: vi
       .fn()
       .mockResolvedValue([{ determinacionPrioridadId: 17, fecha: new Date('2026-01-01Z') }]),
+    insertarAjusteManual: vi
+      .fn()
+      .mockResolvedValue([{ determinacionPrioridadId: 18, fecha: new Date('2026-01-02Z') }]),
     ...overrides,
   };
   const prioridad = {
@@ -306,6 +309,100 @@ describe('Incidencia interna y determinacion calculada', () => {
       status: 409,
     });
     expect(terminal.repository.actualizarBienTecnologico).not.toHaveBeenCalled();
+  });
+
+  it('registra AJUSTE_MANUAL aun cuando la prioridad coincide con la actual', async () => {
+    const { repository, prioridad, service } = services({
+      cadenaDeterminaciones: vi.fn().mockResolvedValue([{ secuencia: 4 }]),
+    });
+    transaction.mockClear();
+    await expect(
+      service.ajustarPrioridadManual(11, {
+        prioridad: 'MEDIA',
+        motivo: '  Impacto operativo excepcional.  ',
+        secuenciaPrioridadEsperada: 4,
+      }),
+    ).resolves.toEqual({
+      determinacionPrioridadId: 18,
+      secuencia: 5,
+      fecha: '2026-01-02T00:00:00.000Z',
+    });
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(repository.bloquearIncidencia).toHaveBeenCalledWith({}, 11);
+    expect(repository.cadenaEstados).toHaveBeenCalledWith({}, 11);
+    expect(repository.bloquearSolicitud).toHaveBeenCalledWith({}, 4);
+    expect(repository.cadenaDeterminaciones).toHaveBeenCalledWith({}, 11);
+    expect(repository.insertarAjusteManual).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        incidenciaId: 11,
+        secuencia: 5,
+        criticidadSnapshot: 'NORMAL',
+        impactoSnapshot: 'BAJO',
+        severidadSnapshot: 'BAJA',
+        prioridadSnapshot: 'MEDIA',
+        motivoAjuste: 'Impacto operativo excepcional.',
+      }),
+    );
+    expect(repository.insertarDeterminacion).not.toHaveBeenCalled();
+    expect(prioridad.resolverCalculada).not.toHaveBeenCalled();
+  });
+
+  it('rechaza motivo manual vacio antes de abrir la transaccion', async () => {
+    for (const motivo of [null, '', '   ']) {
+      const { repository, service } = services();
+      transaction.mockClear();
+      expect(() =>
+        service.ajustarPrioridadManual(11, {
+          prioridad: 'ALTA',
+          motivo,
+          secuenciaPrioridadEsperada: 1,
+        }),
+      ).toThrowError(
+        expect.objectContaining({
+          code: 'SOPORTE_MOTIVO_AJUSTE_PRIORIDAD_REQUERIDO',
+          status: 422,
+          message: 'El motivo del ajuste manual de prioridad es obligatorio.',
+        }),
+      );
+      expect(transaction).not.toHaveBeenCalled();
+      expect(repository.insertarAjusteManual).not.toHaveBeenCalled();
+    }
+  });
+
+  it('rechaza terminales y conflictos de secuencia sin insertar ajuste manual', async () => {
+    const terminal = services({
+      cadenaEstados: vi.fn().mockResolvedValue([{ secuencia: 2, estadoNuevo: 'CERRADA' }]),
+    });
+    await expect(
+      terminal.service.ajustarPrioridadManual(11, {
+        prioridad: 'ALTA',
+        motivo: 'Motivo',
+        secuenciaPrioridadEsperada: 1,
+      }),
+    ).rejects.toMatchObject({
+      code: 'SOPORTE_INCIDENCIA_TERMINAL_PRIORIDAD_NO_AJUSTABLE',
+      status: 409,
+      message: 'No se puede ajustar manualmente la prioridad de una incidencia en estado terminal.',
+    });
+    expect(terminal.repository.cadenaDeterminaciones).not.toHaveBeenCalled();
+    expect(terminal.repository.insertarAjusteManual).not.toHaveBeenCalled();
+
+    const conflict = services({
+      cadenaDeterminaciones: vi.fn().mockResolvedValue([{ secuencia: 2 }]),
+    });
+    await expect(
+      conflict.service.ajustarPrioridadManual(11, {
+        prioridad: 'ALTA',
+        motivo: 'Motivo',
+        secuenciaPrioridadEsperada: 1,
+      }),
+    ).rejects.toMatchObject({
+      code: 'SOPORTE_PRIORIDAD_CONFLICTO',
+      status: 409,
+      message: 'La prioridad de la incidencia fue modificada por otra operación.',
+    });
+    expect(conflict.repository.insertarAjusteManual).not.toHaveBeenCalled();
   });
 });
 
