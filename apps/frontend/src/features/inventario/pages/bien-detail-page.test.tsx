@@ -216,7 +216,7 @@ describe('BienDetailPage', () => {
 
     try {
       renderPage();
-      expect(await screen.findByText('2026-09-20')).toBeInTheDocument();
+      expect(await screen.findByText('20 set. 2026')).toBeInTheDocument();
       await userEvent.click(screen.getByRole('tab', { name: 'Identificadores' }));
       expect(await screen.findByText('Desde: 20 set. 2026, 10:00 a. m.')).toBeInTheDocument();
       expect(dateTimeFormatSpy).toHaveBeenCalledWith('es-PE', {

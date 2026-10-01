@@ -2,6 +2,7 @@ import { Add, ArrowBack, Edit, History } from '@mui/icons-material';
 import {
   Alert,
   Box,
+  Breadcrumbs,
   Button,
   Card,
   CardContent,
@@ -44,13 +45,20 @@ function DetailField({
   value: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <Box>
-      <Typography variant="caption" color="text.secondary">
+    <Box sx={{ minWidth: 0 }}>
+      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
         {label}
       </Typography>
-      <Box sx={{ mt: 0.5 }}>{value || <Typography>—</Typography>}</Box>
+      <Box sx={{ mt: 0.25 }}>{value || <Typography>—</Typography>}</Box>
     </Box>
   );
+}
+
+function formatCivilDate(value: string | null): string {
+  if (!value) return '—';
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.valueOf())) return value;
+  return new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(date);
 }
 
 function formatInstant(value: unknown): string {
@@ -295,94 +303,179 @@ export default function BienDetailPage(): React.JSX.Element {
   );
 
   return (
-    <Stack spacing={3}>
+    <Stack spacing={2.25} sx={{ pb: 1 }}>
       <Box>
+        <Breadcrumbs aria-label="Ruta de navegación" sx={{ mb: 1 }}>
+          <Typography variant="body2" color="text.secondary">
+            Inventario
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Bienes tecnológicos
+          </Typography>
+          <Typography variant="body2" color="text.primary">
+            Detalle
+          </Typography>
+        </Breadcrumbs>
         <Button startIcon={<ArrowBack />} onClick={() => void navigate('/inventario/bienes')}>
           Volver al listado
         </Button>
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          sx={{ mt: 1, gap: 2, justifyContent: 'space-between', alignItems: { sm: 'flex-start' } }}
-        >
-          <Typography variant="h4">{bien.data.descripcionInstitucional}</Typography>
-          {permissions.bienesActualizar && (
-            <Button variant="outlined" startIcon={<Edit />} onClick={() => setEditing(true)}>
-              Editar Bien
-            </Button>
-          )}
-        </Stack>
-        <Typography color="text.secondary">
-          {bien.data.tipoNombre}
-          {bien.data.marcaNombre ? ` · ${bien.data.marcaNombre}` : ''}
-          {bien.data.modeloDenominacion ? ` · ${bien.data.modeloDenominacion}` : ''}
-        </Typography>
       </Box>
 
-      <Tabs
-        value={tab}
-        onChange={(_, value: number) => setTab(value)}
-        variant="scrollable"
-        allowScrollButtonsMobile
-        aria-label="Detalle del Bien tecnológico"
+      <Card
+        variant="outlined"
+        sx={{ borderColor: 'divider', boxShadow: '0 2px 8px rgba(7, 89, 133, 0.05)' }}
       >
-        <Tab label="Resumen" />
-        <Tab label="Características" />
-        <Tab label="Identificadores" />
-        <Tab label="Asignación" />
-        <Tab label="Movimientos" />
-      </Tabs>
+        <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={2}
+            sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="h5" sx={{ color: 'primary.dark', fontWeight: 800 }}>
+                {bien.data.descripcionInstitucional}
+              </Typography>
+              <Stack
+                direction="row"
+                spacing={0.75}
+                useFlexGap
+                sx={{ mt: 1, alignItems: 'center', flexWrap: 'wrap' }}
+              >
+                <Typography variant="body2" color="text.secondary">
+                  ID del bien: {bien.data.bienId}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  •
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Marca: {bien.data.marcaNombre ?? '—'}
+                </Typography>
+                <Chip
+                  size="small"
+                  label={bien.data.tipoNombre}
+                  sx={{ bgcolor: 'rgba(10, 111, 174, 0.10)', color: 'primary.dark' }}
+                />
+                {bien.data.color && (
+                  <Chip size="small" label={bien.data.color} variant="outlined" />
+                )}
+              </Stack>
+            </Box>
+            {permissions.bienesActualizar && (
+              <Button variant="contained" startIcon={<Edit />} onClick={() => setEditing(true)}>
+                Editar
+              </Button>
+            )}
+          </Stack>
+        </CardContent>
+      </Card>
+
+      <Box
+        sx={{
+          borderBottom: 1,
+          borderColor: 'divider',
+          bgcolor: 'background.paper',
+          borderRadius: 1.5,
+        }}
+      >
+        <Tabs
+          value={tab}
+          onChange={(_, value: number) => setTab(value)}
+          variant="scrollable"
+          allowScrollButtonsMobile
+          aria-label="Detalle del Bien tecnológico"
+          sx={{
+            minHeight: 44,
+            px: 1,
+            '& .MuiTab-root': { minHeight: 44, py: 1, textTransform: 'none', fontWeight: 700 },
+          }}
+        >
+          <Tab label="Resumen" />
+          <Tab label="Características" />
+          <Tab label="Identificadores" />
+          <Tab label="Asignación" />
+          <Tab label="Movimientos" />
+        </Tabs>
+      </Box>
 
       {tab === 0 ? (
-        <Card variant="outlined">
-          <CardContent>
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-                gap: 3,
-              }}
-            >
-              <DetailField
-                label="Descripción"
-                value={<Typography>{bien.data.descripcionInstitucional}</Typography>}
-              />
-              <DetailField label="Tipo" value={<Typography>{bien.data.tipoNombre}</Typography>} />
-              <DetailField
-                label="Marca"
-                value={<Typography>{bien.data.marcaNombre ?? '—'}</Typography>}
-              />
-              <DetailField
-                label="Modelo"
-                value={<Typography>{bien.data.modeloDenominacion ?? '—'}</Typography>}
-              />
-              <DetailField
-                label="Color"
-                value={<Typography>{bien.data.color ?? '—'}</Typography>}
-              />
-              <DetailField
-                label="Fecha de adquisición"
-                value={<Typography>{bien.data.fechaAdquisicion ?? '—'}</Typography>}
-              />
-              <DetailField label="Condición" value={<StatusChip value={bien.data.condicion} />} />
-              <DetailField
-                label="Estado técnico"
-                value={<StatusChip value={bien.data.estadoTecnico} />}
-              />
-              <DetailField
-                label="Estado patrimonial"
-                value={<StatusChip value={bien.data.estadoPatrimonial} />}
-              />
-              <DetailField
-                label="Estado de validación"
-                value={<StatusChip value={bien.data.estadoValidacion} />}
-              />
-              <DetailField
-                label="Observaciones"
-                value={<Typography>{bien.data.observaciones ?? '—'}</Typography>}
-              />
-            </Box>
-          </CardContent>
-        </Card>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.6fr) minmax(260px, 0.9fr)' },
+            gap: 2,
+          }}
+        >
+          <Card variant="outlined">
+            <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
+              <Typography variant="h6" sx={{ color: 'primary.dark', fontWeight: 800, mb: 2 }}>
+                Información general
+              </Typography>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                  gap: 2,
+                }}
+              >
+                <DetailField label="Tipo" value={<Typography>{bien.data.tipoNombre}</Typography>} />
+                <DetailField
+                  label="Marca"
+                  value={<Typography>{bien.data.marcaNombre ?? '—'}</Typography>}
+                />
+                <DetailField
+                  label="Modelo"
+                  value={<Typography>{bien.data.modeloDenominacion ?? '—'}</Typography>}
+                />
+                <DetailField
+                  label="Color"
+                  value={<Typography>{bien.data.color ?? '—'}</Typography>}
+                />
+                <DetailField
+                  label="Observaciones"
+                  value={<Typography>{bien.data.observaciones ?? '—'}</Typography>}
+                />
+              </Box>
+            </CardContent>
+          </Card>
+          <Stack spacing={2}>
+            <Card variant="outlined">
+              <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+                <Typography variant="h6" sx={{ color: 'primary.dark', fontWeight: 800, mb: 1.5 }}>
+                  Estado
+                </Typography>
+                <Stack spacing={1.25}>
+                  <DetailField
+                    label="Condición"
+                    value={<StatusChip value={bien.data.condicion} />}
+                  />
+                  <DetailField
+                    label="Estado técnico"
+                    value={<StatusChip value={bien.data.estadoTecnico} />}
+                  />
+                  <DetailField
+                    label="Estado patrimonial"
+                    value={<StatusChip value={bien.data.estadoPatrimonial} />}
+                  />
+                  <DetailField
+                    label="Estado de validación"
+                    value={<StatusChip value={bien.data.estadoValidacion} />}
+                  />
+                </Stack>
+              </CardContent>
+            </Card>
+            <Card variant="outlined">
+              <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+                <Typography variant="h6" sx={{ color: 'primary.dark', fontWeight: 800, mb: 1.5 }}>
+                  Adquisición
+                </Typography>
+                <DetailField
+                  label="Fecha de adquisición"
+                  value={<Typography>{formatCivilDate(bien.data.fechaAdquisicion)}</Typography>}
+                />
+              </CardContent>
+            </Card>
+          </Stack>
+        </Box>
       ) : null}
 
       {tab === 1 ? (
