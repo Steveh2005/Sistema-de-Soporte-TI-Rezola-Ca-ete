@@ -21,6 +21,8 @@ import {
 } from '../domain/soporte.values';
 import {
   IncidenciaRepository,
+  type DeterminacionFila,
+  type EstadoFila,
   type IncidenciaFila,
 } from '../infrastructure/persistence/incidencia.repository';
 
@@ -46,6 +48,18 @@ export type IdentificarBienIncidencia = {
   version: string;
 };
 
+export type ConsultaIncidencias = {
+  page?: number;
+  pageSize?: number;
+  q?: string;
+  solicitudId?: number;
+  unidadSolicitanteId?: number;
+  clasificacionIncidenciaId?: number;
+  estadoActual?: EstadoIncidencia;
+  prioridadActual?: string;
+  bienTecnologicoId?: number;
+};
+
 export type AjustarPrioridadManualIncidencia = {
   prioridad: Prioridad;
   motivo: string | null | undefined;
@@ -62,6 +76,21 @@ export class IncidenciaService {
 
   crearIncidencia(input: CrearIncidencia) {
     return this.database.transaction((runner) => this.crearIncidenciaEnTransaccion(runner, input));
+  }
+
+  async listar(input: ConsultaIncidencias = {}) {
+    const query = this.normalizarConsulta(input);
+    const rows = await this.repository.listarReadModel(query);
+    const total = Number(rows[0]?.total ?? 0);
+    return {
+      items: rows.map((row) => this.mapResumen(row)),
+      pagination: {
+        page: query.page,
+        pageSize: query.pageSize,
+        totalItems: total,
+        totalPages: Math.ceil(total / query.pageSize),
+      },
+    };
   }
 
   async crearIncidenciaEnTransaccion(runner: QueryRunner, input: CrearIncidencia) {
@@ -300,17 +329,19 @@ export class IncidenciaService {
   }
 
   async obtenerPorId(incidenciaId: number) {
-    const incidencia = await this.incidencia(incidenciaId);
+    const incidencia = (await this.repository.obtenerReadModel(incidenciaId))[0];
+    if (!incidencia)
+      throw this.error('SOPORTE_INCIDENCIA_NO_ENCONTRADA', 'La Incidencia no existe.', 404);
     const [estados, determinaciones] = await Promise.all([
       this.repository.estados(incidenciaId),
       this.repository.determinaciones(incidenciaId),
     ]);
     return {
-      ...this.map(incidencia),
-      estadoActual: estados.at(-1)?.estadoNuevo ?? null,
-      prioridadActual: determinaciones.at(-1)?.prioridadSnapshot ?? null,
-      historialEstados: estados,
-      historialPrioridad: determinaciones,
+      ...this.mapDetalle(incidencia),
+      historialEstado: estados.map((estado) => this.mapEstado(estado)),
+      historialPrioridad: determinaciones.map((determinacion) =>
+        this.mapDeterminacion(determinacion),
+      ),
     };
   }
 
@@ -394,10 +425,24 @@ export class IncidenciaService {
     if (!row) throw this.error('SOPORTE_INCIDENCIA_NO_ENCONTRADA', 'La Incidencia no existe.', 404);
     return row;
   }
-  private async incidencia(id: number) {
-    const row = (await this.repository.obtener(id))[0];
-    if (!row) throw this.error('SOPORTE_INCIDENCIA_NO_ENCONTRADA', 'La Incidencia no existe.', 404);
-    return row;
+  private normalizarConsulta(input: ConsultaIncidencias) {
+    return {
+      page: input.page && input.page > 0 ? Math.floor(input.page) : 1,
+      pageSize: input.pageSize && input.pageSize > 0 ? Math.floor(input.pageSize) : 25,
+      ...(input.q?.trim() ? { q: input.q.trim() } : {}),
+      ...(input.solicitudId === undefined ? {} : { solicitudId: input.solicitudId }),
+      ...(input.unidadSolicitanteId === undefined
+        ? {}
+        : { unidadSolicitanteId: input.unidadSolicitanteId }),
+      ...(input.clasificacionIncidenciaId === undefined
+        ? {}
+        : { clasificacionIncidenciaId: input.clasificacionIncidenciaId }),
+      ...(input.estadoActual === undefined ? {} : { estadoActual: input.estadoActual }),
+      ...(input.prioridadActual === undefined ? {} : { prioridadActual: input.prioridadActual }),
+      ...(input.bienTecnologicoId === undefined
+        ? {}
+        : { bienTecnologicoId: input.bienTecnologicoId }),
+    };
   }
   private impacto(value: string): ImpactoIncidencia {
     if (!impactosIncidencia.includes(value as ImpactoIncidencia))
@@ -431,6 +476,75 @@ export class IncidenciaService {
   private map(row: IncidenciaFila) {
     const { rowVersion, ...value } = row;
     return { ...value, version: Buffer.from(rowVersion).toString('base64url') };
+  }
+  private mapResumen(row: Record<string, unknown> & { rowVersion: Buffer }) {
+    const {
+      rowVersion,
+      clasificacionIncidenciaId,
+      clasificacionCodigo,
+      clasificacionNombre,
+      unidadSolicitanteId,
+      unidadSolicitanteNombre,
+      ...value
+    } = row;
+    delete value.total;
+    return {
+      ...value,
+      incidenciaId: row.incidenciaId,
+      codigo: row.codigo,
+      solicitudId: row.solicitudSoporteId,
+      clasificacion: {
+        clasificacionIncidenciaId,
+        codigo: clasificacionCodigo,
+        nombre: clasificacionNombre,
+      },
+      unidadSolicitante: { unidadId: unidadSolicitanteId, nombre: unidadSolicitanteNombre },
+      version: encodeVersion(Buffer.from(rowVersion)),
+    };
+  }
+  private mapDetalle(row: Record<string, unknown> & { rowVersion: Buffer }) {
+    const {
+      rowVersion,
+      clasificacionIncidenciaId,
+      clasificacionCodigo,
+      clasificacionNombre,
+      unidadSolicitanteId,
+      unidadSolicitanteNombre,
+      solicitudReferenciasExternas,
+      solicitudFechaRecepcion,
+      solicitudAsunto,
+      solicitudDescripcion,
+      solicitudPersonaSolicitanteId,
+      solicitudRemitenteSnapshot,
+      solicitudObservaciones,
+      ...value
+    } = row;
+    return {
+      ...value,
+      clasificacion: {
+        clasificacionIncidenciaId,
+        codigo: clasificacionCodigo,
+        nombre: clasificacionNombre,
+      },
+      solicitud: {
+        solicitudId: value.solicitudSoporteId,
+        referenciasExternas: solicitudReferenciasExternas,
+        fechaRecepcion: new Date(solicitudFechaRecepcion as Date).toISOString(),
+        asunto: solicitudAsunto,
+        descripcion: solicitudDescripcion,
+        personaSolicitanteId: solicitudPersonaSolicitanteId,
+        remitenteSnapshot: solicitudRemitenteSnapshot,
+        observaciones: solicitudObservaciones,
+        unidadSolicitante: { unidadId: unidadSolicitanteId, nombre: unidadSolicitanteNombre },
+      },
+      version: encodeVersion(Buffer.from(rowVersion)),
+    };
+  }
+  private mapEstado(row: EstadoFila) {
+    return { ...row, fecha: new Date(row.fecha).toISOString() };
+  }
+  private mapDeterminacion(row: DeterminacionFila) {
+    return { ...row, fecha: new Date(row.fecha).toISOString() };
   }
   private duplicadoCodigo(error: unknown): never {
     const driver = error as { number?: number; code?: number };

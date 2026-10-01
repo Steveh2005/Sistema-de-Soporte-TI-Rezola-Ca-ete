@@ -27,6 +27,8 @@ const input: RegistrarSolicitud = {
 
 function service(overrides: Record<string, unknown> = {}) {
   const repository = {
+    listarReadModel: vi.fn().mockResolvedValue([]),
+    obtenerReadModel: vi.fn().mockResolvedValue([]),
     insertar: vi.fn().mockResolvedValue([{ solicitudId: 12, rowVersion: Buffer.alloc(8, 1) }]),
     bloquear: vi
       .fn()
@@ -36,6 +38,7 @@ function service(overrides: Record<string, unknown> = {}) {
     actualizarUnidad: vi.fn().mockResolvedValue([{ rowVersion: Buffer.alloc(8, 2) }]),
   };
   const incidenciaRepository = {
+    listarReadModelPorSolicitud: vi.fn().mockResolvedValue([]),
     bloquearIncidenciasPorSolicitud: vi.fn().mockResolvedValue([
       { incidenciaId: 21, impacto: 'MEDIO', severidad: 'ALTA' },
       { incidenciaId: 22, impacto: 'BAJO', severidad: 'BAJA' },
@@ -169,5 +172,35 @@ describe('Cambio de Unidad de Solicitud', () => {
       solicitud.actualizarUnidad(12, { unidadSolicitanteId: 9, version }),
     ).rejects.toMatchObject({ code: 'SOPORTE_SOLICITUD_SIN_INCIDENCIAS', status: 409 });
     expect(repository.actualizarUnidad).not.toHaveBeenCalled();
+  });
+});
+
+describe('Read model de Solicitud', () => {
+  it('normaliza paginacion, delega el listado y conserva el shape comun', async () => {
+    const { repository, service: solicitud } = service();
+    repository.listarReadModel.mockResolvedValueOnce([
+      {
+        solicitudId: 12,
+        fechaRecepcion: new Date('2026-01-01T00:00:00Z'),
+        unidadSolicitanteId: 4,
+        unidadSolicitanteNombre: 'Unidad',
+        rowVersion: Buffer.alloc(8, 1),
+        cantidadIncidencias: 2,
+        total: 1,
+      },
+    ]);
+    await expect(solicitud.listar({ page: 0, pageSize: 0 })).resolves.toMatchObject({
+      pagination: { page: 1, pageSize: 25, totalItems: 1, totalPages: 1 },
+      items: [{ solicitudId: 12, unidadSolicitante: { unidadId: 4, nombre: 'Unidad' } }],
+    });
+    expect(repository.listarReadModel).toHaveBeenCalledWith({ page: 1, pageSize: 25 });
+  });
+
+  it('rechaza detalle inexistente con el error semantico existente', async () => {
+    const { service: solicitud } = service();
+    await expect(solicitud.obtenerDetalle(404)).rejects.toMatchObject({
+      code: 'SOPORTE_SOLICITUD_NO_ENCONTRADA',
+      status: 404,
+    });
   });
 });

@@ -7,7 +7,10 @@ import {
   SolicitudRepository,
   type SolicitudNuevaFila,
 } from '../infrastructure/persistence/solicitud.repository';
-import { IncidenciaRepository } from '../infrastructure/persistence/incidencia.repository';
+import {
+  IncidenciaRepository,
+  type IncidenciaResumenFila,
+} from '../infrastructure/persistence/incidencia.repository';
 
 export type RegistrarSolicitud = {
   referenciasExternas?: string | null;
@@ -23,6 +26,14 @@ export type RegistrarSolicitud = {
 export type ActualizarUnidadSolicitud = {
   unidadSolicitanteId: number;
   version: string;
+};
+
+export type ConsultaSolicitudes = {
+  page?: number;
+  pageSize?: number;
+  unidadSolicitanteId?: number;
+  fechaRecepcionDesde?: Date;
+  fechaRecepcionHasta?: Date;
 };
 
 @Injectable()
@@ -45,6 +56,35 @@ export class SolicitudService {
       });
       return { solicitudId: inserted.solicitudId, incidenciaId: incidencia.incidenciaId };
     });
+  }
+
+  async listar(input: ConsultaSolicitudes = {}) {
+    const query = this.normalizarConsulta(input);
+    const rows = await this.repository.listarReadModel(query);
+    const total = Number(rows[0]?.total ?? 0);
+    return {
+      items: rows.map(
+        (row: import('../infrastructure/persistence/solicitud.repository').SolicitudResumenFila) =>
+          this.mapResumen(row),
+      ),
+      pagination: {
+        page: query.page,
+        pageSize: query.pageSize,
+        totalItems: total,
+        totalPages: Math.ceil(total / query.pageSize),
+      },
+    };
+  }
+
+  async obtenerDetalle(solicitudId: number) {
+    const solicitud = (await this.repository.obtenerReadModel(solicitudId))[0];
+    if (!solicitud)
+      throw this.error('SOPORTE_SOLICITUD_NO_ENCONTRADA', 'La Solicitud no existe.', 404);
+    const incidencias = await this.incidenciaRepository.listarReadModelPorSolicitud(solicitudId);
+    return {
+      ...this.mapResumen(solicitud),
+      incidencias: incidencias.map((row) => this.mapIncidencia(row)),
+    };
   }
 
   actualizarUnidad(solicitudId: number, input: ActualizarUnidadSolicitud) {
@@ -123,6 +163,57 @@ export class SolicitudService {
       personaSolicitanteId: input.personaSolicitanteId ?? null,
       remitenteSnapshot: input.remitenteSnapshot ?? null,
       observaciones: input.observaciones ?? null,
+    };
+  }
+
+  private normalizarConsulta(input: ConsultaSolicitudes) {
+    return {
+      page: input.page && input.page > 0 ? Math.floor(input.page) : 1,
+      pageSize: input.pageSize && input.pageSize > 0 ? Math.floor(input.pageSize) : 25,
+      ...(input.unidadSolicitanteId === undefined
+        ? {}
+        : { unidadSolicitanteId: input.unidadSolicitanteId }),
+      ...(input.fechaRecepcionDesde ? { fechaRecepcionDesde: input.fechaRecepcionDesde } : {}),
+      ...(input.fechaRecepcionHasta ? { fechaRecepcionHasta: input.fechaRecepcionHasta } : {}),
+    };
+  }
+
+  private mapResumen(row: {
+    rowVersion: Buffer;
+    unidadSolicitanteId: number;
+    unidadSolicitanteNombre: string;
+    fechaRecepcion: Date;
+    total?: number;
+    [key: string]: unknown;
+  }) {
+    const { rowVersion, unidadSolicitanteId, unidadSolicitanteNombre, fechaRecepcion, ...value } =
+      row;
+    delete value.total;
+    return {
+      ...value,
+      fechaRecepcion: new Date(fechaRecepcion).toISOString(),
+      unidadSolicitante: { unidadId: unidadSolicitanteId, nombre: unidadSolicitanteNombre },
+      version: encodeVersion(Buffer.from(rowVersion)),
+    };
+  }
+
+  private mapIncidencia(row: IncidenciaResumenFila) {
+    const { rowVersion, ...value } = row;
+    return {
+      ...value,
+      incidenciaId: row.incidenciaId,
+      codigo: row.codigo,
+      solicitudId: row.solicitudSoporteId,
+      clasificacion: {
+        clasificacionIncidenciaId: row.clasificacionIncidenciaId,
+        codigo: row.clasificacionCodigo,
+        nombre: row.clasificacionNombre,
+      },
+      unidadSolicitante: {
+        unidadId: row.unidadSolicitanteId,
+        nombre: row.unidadSolicitanteNombre,
+      },
+      version: encodeVersion(Buffer.from(rowVersion)),
     };
   }
 

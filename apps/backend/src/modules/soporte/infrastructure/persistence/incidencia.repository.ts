@@ -39,7 +39,32 @@ export type DeterminacionFila = {
   severidadSnapshot: SeveridadIncidencia;
   prioridadSnapshot: string;
   reglaPoliticaPrioridadId: number | null;
+  tipo: 'CALCULADA' | 'AJUSTE_MANUAL';
+  motivoAjuste: string | null;
   fecha: Date;
+};
+
+export type IncidenciaResumenFila = IncidenciaFila & {
+  clasificacionCodigo: string;
+  clasificacionNombre: string;
+  unidadSolicitanteId: number;
+  unidadSolicitanteNombre: string;
+  estadoActual: EstadoIncidencia | null;
+  secuenciaEstadoActual: number | null;
+  prioridadActual: string | null;
+  secuenciaPrioridadActual: number | null;
+  tipoDeterminacionPrioridadActual: 'CALCULADA' | 'AJUSTE_MANUAL' | null;
+  total?: number;
+};
+
+export type IncidenciaDetalleFila = IncidenciaResumenFila & {
+  solicitudReferenciasExternas: string | null;
+  solicitudFechaRecepcion: Date;
+  solicitudAsunto: string;
+  solicitudDescripcion: string;
+  solicitudPersonaSolicitanteId: number | null;
+  solicitudRemitenteSnapshot: string | null;
+  solicitudObservaciones: string | null;
 };
 export type AjusteManualDeterminacion = {
   incidenciaId: number;
@@ -54,6 +79,88 @@ export type AjusteManualDeterminacion = {
 @Injectable()
 export class IncidenciaRepository {
   constructor(private readonly database: DatabaseService) {}
+
+  listarReadModel(input: {
+    page: number;
+    pageSize: number;
+    q?: string;
+    solicitudId?: number;
+    unidadSolicitanteId?: number;
+    clasificacionIncidenciaId?: number;
+    estadoActual?: EstadoIncidencia;
+    prioridadActual?: string;
+    bienTecnologicoId?: number;
+  }) {
+    return this.database.query<IncidenciaResumenFila>(
+      `WITH incidencias AS (
+        SELECT ${this.selectResumenIncidencia},COUNT(*) OVER() AS total
+        FROM sop.incidencia i
+        INNER JOIN sop.solicitud_soporte s ON s.solicitud_soporte_id=i.solicitud_soporte_id
+        INNER JOIN org.unidad_organizacional u ON u.unidad_organizacional_id=s.unidad_solicitante_id
+        INNER JOIN sop.clasificacion_incidencia c ON c.clasificacion_incidencia_id=i.clasificacion_incidencia_id
+        OUTER APPLY (SELECT TOP (1) secuencia,estado_nuevo FROM sop.cambio_estado_incidencia
+          WHERE incidencia_id=i.incidencia_id ORDER BY secuencia DESC) e
+        OUTER APPLY (SELECT TOP (1) secuencia,prioridad_snapshot,tipo FROM sop.determinacion_prioridad_incidencia
+          WHERE incidencia_id=i.incidencia_id ORDER BY secuencia DESC) p
+        WHERE (@0 IS NULL OR i.solicitud_soporte_id=@0)
+          AND (@1 IS NULL OR s.unidad_solicitante_id=@1)
+          AND (@2 IS NULL OR i.clasificacion_incidencia_id=@2)
+          AND (@3 IS NULL OR e.estado_nuevo=@3)
+          AND (@4 IS NULL OR p.prioridad_snapshot=@4)
+          AND (@5 IS NULL OR i.bien_tecnologico_id=@5)
+          AND (@6 IS NULL OR i.codigo LIKE '%' + @6 + '%' OR i.problema LIKE '%' + @6 + '%'
+            OR i.referencia_original_bien LIKE '%' + @6 + '%')
+      ) SELECT * FROM incidencias ORDER BY incidenciaId DESC
+      OFFSET @7 ROWS FETCH NEXT @8 ROWS ONLY;`,
+      [
+        input.solicitudId ?? null,
+        input.unidadSolicitanteId ?? null,
+        input.clasificacionIncidenciaId ?? null,
+        input.estadoActual ?? null,
+        input.prioridadActual ?? null,
+        input.bienTecnologicoId ?? null,
+        input.q?.trim() || null,
+        (input.page - 1) * input.pageSize,
+        input.pageSize,
+      ],
+    );
+  }
+
+  obtenerReadModel(id: number) {
+    return this.database.query<IncidenciaDetalleFila>(
+      `SELECT ${this.selectResumenIncidencia},
+        s.referencias_externas AS solicitudReferenciasExternas,s.fecha_recepcion AS solicitudFechaRecepcion,
+        s.asunto AS solicitudAsunto,s.descripcion AS solicitudDescripcion,
+        s.persona_solicitante_id AS solicitudPersonaSolicitanteId,
+        s.remitente_snapshot AS solicitudRemitenteSnapshot,s.observaciones AS solicitudObservaciones
+      FROM sop.incidencia i
+      INNER JOIN sop.solicitud_soporte s ON s.solicitud_soporte_id=i.solicitud_soporte_id
+      INNER JOIN org.unidad_organizacional u ON u.unidad_organizacional_id=s.unidad_solicitante_id
+      INNER JOIN sop.clasificacion_incidencia c ON c.clasificacion_incidencia_id=i.clasificacion_incidencia_id
+      OUTER APPLY (SELECT TOP (1) secuencia,estado_nuevo FROM sop.cambio_estado_incidencia
+        WHERE incidencia_id=i.incidencia_id ORDER BY secuencia DESC) e
+      OUTER APPLY (SELECT TOP (1) secuencia,prioridad_snapshot,tipo FROM sop.determinacion_prioridad_incidencia
+        WHERE incidencia_id=i.incidencia_id ORDER BY secuencia DESC) p
+      WHERE i.incidencia_id=@0;`,
+      [id],
+    );
+  }
+
+  listarReadModelPorSolicitud(solicitudId: number) {
+    return this.database.query<IncidenciaResumenFila>(
+      `SELECT ${this.selectResumenIncidencia}
+      FROM sop.incidencia i
+      INNER JOIN sop.solicitud_soporte s ON s.solicitud_soporte_id=i.solicitud_soporte_id
+      INNER JOIN org.unidad_organizacional u ON u.unidad_organizacional_id=s.unidad_solicitante_id
+      INNER JOIN sop.clasificacion_incidencia c ON c.clasificacion_incidencia_id=i.clasificacion_incidencia_id
+      OUTER APPLY (SELECT TOP (1) secuencia,estado_nuevo FROM sop.cambio_estado_incidencia
+        WHERE incidencia_id=i.incidencia_id ORDER BY secuencia DESC) e
+      OUTER APPLY (SELECT TOP (1) secuencia,prioridad_snapshot,tipo FROM sop.determinacion_prioridad_incidencia
+        WHERE incidencia_id=i.incidencia_id ORDER BY secuencia DESC) p
+      WHERE i.solicitud_soporte_id=@0 ORDER BY i.incidencia_id DESC;`,
+      [solicitudId],
+    );
+  }
 
   obtener(id: number) {
     return this.database.query<IncidenciaFila>(`${this.selectIncidencia} WHERE incidencia_id=@0;`, [
@@ -187,7 +294,7 @@ export class IncidenciaRepository {
   }
   insertarDeterminacion(
     runner: QueryRunner,
-    data: Omit<DeterminacionFila, 'determinacionPrioridadId' | 'fecha'>,
+    data: Omit<DeterminacionFila, 'determinacionPrioridadId' | 'fecha' | 'tipo' | 'motivoAjuste'>,
   ) {
     return runner.query(
       `INSERT sop.determinacion_prioridad_incidencia(incidencia_id,secuencia,tipo,criticidad_snapshot,impacto_snapshot,severidad_snapshot,prioridad_snapshot,regla_politica_prioridad_id,motivo_ajuste)
@@ -235,5 +342,13 @@ export class IncidenciaRepository {
   }
   private readonly selectIncidencia = `SELECT incidencia_id AS incidenciaId,codigo,solicitud_soporte_id AS solicitudSoporteId,clasificacion_incidencia_id AS clasificacionIncidenciaId,bien_tecnologico_id AS bienTecnologicoId,referencia_original_bien AS referenciaOriginalBien,problema,impacto,severidad,observaciones,row_version AS rowVersion FROM sop.incidencia`;
   private readonly selectEstado = `SELECT cambio_estado_incidencia_id AS cambioEstadoId,incidencia_id AS incidenciaId,secuencia,estado_anterior AS estadoAnterior,estado_nuevo AS estadoNuevo,fecha,motivo,observaciones FROM sop.cambio_estado_incidencia`;
-  private readonly selectDeterminacion = `SELECT determinacion_prioridad_incidencia_id AS determinacionPrioridadId,incidencia_id AS incidenciaId,secuencia,criticidad_snapshot AS criticidadSnapshot,impacto_snapshot AS impactoSnapshot,severidad_snapshot AS severidadSnapshot,prioridad_snapshot AS prioridadSnapshot,regla_politica_prioridad_id AS reglaPoliticaPrioridadId,fecha FROM sop.determinacion_prioridad_incidencia`;
+  private readonly selectDeterminacion = `SELECT determinacion_prioridad_incidencia_id AS determinacionPrioridadId,incidencia_id AS incidenciaId,secuencia,tipo,criticidad_snapshot AS criticidadSnapshot,impacto_snapshot AS impactoSnapshot,severidad_snapshot AS severidadSnapshot,prioridad_snapshot AS prioridadSnapshot,regla_politica_prioridad_id AS reglaPoliticaPrioridadId,motivo_ajuste AS motivoAjuste,fecha FROM sop.determinacion_prioridad_incidencia`;
+  private readonly selectResumenIncidencia = `i.incidencia_id AS incidenciaId,i.codigo,i.solicitud_soporte_id AS solicitudSoporteId,
+    i.clasificacion_incidencia_id AS clasificacionIncidenciaId,i.bien_tecnologico_id AS bienTecnologicoId,
+    i.referencia_original_bien AS referenciaOriginalBien,i.problema,i.impacto,i.severidad,i.observaciones,
+    i.row_version AS rowVersion,c.codigo AS clasificacionCodigo,c.nombre AS clasificacionNombre,
+    s.unidad_solicitante_id AS unidadSolicitanteId,u.nombre_oficial AS unidadSolicitanteNombre,
+    e.estado_nuevo AS estadoActual,e.secuencia AS secuenciaEstadoActual,
+    p.prioridad_snapshot AS prioridadActual,p.secuencia AS secuenciaPrioridadActual,
+    p.tipo AS tipoDeterminacionPrioridadActual`;
 }

@@ -11,6 +11,8 @@ const db = { transaction };
 
 function services(overrides: Record<string, unknown> = {}) {
   const repository = {
+    listarReadModel: vi.fn().mockResolvedValue([]),
+    obtenerReadModel: vi.fn().mockResolvedValue([]),
     bloquearSolicitud: vi.fn().mockResolvedValue([{ solicitudId: 4, unidadId: 9 }]),
     clasificacionBloqueada: vi.fn().mockResolvedValue([{ clasificacionId: 3, estado: 'ACTIVO' }]),
     bienExiste: vi.fn().mockResolvedValue([{ bienId: 7 }]),
@@ -436,5 +438,43 @@ describe('Resolucion transaccional de Prioridad', () => {
     await expect(
       service.resolverCalculada({} as never, 'NORMAL', 'BAJO', 'BAJA'),
     ).rejects.toMatchObject({ code: 'PRIORIDAD_REGLA_ACTIVA_REQUERIDA', status: 422 });
+  });
+});
+
+describe('Read model de Incidencia', () => {
+  it('normaliza consulta y delega filtros al repositorio', async () => {
+    const { repository, service } = services();
+    repository.listarReadModel.mockResolvedValueOnce([
+      {
+        incidenciaId: 11,
+        codigo: 'INC-0000000011',
+        solicitudSoporteId: 4,
+        clasificacionIncidenciaId: 3,
+        clasificacionCodigo: 'HW',
+        clasificacionNombre: 'Hardware',
+        unidadSolicitanteId: 9,
+        unidadSolicitanteNombre: 'Unidad',
+        estadoActual: 'REGISTRADA',
+        secuenciaEstadoActual: 1,
+        prioridadActual: 'MEDIA',
+        secuenciaPrioridadActual: 1,
+        tipoDeterminacionPrioridadActual: 'CALCULADA',
+        rowVersion: version,
+        total: 1,
+      },
+    ]);
+    await expect(service.listar({ q: '  INC-11  ', page: 0, pageSize: 0 })).resolves.toMatchObject({
+      pagination: { page: 1, pageSize: 25, totalItems: 1, totalPages: 1 },
+      items: [{ incidenciaId: 11, estadoActual: 'REGISTRADA', prioridadActual: 'MEDIA' }],
+    });
+    expect(repository.listarReadModel).toHaveBeenCalledWith({ page: 1, pageSize: 25, q: 'INC-11' });
+  });
+
+  it('rechaza detalle inexistente con el error de Incidencia existente', async () => {
+    const { service } = services();
+    await expect(service.obtenerPorId(404)).rejects.toMatchObject({
+      code: 'SOPORTE_INCIDENCIA_NO_ENCONTRADA',
+      status: 404,
+    });
   });
 });
