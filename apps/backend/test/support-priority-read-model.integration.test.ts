@@ -36,7 +36,6 @@ integration('Read models de Solicitud e Incidencia con SQL Server', () => {
   let incidenciaBId: number;
   let incidenciaCId: number;
   let unidadAId: number;
-  let unidadBId: number;
   let clasificacionId: number;
   let bienId: number;
 
@@ -45,8 +44,6 @@ integration('Read models de Solicitud e Incidencia con SQL Server', () => {
     const fixture = await pool.request().input('tag', sql.NVarChar(200), tag).query(`
       INSERT org.unidad_organizacional(unidad_padre_id,nombre_oficial,tipo_unidad,criticidad_configurada,estado,observaciones)
       VALUES(NULL,@tag+N' unidad A',NULL,NULL,'ACTIVA',NULL); DECLARE @unidadA INT=SCOPE_IDENTITY();
-      INSERT org.unidad_organizacional(unidad_padre_id,nombre_oficial,tipo_unidad,criticidad_configurada,estado,observaciones)
-      VALUES(NULL,@tag+N' unidad B',NULL,NULL,'ACTIVA',NULL); DECLARE @unidadB INT=SCOPE_IDENTITY();
       INSERT inv.tipo_elemento_tecnologico(codigo,nombre,descripcion,estado)
       VALUES(@tag,@tag+N' tipo',NULL,'ACTIVO'); DECLARE @tipo INT=SCOPE_IDENTITY();
       INSERT inv.bien_tecnologico(tipo_elemento_tecnologico_id,descripcion_institucional,condicion,estado_tecnico,estado_patrimonial)
@@ -60,9 +57,9 @@ integration('Read models de Solicitud e Incidencia con SQL Server', () => {
       INSERT sop.solicitud_soporte(referencias_externas,fecha_recepcion,asunto,descripcion,unidad_solicitante_id,persona_solicitante_id,remitente_snapshot,observaciones)
       VALUES(N'EXT-A','2026-01-02T10:00:00',@tag+N' asunto A',@tag+N' descripcion A',@unidadA,NULL,N'Remitente A',N'Obs A'); DECLARE @solicitudA INT=SCOPE_IDENTITY();
       INSERT sop.solicitud_soporte(referencias_externas,fecha_recepcion,asunto,descripcion,unidad_solicitante_id,persona_solicitante_id,remitente_snapshot,observaciones)
-      VALUES(N'EXT-B','2026-02-02T10:00:00',@tag+N' asunto B',@tag+N' descripcion B',@unidadB,NULL,N'Remitente B',N'Obs B'); DECLARE @solicitudB INT=SCOPE_IDENTITY();
+      VALUES(N'EXT-B','2026-02-02T10:00:00',@tag+N' asunto B',@tag+N' descripcion B',@unidadA,NULL,N'Remitente B',N'Obs B'); DECLARE @solicitudB INT=SCOPE_IDENTITY();
       INSERT sop.incidencia(codigo,solicitud_soporte_id,clasificacion_incidencia_id,bien_tecnologico_id,referencia_original_bien,problema,impacto,severidad,observaciones)
-      VALUES(@tag+'-A',@solicitudA,@clasificacion,@bien,N'referencia texto-ref',N'problema texto-ref','MEDIO','ALTA',N'obs A'); DECLARE @incidenciaA INT=SCOPE_IDENTITY();
+      VALUES(@tag+'-A',@solicitudA,@clasificacion,@bien,N'referencia '+@tag+N' texto-ref',N'problema '+@tag+N' texto-ref','MEDIO','ALTA',N'obs A'); DECLARE @incidenciaA INT=SCOPE_IDENTITY();
       INSERT sop.incidencia(codigo,solicitud_soporte_id,clasificacion_incidencia_id,bien_tecnologico_id,referencia_original_bien,problema,impacto,severidad,observaciones)
       VALUES(@tag+'-B',@solicitudA,@clasificacion,NULL,N'referencia B',N'problema B','BAJO','BAJA',NULL); DECLARE @incidenciaB INT=SCOPE_IDENTITY();
       INSERT sop.incidencia(codigo,solicitud_soporte_id,clasificacion_incidencia_id,bien_tecnologico_id,referencia_original_bien,problema,impacto,severidad,observaciones)
@@ -76,13 +73,12 @@ integration('Read models de Solicitud e Incidencia con SQL Server', () => {
         (@incidenciaA,2,'AJUSTE_MANUAL','NORMAL','MEDIO','ALTA','CRITICA',NULL,N'prioridad excepcional'),
         (@incidenciaB,1,'CALCULADA','NORMAL','BAJO','BAJA','BAJA',@regla,NULL),
         (@incidenciaC,1,'CALCULADA','NORMAL','ALTO','ALTA','ALTA',@regla,NULL);
-      SELECT @unidadA AS unidadAId,@unidadB AS unidadBId,@bien AS bienId,@clasificacion AS clasificacionId,
+      SELECT @unidadA AS unidadAId,@bien AS bienId,@clasificacion AS clasificacionId,
         @solicitudA AS solicitudAId,@solicitudB AS solicitudBId,@incidenciaA AS incidenciaAId,
         @incidenciaB AS incidenciaBId,@incidenciaC AS incidenciaCId;
     `);
     ({
       unidadAId,
-      unidadBId,
       bienId,
       clasificacionId,
       solicitudAId,
@@ -127,12 +123,16 @@ integration('Read models de Solicitud e Incidencia con SQL Server', () => {
   }, 60_000);
 
   it('lista Solicitudes paginadas con Unidad, cantidad y orden determinista', async () => {
-    const page = await solicitudes.listar({ page: 1, pageSize: 1 });
+    const page = await solicitudes.listar({
+      page: 1,
+      pageSize: 1,
+      unidadSolicitanteId: unidadAId,
+    });
     expect(page.pagination).toEqual({ page: 1, pageSize: 1, totalItems: 2, totalPages: 2 });
     expect(page.items).toHaveLength(1);
     expect(page.items[0]).toMatchObject({
       solicitudId: solicitudBId,
-      unidadSolicitante: { unidadId: unidadBId, nombre: `${tag} unidad B` },
+      unidadSolicitante: { unidadId: unidadAId, nombre: `${tag} unidad A` },
       cantidadIncidencias: 1,
       version: expect.any(String),
     });
@@ -146,12 +146,12 @@ integration('Read models de Solicitud e Incidencia con SQL Server', () => {
   });
 
   it('lista Incidencias con estado/prioridad actuales, filtros y búsqueda parametrizada', async () => {
-    const page = await incidencias.listar({ page: 1, pageSize: 25, q: 'texto-ref' });
+    const page = await incidencias.listar({ page: 1, pageSize: 25, q: `${tag} texto-ref` });
     expect(page.pagination).toEqual({ page: 1, pageSize: 25, totalItems: 1, totalPages: 1 });
     expect(page.items[0]).toMatchObject({
       incidenciaId: incidenciaAId,
       bienTecnologicoId: bienId,
-      referenciaOriginalBien: 'referencia texto-ref',
+      referenciaOriginalBien: `referencia ${tag} texto-ref`,
       estadoActual: 'EN_ATENCION',
       secuenciaEstadoActual: 2,
       prioridadActual: 'CRITICA',
@@ -197,7 +197,7 @@ integration('Read models de Solicitud e Incidencia con SQL Server', () => {
     const detail = await incidencias.obtenerPorId(incidenciaAId);
     expect(detail).toMatchObject({
       incidenciaId: incidenciaAId,
-      referenciaOriginalBien: 'referencia texto-ref',
+      referenciaOriginalBien: `referencia ${tag} texto-ref`,
       estadoActual: 'EN_ATENCION',
       secuenciaEstadoActual: 2,
       prioridadActual: 'CRITICA',
