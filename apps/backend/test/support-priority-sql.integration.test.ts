@@ -20,6 +20,7 @@ const migrationIds = [
   '000430_create_cfg_politica_prioridad_incidencia.sql',
   '000440_create_cfg_regla_politica_prioridad.sql',
   '000450_create_sop_determinacion_prioridad_incidencia.sql',
+  '000480_create_sop_seq_codigo_incidencia.sql',
 ] as const;
 type Row = Record<string, unknown>;
 function config(): sql.config {
@@ -103,7 +104,7 @@ integration('persistencia SQL de Soporte y Prioridad', () => {
     const r = await pool
       .request()
       .query(
-        "SELECT migration_id,checksum_sha256 FROM dbo.schema_migration WHERE migration_id >= '000380' AND migration_id <= '000450_create_sop_determinacion_prioridad_incidencia.sql' ORDER BY migration_id; SELECT s.name schema_name,t.name table_name FROM sys.schemas s INNER JOIN sys.tables t ON t.schema_id=s.schema_id WHERE (s.name='sop' AND t.name IN ('solicitud_soporte','clasificacion_incidencia','incidencia','cambio_estado_incidencia','determinacion_prioridad_incidencia')) OR (s.name='cfg' AND t.name IN ('politica_prioridad_incidencia','regla_politica_prioridad')); SELECT COUNT(*) total FROM sys.triggers tr INNER JOIN sys.tables t ON t.object_id=tr.parent_id INNER JOIN sys.schemas s ON s.schema_id=t.schema_id WHERE s.name IN ('sop','cfg'); SELECT COUNT(*) total FROM sys.foreign_keys WHERE delete_referential_action<>0 OR update_referential_action<>0 AND parent_object_id IN (SELECT t.object_id FROM sys.tables t INNER JOIN sys.schemas s ON s.schema_id=t.schema_id WHERE s.name IN ('sop','cfg'));",
+        "SELECT migration_id,checksum_sha256 FROM dbo.schema_migration WHERE migration_id IN ('000380_create_support_priority_schemas.sql','000390_create_sop_solicitud_soporte.sql','000400_create_sop_clasificacion_incidencia.sql','000410_create_sop_incidencia.sql','000420_create_sop_cambio_estado_incidencia.sql','000430_create_cfg_politica_prioridad_incidencia.sql','000440_create_cfg_regla_politica_prioridad.sql','000450_create_sop_determinacion_prioridad_incidencia.sql','000480_create_sop_seq_codigo_incidencia.sql') ORDER BY migration_id; SELECT s.name schema_name,t.name table_name FROM sys.schemas s INNER JOIN sys.tables t ON t.schema_id=s.schema_id WHERE (s.name='sop' AND t.name IN ('solicitud_soporte','clasificacion_incidencia','incidencia','cambio_estado_incidencia','determinacion_prioridad_incidencia')) OR (s.name='cfg' AND t.name IN ('politica_prioridad_incidencia','regla_politica_prioridad')); SELECT COUNT(*) total FROM sys.triggers tr INNER JOIN sys.tables t ON t.object_id=tr.parent_id INNER JOIN sys.schemas s ON s.schema_id=t.schema_id WHERE s.name IN ('sop','cfg'); SELECT COUNT(*) total FROM sys.foreign_keys WHERE delete_referential_action<>0 OR update_referential_action<>0 AND parent_object_id IN (SELECT t.object_id FROM sys.tables t INNER JOIN sys.schemas s ON s.schema_id=t.schema_id WHERE s.name IN ('sop','cfg')); SELECT CAST(t.name AS VARCHAR(20)) AS tipo,increment,is_cycling AS ciclo FROM sys.sequences s INNER JOIN sys.types t ON t.user_type_id=s.user_type_id WHERE SCHEMA_NAME(s.schema_id)='sop' AND s.name='seq_codigo_incidencia';",
       );
     const recordsets = r.recordsets as unknown as Row[][];
     expect(recordsets[0]!.map((x) => x.migration_id)).toEqual(migrationIds);
@@ -118,6 +119,7 @@ integration('persistencia SQL de Soporte y Prioridad', () => {
     expect(recordsets[1]).toHaveLength(7);
     expect(recordsets[2]![0]!.total).toBe(0);
     expect(recordsets[3]![0]!.total).toBe(0);
+    expect(recordsets[4]).toEqual([{ tipo: 'bigint', increment: '1', ciclo: false }]);
   });
   it('aplica cadenas, determinaciones, reglas y politica activa unica', async () => {
     await pool

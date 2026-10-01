@@ -14,6 +14,7 @@ function services(overrides: Record<string, unknown> = {}) {
     bloquearSolicitud: vi.fn().mockResolvedValue([{ solicitudId: 4, unidadId: 9 }]),
     clasificacionBloqueada: vi.fn().mockResolvedValue([{ clasificacionId: 3, estado: 'ACTIVO' }]),
     bienExiste: vi.fn().mockResolvedValue([{ bienId: 7 }]),
+    obtenerSiguienteCodigoIncidencia: vi.fn().mockResolvedValue([{ correlativo: 1 }]),
     insertarIncidencia: vi.fn().mockResolvedValue([{ incidenciaId: 11, rowVersion: version }]),
     insertarEstado: vi
       .fn()
@@ -63,7 +64,6 @@ function services(overrides: Record<string, unknown> = {}) {
 }
 const create = {
   solicitudSoporteId: 4,
-  codigoAsignado: 'INC-EXTERNO-1',
   clasificacionIncidenciaId: 3,
   problema: ' Equipo sin servicio ',
   impacto: 'ALTO' as const,
@@ -74,11 +74,14 @@ describe('Incidencia interna y determinacion calculada', () => {
   it('el wrapper standalone abre una transaccion y delega en la primitiva', async () => {
     const { service } = services();
     transaction.mockClear();
-    const primitive = vi
-      .spyOn(service, 'crearIncidenciaEnTransaccion')
-      .mockResolvedValue({ incidenciaId: 11, version: 'AQEBAQEBAQE' });
-    await expect(service.crearIncidenciaConCodigoAsignado(create)).resolves.toEqual({
+    const primitive = vi.spyOn(service, 'crearIncidenciaEnTransaccion').mockResolvedValue({
       incidenciaId: 11,
+      codigo: 'INC-0000000001',
+      version: 'AQEBAQEBAQE',
+    });
+    await expect(service.crearIncidencia(create)).resolves.toEqual({
+      incidenciaId: 11,
+      codigo: 'INC-0000000001',
       version: 'AQEBAQEBAQE',
     });
     expect(transaction).toHaveBeenCalledTimes(1);
@@ -94,7 +97,7 @@ describe('Incidencia interna y determinacion calculada', () => {
     expect(repository.bloquearSolicitud).toHaveBeenCalledWith(runner, create.solicitudSoporteId);
     expect(repository.insertarIncidencia).toHaveBeenCalledWith(
       runner,
-      expect.objectContaining({ codigo: create.codigoAsignado }),
+      expect.objectContaining({ codigo: 'INC-0000000001' }),
     );
     expect(repository.insertarEstado).toHaveBeenCalledWith(runner, expect.any(Object));
     expect(repository.insertarDeterminacion).toHaveBeenCalledWith(runner, expect.any(Object));
@@ -102,8 +105,9 @@ describe('Incidencia interna y determinacion calculada', () => {
 
   it('crea Incidencia, estado REGISTRADA y CALCULADA inicial en la misma transaccion', async () => {
     const { repository, prioridad, service } = services();
-    await expect(service.crearIncidenciaConCodigoAsignado(create)).resolves.toEqual({
+    await expect(service.crearIncidencia(create)).resolves.toEqual({
       incidenciaId: 11,
+      codigo: 'INC-0000000001',
       version: 'AQEBAQEBAQE',
     });
     expect(repository.insertarEstado).toHaveBeenCalledWith(
@@ -134,7 +138,7 @@ describe('Incidencia interna y determinacion calculada', () => {
           .mockRejectedValue({ code: 'PRIORIDAD_POLITICA_ACTIVA_REQUERIDA', status: 422 }),
       } as never,
     );
-    await expect(failing.crearIncidenciaConCodigoAsignado(create)).rejects.toMatchObject({
+    await expect(failing.crearIncidencia(create)).rejects.toMatchObject({
       code: 'PRIORIDAD_POLITICA_ACTIVA_REQUERIDA',
     });
     expect(service).toBeDefined();
@@ -143,12 +147,12 @@ describe('Incidencia interna y determinacion calculada', () => {
     await expect(
       services({
         clasificacionBloqueada: vi.fn().mockResolvedValue([{ estado: 'INACTIVO' }]),
-      }).service.crearIncidenciaConCodigoAsignado(create),
+      }).service.crearIncidencia(create),
     ).rejects.toMatchObject({ code: 'SOPORTE_CLASIFICACION_INACTIVA' });
     await expect(
       services({
         insertarIncidencia: vi.fn().mockRejectedValue({ number: 2627 }),
-      }).service.crearIncidenciaConCodigoAsignado(create),
+      }).service.crearIncidencia(create),
     ).rejects.toMatchObject({ code: 'SOPORTE_INCIDENCIA_CODIGO_DUPLICADO', status: 409 });
   });
   it('hereda la criticidad mas cercana y evita ciclos', async () => {
@@ -160,14 +164,14 @@ describe('Incidencia interna y determinacion calculada', () => {
           { unidadId: 8, unidadPadreId: null, criticidadConfigurada: 'ALTA' },
         ]),
     });
-    await inherited.service.crearIncidenciaConCodigoAsignado(create);
+    await inherited.service.crearIncidencia(create);
     expect(inherited.prioridad.resolverCalculada).toHaveBeenCalledWith({}, 'ALTA', 'ALTO', 'ALTA');
     const cyclic = services({
       unidadCriticidad: vi
         .fn()
         .mockResolvedValue([{ unidadId: 9, unidadPadreId: 9, criticidadConfigurada: null }]),
     });
-    await expect(cyclic.service.crearIncidenciaConCodigoAsignado(create)).rejects.toMatchObject({
+    await expect(cyclic.service.crearIncidencia(create)).rejects.toMatchObject({
       code: 'SOPORTE_UNIDAD_CICLICA',
     });
   });

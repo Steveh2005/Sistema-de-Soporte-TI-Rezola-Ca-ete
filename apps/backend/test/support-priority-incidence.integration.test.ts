@@ -82,10 +82,13 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     return policy;
   }
   async function limpiarTrabajo() {
-    await pool.request().input('tag', sql.VarChar(100), `${tag}%`).query(`
-      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo LIKE @tag;
-      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo LIKE @tag;
-      DELETE FROM sop.incidencia WHERE codigo LIKE @tag;
+    await pool
+      .request()
+      .input('solicitud', sql.Int, solicitudId)
+      .input('tag', sql.VarChar(100), `${tag}%`).query(`
+      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.solicitud_soporte_id=@solicitud;
+      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.solicitud_soporte_id=@solicitud;
+      DELETE FROM sop.incidencia WHERE solicitud_soporte_id=@solicitud;
       DELETE r FROM cfg.regla_politica_prioridad r INNER JOIN cfg.politica_prioridad_incidencia p ON p.politica_prioridad_incidencia_id=r.politica_prioridad_incidencia_id WHERE p.codigo_version LIKE @tag;
       DELETE FROM cfg.politica_prioridad_incidencia WHERE codigo_version LIKE @tag;
     `);
@@ -148,9 +151,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
 
   it('persiste alta completa con snapshot exacto y lecturas derivadas', async () => {
     await completeAndActivate('A');
-    const created = await incidencias.crearIncidenciaConCodigoAsignado({
+    const created = await incidencias.crearIncidencia({
       solicitudSoporteId: solicitudId,
-      codigoAsignado: `${tag}_OK`,
       clasificacionIncidenciaId: clasificacionActivaId,
       problema: 'Problema',
       impacto: 'MEDIO',
@@ -162,7 +164,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
       SELECT secuencia,tipo,criticidad_snapshot AS criticidad,impacto_snapshot AS impacto,severidad_snapshot AS severidad,prioridad_snapshot AS prioridad,regla_politica_prioridad_id AS reglaId,motivo_ajuste AS motivo FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@id;
     `);
     const sets = rows.recordsets as Array<Array<Record<string, unknown>>>;
-    expect(sets[0]).toHaveLength(1);
+    expect(sets[0]).toEqual([{ codigo: created.codigo }]);
+    expect(created.codigo).toMatch(/^INC-\d{10,}$/);
     expect(sets[1]).toEqual([
       expect.objectContaining({ secuencia: 1, anterior: null, nuevo: 'REGISTRADA' }),
     ]);
@@ -185,18 +188,17 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
   it('revierte alta sin Politica y rechaza Clasificacion INACTIVA', async () => {
     await pool
       .request()
-      .input('code', sql.VarChar(100), `${tag}_OK`)
+      .input('solicitud', sql.Int, solicitudId)
       .input('policy', sql.VarChar(100), `${tag}%`).query(`
-      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@code;
-      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@code;
-      DELETE FROM sop.incidencia WHERE codigo=@code;
+      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.solicitud_soporte_id=@solicitud;
+      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.solicitud_soporte_id=@solicitud;
+      DELETE FROM sop.incidencia WHERE solicitud_soporte_id=@solicitud;
       DELETE r FROM cfg.regla_politica_prioridad r INNER JOIN cfg.politica_prioridad_incidencia p ON p.politica_prioridad_incidencia_id=r.politica_prioridad_incidencia_id WHERE p.codigo_version LIKE @policy;
       DELETE FROM cfg.politica_prioridad_incidencia WHERE codigo_version LIKE @policy;
     `);
     await expect(
-      incidencias.crearIncidenciaConCodigoAsignado({
+      incidencias.crearIncidencia({
         solicitudSoporteId: solicitudId,
-        codigoAsignado: `${tag}_NOPOL`,
         clasificacionIncidenciaId: clasificacionActivaId,
         problema: 'Problema',
         impacto: 'BAJO',
@@ -205,13 +207,12 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     ).rejects.toMatchObject({ code: 'PRIORIDAD_POLITICA_ACTIVA_REQUERIDA' });
     const count = await pool
       .request()
-      .input('code', sql.VarChar(100), `${tag}_NOPOL`)
-      .query('SELECT COUNT(*) AS total FROM sop.incidencia WHERE codigo=@code;');
+      .input('solicitud', sql.Int, solicitudId)
+      .query('SELECT COUNT(*) AS total FROM sop.incidencia WHERE solicitud_soporte_id=@solicitud;');
     expect(Number(count.recordset[0]!.total)).toBe(0);
     await expect(
-      incidencias.crearIncidenciaConCodigoAsignado({
+      incidencias.crearIncidencia({
         solicitudSoporteId: solicitudId,
-        codigoAsignado: `${tag}_INACTIVA`,
         clasificacionIncidenciaId: clasificacionInactivaId,
         problema: 'Problema',
         impacto: 'BAJO',
@@ -220,7 +221,7 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     ).rejects.toMatchObject({ code: 'SOPORTE_CLASIFICACION_INACTIVA' });
   });
 
-  it('serializa estado y codigo duplicado sin hijos parciales', async () => {
+  it('serializa estados y asigna codigos unicos sin hijos parciales', async () => {
     await completeAndActivate('RACE');
     const base = {
       solicitudSoporteId: solicitudId,
@@ -229,9 +230,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
       impacto: 'BAJO' as const,
       severidad: 'BAJA' as const,
     };
-    const created = await incidencias.crearIncidenciaConCodigoAsignado({
+    const created = await incidencias.crearIncidencia({
       ...base,
-      codigoAsignado: `${tag}_STATE`,
     });
     const states = await Promise.allSettled([
       incidencias.cambiarEstado(created.incidenciaId, 'EN_ATENCION', null, null, 1),
@@ -241,23 +241,34 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     expect(states.find((result) => result.status === 'rejected')).toMatchObject({
       reason: { code: 'SOPORTE_ESTADO_CONFLICTO' },
     });
-    const duplicateCode = `${tag}_DUP`;
-    const duplicates = await Promise.allSettled([
-      incidencias.crearIncidenciaConCodigoAsignado({ ...base, codigoAsignado: duplicateCode }),
-      incidencias.crearIncidenciaConCodigoAsignado({ ...base, codigoAsignado: duplicateCode }),
-    ]);
-    expect(duplicates.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-    expect(duplicates.find((result) => result.status === 'rejected')).toMatchObject({
-      reason: { code: 'SOPORTE_INCIDENCIA_CODIGO_DUPLICADO' },
-    });
+    const duplicates = await Promise.allSettled(
+      Array.from({ length: 5 }, () => incidencias.crearIncidencia({ ...base })),
+    );
+    const createdDuplicates = duplicates.filter(
+      (
+        result,
+      ): result is PromiseFulfilledResult<{
+        incidenciaId: number;
+        codigo: string;
+        version: string;
+      }> => result.status === 'fulfilled',
+    );
+    expect(createdDuplicates).toHaveLength(5);
+    expect(new Set(createdDuplicates.map((result) => result.value.codigo)).size).toBe(5);
+    for (const duplicate of createdDuplicates)
+      expect(duplicate.value.codigo).toMatch(/^INC-\d{10,}$/);
     const rows = await pool
       .request()
-      .input('state', sql.VarChar(100), `${tag}_STATE`)
-      .input('duplicate', sql.VarChar(100), duplicateCode).query(`
-      SELECT secuencia,estado_nuevo AS estado FROM sop.cambio_estado_incidencia WHERE incidencia_id=(SELECT incidencia_id FROM sop.incidencia WHERE codigo=@state) ORDER BY secuencia;
-      SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE codigo=@duplicate;
-      SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@duplicate;
-      SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@duplicate;
+      .input('stateId', sql.Int, created.incidenciaId)
+      .input('firstId', sql.Int, createdDuplicates[0]!.value.incidenciaId)
+      .input('secondId', sql.Int, createdDuplicates[1]!.value.incidenciaId)
+      .input('thirdId', sql.Int, createdDuplicates[2]!.value.incidenciaId)
+      .input('fourthId', sql.Int, createdDuplicates[3]!.value.incidenciaId)
+      .input('fifthId', sql.Int, createdDuplicates[4]!.value.incidenciaId).query(`
+      SELECT secuencia,estado_nuevo AS estado FROM sop.cambio_estado_incidencia WHERE incidencia_id=@stateId ORDER BY secuencia;
+      SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE incidencia_id IN (@firstId,@secondId,@thirdId,@fourthId,@fifthId);
+      SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia WHERE incidencia_id IN (@firstId,@secondId,@thirdId,@fourthId,@fifthId);
+      SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id IN (@firstId,@secondId,@thirdId,@fourthId,@fifthId);
     `);
     const sets = rows.recordsets as Array<
       Array<{
@@ -272,9 +283,9 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
       { secuencia: 1, estado: 'REGISTRADA' },
       { secuencia: 2, estado: 'EN_ATENCION' },
     ]);
-    expect(sets[1]![0]!.incidencias).toBe(1);
-    expect(sets[2]![0]!.estados).toBe(1);
-    expect(sets[3]![0]!.prioridades).toBe(1);
+    expect(sets[1]![0]!.incidencias).toBe(5);
+    expect(sets[2]![0]!.estados).toBe(5);
+    expect(sets[3]![0]!.prioridades).toBe(5);
   }, 60_000);
 
   it('deriva criticidad propia, heredada, de ancestro y NORMAL en SQL', async () => {
@@ -307,9 +318,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
         UPDATE org.unidad_organizacional SET criticidad_configurada=@parent WHERE unidad_organizacional_id=@padre;
         UPDATE org.unidad_organizacional SET criticidad_configurada=@root WHERE unidad_organizacional_id=@raiz;
       `);
-      const created = await incidencias.crearIncidenciaConCodigoAsignado({
+      const created = await incidencias.crearIncidencia({
         solicitudSoporteId: solicitudId,
-        codigoAsignado: `${tag}_CRIT_${index}`,
         clasificacionIncidenciaId: clasificacionActivaId,
         problema: 'Problema',
         impacto: 'BAJO',
@@ -333,9 +343,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
       impacto: 'BAJO' as const,
       severidad: 'BAJA' as const,
     };
-    const closed = await incidencias.crearIncidenciaConCodigoAsignado({
+    const closed = await incidencias.crearIncidencia({
       ...base,
-      codigoAsignado: `${tag}_CLOSED`,
     });
     const before = await pool
       .request()
@@ -371,9 +380,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
       'CERRADA',
     ]);
     expect(prioritySets[1]![0]).toEqual(before.recordset[0]);
-    const annulled = await incidencias.crearIncidenciaConCodigoAsignado({
+    const annulled = await incidencias.crearIncidencia({
       ...base,
-      codigoAsignado: `${tag}_ANNULLED`,
     });
     for (const motivo of [null, '', '   '])
       await expect(
@@ -398,16 +406,15 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
   it('actualiza impacto y severidad con CALCULADA, preserva no-op y rechaza terminales', async () => {
     await limpiarTrabajo();
     await completeAndActivate('F1');
-    const create = async (suffix: string) =>
-      incidencias.crearIncidenciaConCodigoAsignado({
+    const create = async () =>
+      incidencias.crearIncidencia({
         solicitudSoporteId: solicitudId,
-        codigoAsignado: `${tag}_${suffix}`,
         clasificacionIncidenciaId: clasificacionActivaId,
         problema: 'Problema',
         impacto: 'BAJO',
         severidad: 'BAJA',
       });
-    const actualizada = await create('F1_UPDATE');
+    const actualizada = await create();
     const versionInicial = actualizada.version;
     const impactoCambiado = await incidencias.actualizarImpactoSeveridad(actualizada.incidenciaId, {
       impacto: 'MEDIO',
@@ -467,11 +474,11 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
       }),
     ).rejects.toMatchObject({ code: 'SOPORTE_INCIDENCIA_VERSION_CONFLICTO', status: 409 });
 
-    const cerrada = await create('F1_CLOSED');
+    const cerrada = await create();
     await incidencias.cambiarEstado(cerrada.incidenciaId, 'EN_ATENCION', null, null, 1);
     await incidencias.cambiarEstado(cerrada.incidenciaId, 'RESUELTA', null, null, 2);
     await incidencias.cambiarEstado(cerrada.incidenciaId, 'CERRADA', null, null, 3);
-    const anulada = await create('F1_ANNULLED');
+    const anulada = await create();
     await incidencias.cambiarEstado(anulada.incidenciaId, 'ANULADA', 'motivo', null, 1);
     for (const terminal of [cerrada, anulada]) {
       const before = await pool.request().input('id', sql.Int, terminal.incidenciaId).query(`
@@ -514,9 +521,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     await limpiarTrabajo();
     await completeAndActivate('F3');
     const referencia = 'PC de Farmacia, junto a impresora';
-    const creada = await incidencias.crearIncidenciaConCodigoAsignado({
+    const creada = await incidencias.crearIncidencia({
       solicitudSoporteId: solicitudId,
-      codigoAsignado: `${tag}_F3`,
       clasificacionIncidenciaId: clasificacionActivaId,
       referenciaOriginalBien: referencia,
       problema: 'Problema',
@@ -579,9 +585,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     expect(final[1]![0]!.total).toBe(1);
     expect(final[2]![0]!.total).toBe(1);
 
-    const cerrada = await incidencias.crearIncidenciaConCodigoAsignado({
+    const cerrada = await incidencias.crearIncidencia({
       solicitudSoporteId: solicitudId,
-      codigoAsignado: `${tag}_F3_CERRADA`,
       clasificacionIncidenciaId: clasificacionActivaId,
       referenciaOriginalBien: referencia,
       problema: 'Problema',
@@ -609,9 +614,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     ).rejects.toMatchObject({ code: 'SOPORTE_INCIDENCIA_VERSION_CONFLICTO', status: 409 });
     expect(await snapshot(cerrada.incidenciaId)).toEqual(antesCerrada);
 
-    const anulada = await incidencias.crearIncidenciaConCodigoAsignado({
+    const anulada = await incidencias.crearIncidencia({
       solicitudSoporteId: solicitudId,
-      codigoAsignado: `${tag}_F3_ANULADA`,
       clasificacionIncidenciaId: clasificacionActivaId,
       bienTecnologicoId: bienAId,
       referenciaOriginalBien: referencia,
@@ -646,9 +650,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     await limpiarTrabajo();
     await completeAndActivate('F3_CONCURRENCIA');
     const referencia = 'Equipo pendiente de identificar';
-    const creada = await incidencias.crearIncidenciaConCodigoAsignado({
+    const creada = await incidencias.crearIncidencia({
       solicitudSoporteId: solicitudId,
-      codigoAsignado: `${tag}_F3_CONCURRENCIA`,
       clasificacionIncidenciaId: clasificacionActivaId,
       referenciaOriginalBien: referencia,
       problema: 'Problema',
@@ -694,9 +697,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
   it('revierte el cambio de impacto y severidad si falta Politica o Regla activa', async () => {
     await limpiarTrabajo();
     const politica = await completeAndActivate('F1_ROLLBACK');
-    const created = await incidencias.crearIncidenciaConCodigoAsignado({
+    const created = await incidencias.crearIncidencia({
       solicitudSoporteId: solicitudId,
-      codigoAsignado: `${tag}_F1_ROLLBACK`,
       clasificacionIncidenciaId: clasificacionActivaId,
       problema: 'Problema',
       impacto: 'BAJO',
@@ -760,9 +762,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
   it('serializa cambios concurrentes de impacto y severidad con el mismo ROWVERSION', async () => {
     await limpiarTrabajo();
     await completeAndActivate('F1_CONCURRENCIA');
-    const created = await incidencias.crearIncidenciaConCodigoAsignado({
+    const created = await incidencias.crearIncidencia({
       solicitudSoporteId: solicitudId,
-      codigoAsignado: `${tag}_F1_CONCURRENCIA`,
       clasificacionIncidenciaId: clasificacionActivaId,
       problema: 'Problema',
       impacto: 'BAJO',
@@ -845,9 +846,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
         UPDATE org.unidad_organizacional SET criticidad_configurada='ALTA' WHERE unidad_organizacional_id=@padre;
         UPDATE org.unidad_organizacional SET criticidad_configurada='NORMAL' WHERE unidad_organizacional_id=@raiz;
       `);
-    const created = await incidencias.crearIncidenciaConCodigoAsignado({
+    const created = await incidencias.crearIncidencia({
       solicitudSoporteId: solicitudId,
-      codigoAsignado: `${tag}_F4`,
       clasificacionIncidenciaId: clasificacionActivaId,
       problema: 'Problema',
       impacto: 'MEDIO',
@@ -937,9 +937,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     expect(sets[2]![0]!.total).toBe(1);
 
     const terminal = async (suffix: string, final: 'CERRADA' | 'ANULADA') => {
-      const incident = await incidencias.crearIncidenciaConCodigoAsignado({
+      const incident = await incidencias.crearIncidencia({
         solicitudSoporteId: solicitudId,
-        codigoAsignado: `${tag}_F4_${suffix}`,
         clasificacionIncidenciaId: clasificacionActivaId,
         problema: 'Problema',
         impacto: 'BAJO',
@@ -982,9 +981,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
   it('serializa ajustes manuales concurrentes por secuencia de prioridad', async () => {
     await limpiarTrabajo();
     await completeAndActivate('F4_CONCURRENCIA');
-    const created = await incidencias.crearIncidenciaConCodigoAsignado({
+    const created = await incidencias.crearIncidencia({
       solicitudSoporteId: solicitudId,
-      codigoAsignado: `${tag}_F4_CONCURRENCIA`,
       clasificacionIncidenciaId: clasificacionActivaId,
       problema: 'Problema',
       impacto: 'BAJO',
@@ -1027,9 +1025,8 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
   it('permite AJUSTE_MANUAL sin Politica ACTIVA ni Regla activa', async () => {
     await limpiarTrabajo();
     const politica = await completeAndActivate('F4_SIN_POLITICA');
-    const created = await incidencias.crearIncidenciaConCodigoAsignado({
+    const created = await incidencias.crearIncidencia({
       solicitudSoporteId: solicitudId,
-      codigoAsignado: `${tag}_F4_SIN_POLITICA`,
       clasificacionIncidenciaId: clasificacionActivaId,
       problema: 'Problema',
       impacto: 'BAJO',
@@ -1074,10 +1071,13 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
   }, 60_000);
 
   it('serializa alta de Incidencia contra inactivacion de Clasificacion', async () => {
-    await pool.request().input('tag', sql.VarChar(100), `${tag}%`).query(`
-      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo LIKE @tag;
-      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo LIKE @tag;
-      DELETE FROM sop.incidencia WHERE codigo LIKE @tag;
+    await pool
+      .request()
+      .input('tag', sql.VarChar(100), `${tag}%`)
+      .input('solicitud', sql.Int, solicitudId).query(`
+      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.solicitud_soporte_id=@solicitud;
+      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.solicitud_soporte_id=@solicitud;
+      DELETE FROM sop.incidencia WHERE solicitud_soporte_id=@solicitud;
       DELETE r FROM cfg.regla_politica_prioridad r INNER JOIN cfg.politica_prioridad_incidencia p ON p.politica_prioridad_incidencia_id=r.politica_prioridad_incidencia_id WHERE p.codigo_version LIKE @tag;
       DELETE FROM cfg.politica_prioridad_incidencia WHERE codigo_version LIKE @tag;
     `);
@@ -1110,11 +1110,9 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     ]);
     expect(precondicionSets[1]![0]!.reglas).toBe(27);
     const clase = await clasificaciones.crear({ codigo: `${tag}_RACE`, nombre: 'Carrera' });
-    const codigo = `${tag}_RACE_INC`;
     const results = await Promise.allSettled([
-      incidencias.crearIncidenciaConCodigoAsignado({
+      incidencias.crearIncidencia({
         solicitudSoporteId: solicitudId,
-        codigoAsignado: codigo,
         clasificacionIncidenciaId: clase.clasificacionIncidenciaId,
         problema: 'Problema',
         impacto: 'BAJO',
@@ -1131,9 +1129,9 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     const observed = await pool
       .request()
       .input('class', sql.Int, clase.clasificacionIncidenciaId)
-      .input('code', sql.VarChar(100), codigo)
+      .input('solicitud', sql.Int, solicitudId)
       .query(
-        `SELECT estado FROM sop.clasificacion_incidencia WHERE clasificacion_incidencia_id=@class; SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE codigo=@code; SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@code; SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@code;`,
+        `SELECT estado FROM sop.clasificacion_incidencia WHERE clasificacion_incidencia_id=@class; SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE solicitud_soporte_id=@solicitud AND clasificacion_incidencia_id=@class; SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.solicitud_soporte_id=@solicitud AND i.clasificacion_incidencia_id=@class; SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.solicitud_soporte_id=@solicitud AND i.clasificacion_incidencia_id=@class;`,
       );
     const sets = observed.recordsets as unknown as Array<
       Array<{ estado?: string; incidencias?: number; estados?: number; prioridades?: number }>
@@ -1150,10 +1148,13 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
   }, 60_000);
 
   it('serializa CALCULADA contra activacion de Politica sin snapshots cruzados', async () => {
-    await pool.request().input('tag', sql.VarChar(100), `${tag}%`).query(`
-      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo LIKE @tag;
-      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo LIKE @tag;
-      DELETE FROM sop.incidencia WHERE codigo LIKE @tag;
+    await pool
+      .request()
+      .input('tag', sql.VarChar(100), `${tag}%`)
+      .input('solicitud', sql.Int, solicitudId).query(`
+      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.solicitud_soporte_id=@solicitud;
+      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.solicitud_soporte_id=@solicitud;
+      DELETE FROM sop.incidencia WHERE solicitud_soporte_id=@solicitud;
       DELETE r FROM cfg.regla_politica_prioridad r INNER JOIN cfg.politica_prioridad_incidencia p ON p.politica_prioridad_incidencia_id=r.politica_prioridad_incidencia_id WHERE p.codigo_version LIKE @tag;
       DELETE FROM cfg.politica_prioridad_incidencia WHERE codigo_version LIKE @tag;
     `);
@@ -1216,11 +1217,9 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     expect(precondicionSets[3]![0]!.reglas).toBe(27);
     expect(precondicionSets[4]![0]!.enPasado).toBe(1);
 
-    const codigo = `${tag}_CALC_ACT_INC`;
     const results = await Promise.allSettled([
-      incidencias.crearIncidenciaConCodigoAsignado({
+      incidencias.crearIncidencia({
         solicitudSoporteId: solicitudId,
-        codigoAsignado: codigo,
         clasificacionIncidenciaId: clasificacionActivaId,
         problema: 'Problema',
         impacto: 'BAJO',
@@ -1230,12 +1229,17 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     ]);
     expect(results[0]).toMatchObject({ status: 'fulfilled' });
     expect(results[1]).toMatchObject({ status: 'fulfilled' });
+    const created = results[0] as PromiseFulfilledResult<{
+      incidenciaId: number;
+      codigo: string;
+      version: string;
+    }>;
 
     const observed = await pool
       .request()
       .input('a', sql.Int, politicaA.politicaId)
       .input('b', sql.Int, politicaB.politicaId)
-      .input('codigo', sql.VarChar(100), codigo).query(`
+      .input('incidencia', sql.Int, created.value.incidenciaId).query(`
         SELECT d.determinacion_prioridad_incidencia_id AS determinacionId,d.secuencia,d.tipo,
           d.criticidad_snapshot AS criticidadSnapshot,d.impacto_snapshot AS impactoSnapshot,d.severidad_snapshot AS severidadSnapshot,d.prioridad_snapshot AS prioridadSnapshot,
           r.regla_politica_prioridad_id AS reglaId,r.politica_prioridad_incidencia_id AS politicaId,
@@ -1243,13 +1247,13 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
         FROM sop.determinacion_prioridad_incidencia d
         INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id
         INNER JOIN cfg.regla_politica_prioridad r ON r.regla_politica_prioridad_id=d.regla_politica_prioridad_id
-        WHERE i.codigo=@codigo;
+        WHERE i.incidencia_id=@incidencia;
         SELECT politica_prioridad_incidencia_id AS politicaId,estado,vigente_desde AS vigenteDesde,vigente_hasta AS vigenteHasta
         FROM cfg.politica_prioridad_incidencia WHERE politica_prioridad_incidencia_id IN (@a,@b) ORDER BY politica_prioridad_incidencia_id;
         SELECT COUNT(*) AS activas FROM cfg.politica_prioridad_incidencia WHERE estado='ACTIVA' AND vigente_hasta IS NULL;
-        SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE codigo=@codigo;
-        SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@codigo AND e.secuencia=1 AND e.estado_nuevo='REGISTRADA';
-        SELECT COUNT(*) AS determinaciones FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@codigo AND d.secuencia=1 AND d.tipo='CALCULADA';
+        SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE incidencia_id=@incidencia;
+        SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia WHERE incidencia_id=@incidencia AND secuencia=1 AND estado_nuevo='REGISTRADA';
+        SELECT COUNT(*) AS determinaciones FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@incidencia AND secuencia=1 AND tipo='CALCULADA';
       `);
     const sets = observed.recordsets as unknown as Array<Array<Record<string, unknown>>>;
     const determinacion = sets[0]![0]! as {
@@ -1300,11 +1304,9 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
   it('permite que el caller confirme la creacion completa en su propia transaccion', async () => {
     await limpiarTrabajo();
     await completeAndActivate('CALLER_COMMIT');
-    const codigo = `${tag}_CALLER_COMMIT`;
     const created = await database.transaction((runner) =>
       incidencias.crearIncidenciaEnTransaccion(runner, {
         solicitudSoporteId: solicitudId,
-        codigoAsignado: codigo,
         clasificacionIncidenciaId: clasificacionActivaId,
         problema: 'Problema',
         impacto: 'BAJO',
@@ -1327,28 +1329,25 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
   it('revierte completamente la primitive cuando el caller aborta su transaccion', async () => {
     await limpiarTrabajo();
     await completeAndActivate('CALLER_ROLLBACK');
-    const codigo = `${tag}_CALLER_ROLLBACK`;
+    let codigoConsumido: string | undefined;
     await expect(
       database.transaction(async (runner) => {
-        await incidencias.crearIncidenciaEnTransaccion(runner, {
+        const created = await incidencias.crearIncidenciaEnTransaccion(runner, {
           solicitudSoporteId: solicitudId,
-          codigoAsignado: codigo,
           clasificacionIncidenciaId: clasificacionActivaId,
           problema: 'Problema',
           impacto: 'BAJO',
           severidad: 'BAJA',
         });
+        codigoConsumido = created.codigo;
         throw new Error('rollback externo de prueba');
       }),
     ).rejects.toThrow('rollback externo de prueba');
-    const rows = await pool
-      .request()
-      .input('code', sql.VarChar(100), codigo)
-      .input('solicitud', sql.Int, solicitudId).query(`
+    const rows = await pool.request().input('solicitud', sql.Int, solicitudId).query(`
       SELECT COUNT(*) AS solicitudes FROM sop.solicitud_soporte WHERE solicitud_soporte_id=@solicitud;
-      SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE codigo=@code;
-      SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@code;
-      SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@code;
+      SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE solicitud_soporte_id=@solicitud;
+      SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.solicitud_soporte_id=@solicitud;
+      SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.solicitud_soporte_id=@solicitud;
     `);
     const sets = rows.recordsets as unknown as Array<
       Array<{ solicitudes?: number; incidencias?: number; estados?: number; prioridades?: number }>
@@ -1357,15 +1356,45 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
     expect(sets[1]![0]!.incidencias).toBe(0);
     expect(sets[2]![0]!.estados).toBe(0);
     expect(sets[3]![0]!.prioridades).toBe(0);
+    expect(codigoConsumido).toMatch(/^INC-\d{10,}$/);
+    const posterior = await incidencias.crearIncidencia({
+      solicitudSoporteId: solicitudId,
+      clasificacionIncidenciaId: clasificacionActivaId,
+      problema: 'Alta posterior al rollback',
+      impacto: 'BAJO',
+      severidad: 'BAJA',
+    });
+    expect(posterior.codigo).toMatch(/^INC-\d{10,}$/);
+    expect(Number(posterior.codigo.slice(4))).toBeGreaterThan(Number(codigoConsumido!.slice(4)));
+    const rollback = await pool
+      .request()
+      .input('consumido', sql.VarChar(50), codigoConsumido)
+      .input('posterior', sql.Int, posterior.incidenciaId).query(`
+        SELECT COUNT(*) AS consumidoPersistido FROM sop.incidencia WHERE codigo=@consumido;
+        SELECT COUNT(*) AS posteriorCompleta FROM sop.incidencia WHERE incidencia_id=@posterior;
+        SELECT COUNT(*) AS estadosPosteriores FROM sop.cambio_estado_incidencia WHERE incidencia_id=@posterior;
+        SELECT COUNT(*) AS prioridadesPosteriores FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id=@posterior;
+      `);
+    const rollbackSets = rollback.recordsets as Array<
+      Array<{
+        consumidoPersistido?: number;
+        posteriorCompleta?: number;
+        estadosPosteriores?: number;
+        prioridadesPosteriores?: number;
+      }>
+    >;
+    expect(rollbackSets[0]![0]!.consumidoPersistido).toBe(0);
+    expect(rollbackSets[1]![0]!.posteriorCompleta).toBe(1);
+    expect(rollbackSets[2]![0]!.estadosPosteriores).toBe(1);
+    expect(rollbackSets[3]![0]!.prioridadesPosteriores).toBe(1);
   }, 60_000);
 
   it('propaga el error funcional de Clasificacion inactiva dentro de la transaccion caller-owned', async () => {
-    const codigo = `${tag}_CALLER_INACTIVA`;
+    await limpiarTrabajo();
     await expect(
       database.transaction((runner) =>
         incidencias.crearIncidenciaEnTransaccion(runner, {
           solicitudSoporteId: solicitudId,
-          codigoAsignado: codigo,
           clasificacionIncidenciaId: clasificacionInactivaId,
           problema: 'Problema',
           impacto: 'BAJO',
@@ -1373,10 +1402,10 @@ integration('Incidencia, Estado y Prioridad calculada con SQL Server', () => {
         }),
       ),
     ).rejects.toMatchObject({ code: 'SOPORTE_CLASIFICACION_INACTIVA' });
-    const rows = await pool.request().input('code', sql.VarChar(100), codigo).query(`
-      SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE codigo=@code;
-      SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@code;
-      SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@code;
+    const rows = await pool.request().input('solicitud', sql.Int, solicitudId).query(`
+      SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE solicitud_soporte_id=@solicitud;
+      SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.solicitud_soporte_id=@solicitud;
+      SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.solicitud_soporte_id=@solicitud;
     `);
     const sets = rows.recordsets as unknown as Array<
       Array<{ incidencias?: number; estados?: number; prioridades?: number }>

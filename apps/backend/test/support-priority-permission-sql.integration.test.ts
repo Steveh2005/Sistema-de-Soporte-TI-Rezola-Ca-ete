@@ -9,6 +9,7 @@ const integration =
 const migrationIds = [
   '000460_seed_permisos_soporte_prioridad.sql',
   '000470_grant_support_priority_runtime_permissions.sql',
+  '000490_grant_sop_seq_codigo_incidencia_runtime.sql',
 ] as const;
 const migrationsDirectory = resolve(__dirname, '../../../database/migrations');
 const codes = [
@@ -78,7 +79,7 @@ integration('permisos y grants SQL de Soporte y Prioridad', () => {
   it('registra checksums y concede exactamente los grants runtime mínimos', async () => {
     const ledger = await migrator.request().query(`
       SELECT migration_id, checksum_sha256 FROM dbo.schema_migration
-      WHERE migration_id IN ('${migrationIds[0]}', '${migrationIds[1]}') ORDER BY migration_id;
+      WHERE migration_id IN ('${migrationIds[0]}', '${migrationIds[1]}', '${migrationIds[2]}') ORDER BY migration_id;
     `);
     expect(ledger.recordset.map((row) => row.migration_id)).toEqual(migrationIds);
     for (const row of ledger.recordset) {
@@ -117,7 +118,9 @@ integration('permisos y grants SQL de Soporte y Prioridad', () => {
         HAS_PERMS_BY_NAME('cfg.regla_politica_prioridad', 'OBJECT', 'SELECT') AS regla_select,
         HAS_PERMS_BY_NAME('cfg.regla_politica_prioridad', 'OBJECT', 'INSERT') AS regla_insert,
         HAS_PERMS_BY_NAME('cfg.regla_politica_prioridad', 'OBJECT', 'UPDATE') AS regla_update,
-        HAS_PERMS_BY_NAME('cfg.regla_politica_prioridad', 'OBJECT', 'DELETE') AS regla_delete;
+        HAS_PERMS_BY_NAME('cfg.regla_politica_prioridad', 'OBJECT', 'DELETE') AS regla_delete,
+        HAS_PERMS_BY_NAME('sop.seq_codigo_incidencia', 'OBJECT', 'UPDATE') AS secuencia_update,
+        HAS_PERMS_BY_NAME('sop.seq_codigo_incidencia', 'OBJECT', 'SELECT') AS secuencia_select;
     `);
     expect(permissions.recordset[0]).toEqual({
       solicitud_select: 1,
@@ -148,6 +151,11 @@ integration('permisos y grants SQL de Soporte y Prioridad', () => {
       regla_insert: 1,
       regla_update: 1,
       regla_delete: 0,
+      secuencia_update: 1,
+      secuencia_select: 0,
     });
+    await expect(
+      runtime.request().query('SELECT NEXT VALUE FOR sop.seq_codigo_incidencia AS correlativo;'),
+    ).resolves.toMatchObject({ recordset: [{ correlativo: expect.anything() }] });
   });
 });

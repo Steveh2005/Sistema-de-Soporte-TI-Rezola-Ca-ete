@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../../infrastructure/database/database.service';
-import { IncidenciaService, type CrearIncidenciaConCodigoAsignado } from './incidencia.service';
+import { IncidenciaService, type CrearIncidencia } from './incidencia.service';
 import { SoporteError } from '../domain/soporte.errors';
 import { decodeVersion, encodeVersion, textoRequerido } from '../domain/soporte.values';
 import {
@@ -17,7 +17,7 @@ export type RegistrarSolicitud = {
   personaSolicitanteId?: number | null;
   remitenteSnapshot?: string | null;
   observaciones?: string | null;
-  primeraIncidencia: Omit<CrearIncidenciaConCodigoAsignado, 'solicitudSoporteId'>;
+  primeraIncidencia: Omit<CrearIncidencia, 'solicitudSoporteId'>;
 };
 
 export type ActualizarUnidadSolicitud = {

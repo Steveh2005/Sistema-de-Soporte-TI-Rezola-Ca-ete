@@ -24,10 +24,8 @@ import {
   type IncidenciaFila,
 } from '../infrastructure/persistence/incidencia.repository';
 
-export type CrearIncidenciaConCodigoAsignado = {
+export type CrearIncidencia = {
   solicitudSoporteId: number;
-  /** Valor generado por un componente futuro; PEN-SOP-CODIGO-INCIDENCIA continúa abierto. */
-  codigoAsignado: string;
   clasificacionIncidenciaId: number;
   bienTecnologicoId?: number | null;
   referenciaOriginalBien?: string | null;
@@ -62,11 +60,11 @@ export class IncidenciaService {
     private readonly resolucionPrioridad: ResolucionPrioridadService,
   ) {}
 
-  crearIncidenciaConCodigoAsignado(input: CrearIncidenciaConCodigoAsignado) {
+  crearIncidencia(input: CrearIncidencia) {
     return this.database.transaction((runner) => this.crearIncidenciaEnTransaccion(runner, input));
   }
 
-  async crearIncidenciaEnTransaccion(runner: QueryRunner, input: CrearIncidenciaConCodigoAsignado) {
+  async crearIncidenciaEnTransaccion(runner: QueryRunner, input: CrearIncidencia) {
     const data = this.creacion(input);
     const solicitud = (await this.repository.bloquearSolicitud(runner, data.solicitudSoporteId))[0];
     if (!solicitud)
@@ -84,7 +82,8 @@ export class IncidenciaService {
     )
       throw this.error('SOPORTE_BIEN_NO_ENCONTRADO', 'El Bien no existe.', 404);
     try {
-      const inserted = (await this.repository.insertarIncidencia(runner, data))[0];
+      const codigo = await this.siguienteCodigo(runner);
+      const inserted = (await this.repository.insertarIncidencia(runner, { ...data, codigo }))[0];
       if (!inserted) throw new Error('No se obtuvo la Incidencia creada.');
       await this.repository.insertarEstado(runner, {
         incidenciaId: inserted.incidenciaId,
@@ -103,6 +102,7 @@ export class IncidenciaService {
       );
       return {
         incidenciaId: inserted.incidenciaId,
+        codigo,
         version: Buffer.from(inserted.rowVersion).toString('base64url'),
       };
     } catch (error) {
@@ -370,11 +370,10 @@ export class IncidenciaService {
   }
 
   private creacion(
-    input: CrearIncidenciaConCodigoAsignado,
-  ): Omit<IncidenciaFila, 'incidenciaId' | 'rowVersion'> {
+    input: CrearIncidencia,
+  ): Omit<IncidenciaFila, 'incidenciaId' | 'rowVersion' | 'codigo'> {
     return {
       solicitudSoporteId: input.solicitudSoporteId,
-      codigo: textoRequerido(input.codigoAsignado, 'El codigo asignado'),
       clasificacionIncidenciaId: input.clasificacionIncidenciaId,
       bienTecnologicoId: input.bienTecnologicoId ?? null,
       referenciaOriginalBien: input.referenciaOriginalBien ?? null,
@@ -383,6 +382,12 @@ export class IncidenciaService {
       severidad: this.severidad(input.severidad),
       observaciones: input.observaciones ?? null,
     };
+  }
+
+  private async siguienteCodigo(runner: QueryRunner) {
+    const next = (await this.repository.obtenerSiguienteCodigoIncidencia(runner))[0];
+    if (!next) throw new Error('No se obtuvo el correlativo de Incidencia.');
+    return `INC-${String(next.correlativo).padStart(10, '0')}`;
   }
   private async incidenciaBloqueada(runner: QueryRunner, id: number) {
     const row = (await this.repository.bloquearIncidencia(runner, id))[0];

@@ -18,7 +18,6 @@ const input: RegistrarSolicitud = {
   remitenteSnapshot: 'Operador',
   observaciones: null,
   primeraIncidencia: {
-    codigoAsignado: 'INC-ASIGNADO-1',
     clasificacionIncidenciaId: 8,
     problema: 'No inicia.',
     impacto: 'ALTO',
@@ -52,7 +51,6 @@ function service(overrides: Record<string, unknown> = {}) {
     crearIncidenciaEnTransaccion: vi
       .fn()
       .mockResolvedValue({ incidenciaId: 34, version: 'AQEBAQEBAQE' }),
-    crearIncidenciaConCodigoAsignado: vi.fn(),
     insertarNuevaDeterminacionCalculada: vi.fn().mockResolvedValue({}),
     ...overrides,
   };
@@ -88,9 +86,8 @@ describe('Registrar Solicitud con primera Incidencia', () => {
     );
     expect(incidencias.crearIncidenciaEnTransaccion).toHaveBeenCalledWith(
       runner,
-      expect.objectContaining({ solicitudSoporteId: 12, codigoAsignado: 'INC-ASIGNADO-1' }),
+      expect.objectContaining({ solicitudSoporteId: 12 }),
     );
-    expect(incidencias.crearIncidenciaConCodigoAsignado).not.toHaveBeenCalled();
   });
 
   it('propaga el error de Incidencia al caller de la transaccion exterior', async () => {

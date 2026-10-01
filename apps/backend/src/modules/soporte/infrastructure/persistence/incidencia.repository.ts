@@ -92,6 +92,11 @@ export class IncidenciaRepository {
       [id],
     ) as Promise<Array<{ bienId: number }>>;
   }
+  obtenerSiguienteCodigoIncidencia(runner: QueryRunner) {
+    return runner.query(
+      `SELECT NEXT VALUE FOR sop.seq_codigo_incidencia AS correlativo;`,
+    ) as Promise<Array<{ correlativo: bigint | number | string }>>;
+  }
   insertarIncidencia(
     runner: QueryRunner,
     data: Omit<IncidenciaFila, 'incidenciaId' | 'rowVersion'>,

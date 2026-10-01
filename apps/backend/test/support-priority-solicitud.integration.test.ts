@@ -40,9 +40,9 @@ integration('Registro atomico de Solicitud con primera Incidencia', () => {
 
   async function limpiarTrabajo() {
     await pool.request().input('tag', sql.VarChar(100), `${tag}%`).query(`
-      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo LIKE @tag;
-      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo LIKE @tag;
-      DELETE FROM sop.incidencia WHERE codigo LIKE @tag;
+      DELETE d FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id INNER JOIN sop.solicitud_soporte s ON s.solicitud_soporte_id=i.solicitud_soporte_id WHERE s.asunto LIKE @tag;
+      DELETE e FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id INNER JOIN sop.solicitud_soporte s ON s.solicitud_soporte_id=i.solicitud_soporte_id WHERE s.asunto LIKE @tag;
+      DELETE i FROM sop.incidencia i INNER JOIN sop.solicitud_soporte s ON s.solicitud_soporte_id=i.solicitud_soporte_id WHERE s.asunto LIKE @tag;
       DELETE r FROM cfg.regla_politica_prioridad r INNER JOIN cfg.politica_prioridad_incidencia p ON p.politica_prioridad_incidencia_id=r.politica_prioridad_incidencia_id WHERE p.codigo_version LIKE @tag;
       DELETE FROM cfg.politica_prioridad_incidencia WHERE codigo_version LIKE @tag;
       DELETE FROM sop.solicitud_soporte WHERE asunto LIKE @tag;
@@ -81,11 +81,7 @@ integration('Registro atomico de Solicitud con primera Incidencia', () => {
     return politica;
   }
 
-  function input(
-    suffix: string,
-    clasificacionIncidenciaId = clasificacionActivaId,
-    codigo?: string,
-  ) {
+  function input(suffix: string, clasificacionIncidenciaId = clasificacionActivaId) {
     return {
       referenciasExternas: `Mesa ${suffix}`,
       asunto: `${tag}_${suffix}`,
@@ -93,7 +89,6 @@ integration('Registro atomico de Solicitud con primera Incidencia', () => {
       unidadSolicitanteId: unidadId,
       remitenteSnapshot: 'Remitente de prueba',
       primeraIncidencia: {
-        codigoAsignado: codigo ?? `${tag}_INC_${suffix}`,
         clasificacionIncidenciaId,
         problema: 'Equipo sin servicio',
         impacto: 'MEDIO' as const,
@@ -186,7 +181,7 @@ integration('Registro atomico de Solicitud con primera Incidencia', () => {
     await expect(solicitudes.registrarSolicitud(request)).rejects.toMatchObject({
       code: 'SOPORTE_CLASIFICACION_INACTIVA',
     });
-    await expectRowsVacias(request.asunto, request.primeraIncidencia.codigoAsignado);
+    await expectRowsVacias(request.asunto);
   }, 60_000);
 
   it('revierte Solicitud completa cuando no existe Politica ACTIVA', async () => {
@@ -195,53 +190,52 @@ integration('Registro atomico de Solicitud con primera Incidencia', () => {
     await expect(solicitudes.registrarSolicitud(request)).rejects.toMatchObject({
       code: 'PRIORIDAD_POLITICA_ACTIVA_REQUERIDA',
     });
-    await expectRowsVacias(request.asunto, request.primeraIncidencia.codigoAsignado);
+    await expectRowsVacias(request.asunto);
   }, 60_000);
 
-  it('revierte la segunda Solicitud cuando el codigo de Incidencia esta duplicado', async () => {
+  it('asigna codigos distintos a Solicitudes creadas en paralelo', async () => {
     await limpiarTrabajo();
     await prepararPolitica('DUPLICADO');
-    const codigo = `${tag}_INC_DUPLICADO`;
-    const first = input('DUPLICADO_A', clasificacionActivaId, codigo);
-    const second = input('DUPLICADO_B', clasificacionActivaId, codigo);
-    await expect(solicitudes.registrarSolicitud(first)).resolves.toBeDefined();
-    await expect(solicitudes.registrarSolicitud(second)).rejects.toMatchObject({
-      code: 'SOPORTE_INCIDENCIA_CODIGO_DUPLICADO',
-    });
+    const first = input('DUPLICADO_A');
+    const second = input('DUPLICADO_B');
+    const created = await Promise.all([
+      solicitudes.registrarSolicitud(first),
+      solicitudes.registrarSolicitud(second),
+    ]);
     const rows = await pool
       .request()
       .input('first', sql.NVarChar(300), first.asunto)
       .input('second', sql.NVarChar(300), second.asunto)
-      .input('code', sql.VarChar(100), codigo).query(`
+      .input('firstId', sql.Int, created[0].incidenciaId)
+      .input('secondId', sql.Int, created[1].incidenciaId).query(`
         SELECT COUNT(*) AS primera FROM sop.solicitud_soporte WHERE asunto=@first;
         SELECT COUNT(*) AS segunda FROM sop.solicitud_soporte WHERE asunto=@second;
-        SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE codigo=@code;
-        SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@code;
-        SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@code;
+        SELECT codigo FROM sop.incidencia WHERE incidencia_id IN (@firstId,@secondId) ORDER BY incidencia_id;
+        SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia WHERE incidencia_id IN (@firstId,@secondId);
+        SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia WHERE incidencia_id IN (@firstId,@secondId);
       `);
     const sets = rows.recordsets as unknown as Array<Array<Record<string, number>>>;
     expect(sets[0]![0]!.primera).toBe(1);
-    expect(sets[1]![0]!.segunda).toBe(0);
-    expect(sets[2]![0]!.incidencias).toBe(1);
-    expect(sets[3]![0]!.estados).toBe(1);
-    expect(sets[4]![0]!.prioridades).toBe(1);
+    expect(sets[1]![0]!.segunda).toBe(1);
+    expect(sets[2]).toHaveLength(2);
+    expect(sets[2]![0]!.codigo).not.toBe(sets[2]![1]!.codigo);
+    expect(sets[3]![0]!.estados).toBe(2);
+    expect(sets[4]![0]!.prioridades).toBe(2);
   }, 60_000);
 
   it('recalcula todas las Incidencias no terminales con la nueva Unidad y conserva las terminales', async () => {
     await limpiarTrabajo();
     await prepararPolitica('UNIDAD');
     const created = await solicitudes.registrarSolicitud(input('UNIDAD'));
-    const abierta = await incidencias.crearIncidenciaConCodigoAsignado({
+    const abierta = await incidencias.crearIncidencia({
       solicitudSoporteId: created.solicitudId,
-      codigoAsignado: `${tag}_INC_UNIDAD_ABIERTA`,
       clasificacionIncidenciaId: clasificacionActivaId,
       problema: 'Segunda incidencia',
       impacto: 'BAJO',
       severidad: 'BAJA',
     });
-    const terminal = await incidencias.crearIncidenciaConCodigoAsignado({
+    const terminal = await incidencias.crearIncidencia({
       solicitudSoporteId: created.solicitudId,
-      codigoAsignado: `${tag}_INC_UNIDAD_CERRADA`,
       clasificacionIncidenciaId: clasificacionActivaId,
       problema: 'Incidencia terminal',
       impacto: 'ALTO',
@@ -250,9 +244,8 @@ integration('Registro atomico de Solicitud con primera Incidencia', () => {
     await incidencias.cambiarEstado(terminal.incidenciaId, 'EN_ATENCION', null, null, 1);
     await incidencias.cambiarEstado(terminal.incidenciaId, 'RESUELTA', null, null, 2);
     await incidencias.cambiarEstado(terminal.incidenciaId, 'CERRADA', null, null, 3);
-    const anulada = await incidencias.crearIncidenciaConCodigoAsignado({
+    const anulada = await incidencias.crearIncidencia({
       solicitudSoporteId: created.solicitudId,
-      codigoAsignado: `${tag}_INC_UNIDAD_ANULADA`,
       clasificacionIncidenciaId: clasificacionActivaId,
       problema: 'Incidencia anulada',
       impacto: 'BAJO',
@@ -373,9 +366,8 @@ integration('Registro atomico de Solicitud con primera Incidencia', () => {
     await prepararPolitica('POLITICA_A');
     const politicaB = await prepararPoliticaBorrador('POLITICA_B');
     const created = await solicitudes.registrarSolicitud(input('POLITICA'));
-    const second = await incidencias.crearIncidenciaConCodigoAsignado({
+    const second = await incidencias.crearIncidencia({
       solicitudSoporteId: created.solicitudId,
-      codigoAsignado: `${tag}_INC_POLITICA_SEGUNDA`,
       clasificacionIncidenciaId: clasificacionActivaId,
       problema: 'Segunda incidencia de politica',
       impacto: 'ALTO',
@@ -474,9 +466,8 @@ integration('Registro atomico de Solicitud con primera Incidencia', () => {
     await limpiarTrabajo();
     await prepararPolitica('ROLLBACK');
     const created = await solicitudes.registrarSolicitud(input('ROLLBACK'));
-    const second = await incidencias.crearIncidenciaConCodigoAsignado({
+    const second = await incidencias.crearIncidencia({
       solicitudSoporteId: created.solicitudId,
-      codigoAsignado: `${tag}_INC_ROLLBACK_SEGUNDA`,
       clasificacionIncidenciaId: clasificacionActivaId,
       problema: 'Sin regla destino',
       impacto: 'ALTO',
@@ -530,15 +521,12 @@ integration('Registro atomico de Solicitud con primera Incidencia', () => {
     return Number((rows.recordset[0] as { total: number }).total);
   }
 
-  async function expectRowsVacias(asunto: string, codigo: string) {
-    const rows = await pool
-      .request()
-      .input('asunto', sql.NVarChar(300), asunto)
-      .input('code', sql.VarChar(100), codigo).query(`
+  async function expectRowsVacias(asunto: string) {
+    const rows = await pool.request().input('asunto', sql.NVarChar(300), asunto).query(`
         SELECT COUNT(*) AS solicitudes FROM sop.solicitud_soporte WHERE asunto=@asunto;
-        SELECT COUNT(*) AS incidencias FROM sop.incidencia WHERE codigo=@code;
-        SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id WHERE i.codigo=@code;
-        SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id WHERE i.codigo=@code;
+        SELECT COUNT(*) AS incidencias FROM sop.incidencia i INNER JOIN sop.solicitud_soporte s ON s.solicitud_soporte_id=i.solicitud_soporte_id WHERE s.asunto=@asunto;
+        SELECT COUNT(*) AS estados FROM sop.cambio_estado_incidencia e INNER JOIN sop.incidencia i ON i.incidencia_id=e.incidencia_id INNER JOIN sop.solicitud_soporte s ON s.solicitud_soporte_id=i.solicitud_soporte_id WHERE s.asunto=@asunto;
+        SELECT COUNT(*) AS prioridades FROM sop.determinacion_prioridad_incidencia d INNER JOIN sop.incidencia i ON i.incidencia_id=d.incidencia_id INNER JOIN sop.solicitud_soporte s ON s.solicitud_soporte_id=i.solicitud_soporte_id WHERE s.asunto=@asunto;
       `);
     const sets = rows.recordsets as unknown as Array<Array<Record<string, number>>>;
     expect(sets[0]![0]!.solicitudes).toBe(0);
