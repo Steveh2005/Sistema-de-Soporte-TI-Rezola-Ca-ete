@@ -1,4 +1,11 @@
-import { Add, AccountTreeOutlined, EditOutlined, MoreVert } from '@mui/icons-material';
+import {
+  Add,
+  AccountTreeOutlined,
+  BusinessOutlined,
+  EditOutlined,
+  LocationOnOutlined,
+  MoreVert,
+} from '@mui/icons-material';
 import {
   Alert,
   Box,
@@ -86,6 +93,15 @@ const nameOf = (kind: Kind, item: Entity) =>
     : kind === 'ubicacion'
       ? (item as Ubicacion).nombre
       : (item as Funcion).nombre;
+
+const iconFor = (kind: Kind): React.JSX.Element =>
+  kind === 'unidad' ? (
+    <BusinessOutlined />
+  ) : kind === 'ubicacion' ? (
+    <LocationOnOutlined />
+  ) : (
+    <AccountTreeOutlined />
+  );
 
 export default function CatalogPage({ kind }: { kind: Kind }): React.JSX.Element {
   const [params, setParams] = useSearchParams();
@@ -417,6 +433,28 @@ export default function CatalogPage({ kind }: { kind: Kind }): React.JSX.Element
                       criticidad: unit.criticidadConfigurada,
                     };
                   })}
+                  canManage={canEdit}
+                  onEdit={(node) => {
+                    const unit = (tree.data ?? []).find(
+                      (item) => (item as Unidad).unidadId === node.id,
+                    ) as Unidad | undefined;
+                    if (unit) setEditing(unit);
+                  }}
+                  onChangeParent={(node) => {
+                    const unit = (tree.data ?? []).find(
+                      (item) => (item as Unidad).unidadId === node.id,
+                    ) as Unidad | undefined;
+                    if (unit) {
+                      setParentTarget({ item: unit });
+                      setNewParentId(unit.unidadPadreId ? String(unit.unidadPadreId) : '');
+                    }
+                  }}
+                  onChangeStatus={(node) => {
+                    const unit = (tree.data ?? []).find(
+                      (item) => (item as Unidad).unidadId === node.id,
+                    );
+                    if (unit) setConfirm(unit);
+                  }}
                 />
               ) : (
                 <OrganizationTree
@@ -457,45 +495,87 @@ export default function CatalogPage({ kind }: { kind: Kind }): React.JSX.Element
         />
       ) : (
         <Stack spacing={1}>
-          {list.data.items.map((item) => (
-            <Card key={idOf(kind, item)} variant="outlined">
-              <CardContent>
-                <Stack direction="row" sx={{ alignItems: 'center', gap: 2 }}>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: 700 }}>{nameOf(kind, item)}</Typography>
-                    <Stack direction="row" sx={{ gap: 1, mt: 1, flexWrap: 'wrap' }}>
-                      <Chip size="small" label={item.estado} />
-                      {kind === 'unidad' && (
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          label={(item as Unidad).criticidadConfigurada ?? 'Criticidad heredada'}
-                        />
-                      )}
-                      {kind === 'ubicacion' && (
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          label={(item as Ubicacion).tipoUbicacion}
-                        />
-                      )}
-                      {kind === 'funcion' && (
-                        <Chip size="small" variant="outlined" label={(item as Funcion).codigo} />
-                      )}
-                    </Stack>
-                  </Box>
-                  {(canEdit || kind === 'funcion') && (
-                    <IconButton
-                      aria-label={`Acciones de ${nameOf(kind, item)}`}
-                      onClick={(e) => setMenu({ anchor: e.currentTarget, item })}
+          {list.data.items.map((item) => {
+            const active = item.estado === 'ACTIVA';
+            return (
+              <Card
+                key={idOf(kind, item)}
+                variant="outlined"
+                sx={{
+                  borderLeft: 4,
+                  borderLeftColor: active ? 'success.main' : '#9AA7B1',
+                  boxShadow: '0 2px 7px rgba(7, 52, 82, .035)',
+                  transition:
+                    'border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease',
+                  '&:hover': {
+                    boxShadow: '0 9px 20px rgba(7, 52, 82, .09)',
+                    transform: 'translateX(2px)',
+                  },
+                }}
+              >
+                <CardContent sx={{ py: 1.65, '&:last-child': { pb: 1.65 } }}>
+                  <Stack direction="row" sx={{ alignItems: 'center', gap: { xs: 1.25, sm: 2 } }}>
+                    <Box
+                      sx={{
+                        display: { xs: 'none', sm: 'grid' },
+                        placeItems: 'center',
+                        flex: '0 0 auto',
+                        width: 42,
+                        height: 42,
+                        borderRadius: 2,
+                        color: active ? 'success.dark' : 'text.secondary',
+                        backgroundColor: active ? 'rgba(46, 125, 50, .10)' : '#EEF1F3',
+                      }}
                     >
-                      <MoreVert />
-                    </IconButton>
-                  )}
-                </Stack>
-              </CardContent>
-            </Card>
-          ))}
+                      {iconFor(kind)}
+                    </Box>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 800, letterSpacing: '.01em' }}>
+                        {nameOf(kind, item)}
+                      </Typography>
+                      <Stack direction="row" sx={{ gap: 0.75, mt: 0.85, flexWrap: 'wrap' }}>
+                        <Chip
+                          size="small"
+                          label={item.estado}
+                          color={active ? 'success' : 'default'}
+                          sx={
+                            active
+                              ? { fontWeight: 700 }
+                              : { bgcolor: '#E8EDF0', color: '#52616C', fontWeight: 700 }
+                          }
+                        />
+                        {kind === 'unidad' && (
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            label={(item as Unidad).criticidadConfigurada ?? 'Criticidad heredada'}
+                          />
+                        )}
+                        {kind === 'ubicacion' && (
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            label={(item as Ubicacion).tipoUbicacion}
+                          />
+                        )}
+                        {kind === 'funcion' && (
+                          <Chip size="small" variant="outlined" label={(item as Funcion).codigo} />
+                        )}
+                      </Stack>
+                    </Box>
+                    {(canEdit || kind === 'funcion') && (
+                      <IconButton
+                        aria-label={`Acciones de ${nameOf(kind, item)}`}
+                        onClick={(e) => setMenu({ anchor: e.currentTarget, item })}
+                      >
+                        <MoreVert />
+                      </IconButton>
+                    )}
+                  </Stack>
+                </CardContent>
+              </Card>
+            );
+          })}
           <Pagination
             page={page}
             count={Math.max(1, list.data.pagination.totalPages)}

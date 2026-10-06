@@ -8,6 +8,7 @@ import type {
   RolSesion,
   SesionActual,
 } from '../domain/seguridad.models';
+import { normalizarNombrePersona } from '../domain/normalizar-nombre-persona';
 
 interface LoginRow {
   cuentaId: number;
@@ -283,8 +284,8 @@ export class SeguridadRepository {
            OUTPUT INSERTED.persona_id AS personaId
            VALUES (@0, @1, @2, 'ACTIVO');`,
           [
-            input.persona.nombres.trim(),
-            input.persona.apellidos.trim(),
+            normalizarNombrePersona(input.persona.nombres),
+            normalizarNombrePersona(input.persona.apellidos),
             input.persona.observaciones ?? null,
           ],
         )) as Array<{ personaId: number }>;

@@ -87,6 +87,11 @@ export const organizacionApi = {
 
   personas: (page: number, pageSize: number, search?: string, signal?: AbortSignal) =>
     httpGet<PersonasPage>(`/api/v1/personas${query({ page, pageSize, search })}`, signal),
+  personasUnidad: (unidadId: number, en: string, page = 1, pageSize = 25, signal?: AbortSignal) =>
+    httpGet<PersonasPage>(
+      `/api/v1/unidades-organizacionales/${unidadId}/personas${query({ en, page, pageSize })}`,
+      signal,
+    ),
   historialOrganizacion: (id: number, signal?: AbortSignal) =>
     httpGet<AsignacionOrganizacional[]>(
       `/api/v1/personas/${id}/asignaciones-organizacionales`,

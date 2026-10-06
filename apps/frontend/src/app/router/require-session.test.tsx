@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { RequireSession } from './require-session';
 
@@ -21,5 +21,25 @@ describe('RequireSession', () => {
     );
     expect(await screen.findByText('Acceso requerido')).toBeInTheDocument();
     expect(screen.queryByText('Privado')).not.toBeInTheDocument();
+  });
+
+  it('conserva query y hash para volver al deep link después del login', async () => {
+    function LoginDestination(): React.JSX.Element {
+      const location = useLocation();
+      return <div>{String((location.state as { from?: string } | null)?.from)}</div>;
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/panel?filtro=pendiente#resumen']}>
+        <Routes>
+          <Route element={<RequireSession />}>
+            <Route path="/panel" element={<div>Privado</div>} />
+          </Route>
+          <Route path="/login" element={<LoginDestination />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('/panel?filtro=pendiente#resumen')).toBeInTheDocument();
   });
 });

@@ -17,6 +17,6 @@ export function currentSession(signal?: AbortSignal): Promise<CurrentSession> {
 }
 
 export async function logout(): Promise<void> {
-  await httpPost<void>('/api/v1/auth/logout');
   await refreshCsrf();
+  await httpPost<void>('/api/v1/auth/logout');
 }

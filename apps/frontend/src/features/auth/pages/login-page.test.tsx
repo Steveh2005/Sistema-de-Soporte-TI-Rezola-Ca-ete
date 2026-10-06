@@ -34,7 +34,7 @@ describe('LoginPage', () => {
     );
     renderPage();
     expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeInTheDocument();
-    expect(screen.getByText('Hospital Regional de Cañete – Rezola')).toBeInTheDocument();
+    expect(screen.getAllByText('Hospital Regional de Cañete – Rezola')).toHaveLength(2);
     expect(screen.getByTestId('login-hero')).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: 'Gobierno Regional de Lima – Hospital Rezola Cañete' }),
@@ -42,6 +42,8 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText('Usuario')).toHaveAttribute('autocomplete', 'username');
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('autocomplete', 'current-password');
     expect(await screen.findByRole('button', { name: 'Iniciar sesión' })).toBeEnabled();
+    expect(screen.queryByText('Recordarme')).not.toBeInTheDocument();
+    expect(screen.queryByText('¿Olvidaste tu contraseña?')).not.toBeInTheDocument();
     expect(localStorage).toHaveLength(0);
     expect(sessionStorage).toHaveLength(0);
   });
@@ -88,5 +90,29 @@ describe('LoginPage', () => {
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent('Credenciales inválidas.'),
     );
+  });
+
+  it('permite reintentar la preparación CSRF sin recargar la página', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    fetchMock.mockRejectedValueOnce(new Error('sin conexión'));
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ csrfToken: 'csrf-recuperado' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    renderPage();
+    expect(
+      await screen.findByText('No fue posible preparar el inicio de sesión.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Usuario'), 'usuario');
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'password-seguro');
+    await userEvent.type(screen.getByLabelText('Contraseña'), '{enter}');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('button', { name: 'Iniciar sesión' })).toBeEnabled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
