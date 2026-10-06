@@ -374,59 +374,66 @@ describe('Organización — Suite Integral de Pruebas', () => {
 
   describe('Asignaciones y Reasignaciones de Personas', () => {
     it('muestra historial de la persona, detecta asignación futura y finaliza asignación abierta', async () => {
-      vi.spyOn(organizacionApi, 'personas').mockResolvedValue({
-        items: [
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-09-20T12:00:00-05:00'));
+
+      try {
+        vi.spyOn(organizacionApi, 'personas').mockResolvedValue({
+          items: [
+            {
+              personaId: 50,
+              nombres: 'Carlos',
+              apellidos: 'López',
+              estado: 'ACTIVO',
+            },
+          ],
+          pagination: { page: 1, pageSize: 25, totalItems: 1, totalPages: 1 },
+        });
+        vi.spyOn(organizacionApi, 'historialOrganizacion').mockResolvedValue([
           {
+            asignacionId: 901,
             personaId: 50,
-            nombres: 'Carlos',
-            apellidos: 'López',
-            estado: 'ACTIVO',
+            unidadId: 3,
+            cargoReferencia: 'Técnico de Soporte',
+            vigenteDesde: '2026-10-01T00:00:00-05:00', // Asignación futura
+            vigenteHasta: null,
+            observaciones: null,
           },
-        ],
-        pagination: { page: 1, pageSize: 25, totalItems: 1, totalPages: 1 },
-      });
-      vi.spyOn(organizacionApi, 'historialOrganizacion').mockResolvedValue([
-        {
+        ]);
+        vi.spyOn(organizacionApi, 'historialFunciones').mockResolvedValue([]);
+        const finalizarSpy = vi.spyOn(organizacionApi, 'finalizarAsignacion').mockResolvedValue({
           asignacionId: 901,
           personaId: 50,
           unidadId: 3,
-          cargoReferencia: 'Técnico de Soporte',
-          vigenteDesde: '2026-10-01T00:00:00-05:00', // Asignación futura
-          vigenteHasta: null,
+          cargoReferencia: null,
+          vigenteDesde: '2026-10-01T00:00:00-05:00',
+          vigenteHasta: '2026-10-05T00:00:00-05:00',
           observaciones: null,
-        },
-      ]);
-      vi.spyOn(organizacionApi, 'historialFunciones').mockResolvedValue([]);
-      const finalizarSpy = vi.spyOn(organizacionApi, 'finalizarAsignacion').mockResolvedValue({
-        asignacionId: 901,
-        personaId: 50,
-        unidadId: 3,
-        cargoReferencia: null,
-        vigenteDesde: '2026-10-01T00:00:00-05:00',
-        vigenteHasta: '2026-10-05T00:00:00-05:00',
-        observaciones: null,
-      });
+        });
 
-      renderWithProviders(<PersonAssignmentsPage />);
+        renderWithProviders(<PersonAssignmentsPage />);
 
-      const searchInput = screen.getByLabelText(/Buscar Persona/i);
-      await userEvent.type(searchInput, 'Carlos');
+        const searchInput = screen.getByLabelText(/Buscar Persona/i);
+        await userEvent.type(searchInput, 'Carlos');
 
-      expect(await screen.findByText('Carlos López')).toBeInTheDocument();
-      await userEvent.click(screen.getByText('Carlos López'));
+        expect(await screen.findByText('Carlos López')).toBeInTheDocument();
+        await userEvent.click(screen.getByText('Carlos López'));
 
-      expect(await screen.findByText(/Unidad organizacional/)).toBeInTheDocument();
-      expect(screen.getByText('Asignación futura')).toBeInTheDocument();
+        expect(await screen.findByText(/Unidad organizacional/)).toBeInTheDocument();
+        expect(screen.getByText('Asignación futura')).toBeInTheDocument();
 
-      const finalizarBtn = screen.getByRole('button', { name: 'Finalizar' });
-      await userEvent.click(finalizarBtn);
+        const finalizarBtn = screen.getByRole('button', { name: 'Finalizar' });
+        await userEvent.click(finalizarBtn);
 
-      expect(await screen.findByText('Finalizar asignación organizacional')).toBeInTheDocument();
-      expect(screen.getByText(/Persona:/i)).toBeInTheDocument();
-      expect(screen.getAllByText(/Carlos López/i).length).toBeGreaterThan(0);
+        expect(await screen.findByText('Finalizar asignación organizacional')).toBeInTheDocument();
+        expect(screen.getByText(/Persona:/i)).toBeInTheDocument();
+        expect(screen.getAllByText(/Carlos López/i).length).toBeGreaterThan(0);
 
-      await userEvent.click(screen.getByRole('button', { name: 'Finalizar asignación' }));
-      expect(finalizarSpy).toHaveBeenCalled();
+        await userEvent.click(screen.getByRole('button', { name: 'Finalizar asignación' }));
+        expect(finalizarSpy).toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('controla permisos: si falta organizacion.personas.asignar no muestra botones de asignación ni finalización', async () => {
