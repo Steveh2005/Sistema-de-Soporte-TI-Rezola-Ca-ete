@@ -1,8 +1,9 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sql from 'mssql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { migrationChecksumMatches } from '../../../database/scripts/migrate/checksum.mjs';
 
 const integration =
   process.env.INVENTORY_ASSIGNMENT_MOVEMENT_PERMISSION_SQL_INTEGRATION === 'true'
@@ -161,7 +162,7 @@ integration('permisos funcionales y runtime de Asignaciones y Movimientos de Inv
     expect(ledger.recordset.map((row) => row.migration_id)).toEqual(migrationIds);
     for (const row of ledger.recordset) {
       const bytes = await readFile(resolve(rootMigrationsDirectory, row.migration_id));
-      expect(Buffer.from(row.checksum_sha256)).toEqual(createHash('sha256').update(bytes).digest());
+      expect(migrationChecksumMatches(Buffer.from(row.checksum_sha256), bytes)).toBe(true);
     }
     const permissions = await runtime.request().query(`
       SELECT

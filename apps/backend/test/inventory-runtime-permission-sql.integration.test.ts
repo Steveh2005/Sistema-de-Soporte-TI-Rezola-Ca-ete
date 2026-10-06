@@ -1,8 +1,9 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sql from 'mssql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { migrationChecksumMatches } from '../../../database/scripts/migrate/checksum.mjs';
 
 const integration =
   process.env.INVENTORY_RUNTIME_PERMISSION_SQL_INTEGRATION === 'true' ? describe : describe.skip;
@@ -75,8 +76,8 @@ integration('permisos runtime de Bienes de Inventario', () => {
     `);
     expect(ledger.recordset).toHaveLength(1);
     const bytes = await readFile(resolve(migrationsDirectory, migrationId));
-    expect(Buffer.from(ledger.recordset[0].checksum_sha256)).toEqual(
-      createHash('sha256').update(bytes).digest(),
+    expect(migrationChecksumMatches(Buffer.from(ledger.recordset[0].checksum_sha256), bytes)).toBe(
+      true,
     );
 
     const permissions = await runtime.request().query(`

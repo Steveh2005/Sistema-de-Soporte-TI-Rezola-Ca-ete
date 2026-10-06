@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sql from 'mssql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { migrationChecksumMatches } from '../../../database/scripts/migrate/checksum.mjs';
 
 const integration =
   process.env.SUPPORT_PRIORITY_PERMISSION_SQL_INTEGRATION === 'true' ? describe : describe.skip;
@@ -83,11 +83,12 @@ integration('permisos y grants SQL de Soporte y Prioridad', () => {
     `);
     expect(ledger.recordset.map((row) => row.migration_id)).toEqual(migrationIds);
     for (const row of ledger.recordset) {
-      expect(Buffer.from(row.checksum_sha256)).toEqual(
-        createHash('sha256')
-          .update(await readFile(resolve(migrationsDirectory, row.migration_id)))
-          .digest(),
-      );
+      expect(
+        migrationChecksumMatches(
+          Buffer.from(row.checksum_sha256),
+          await readFile(resolve(migrationsDirectory, row.migration_id)),
+        ),
+      ).toBe(true);
     }
     const permissions = await runtime.request().query(`
       SELECT

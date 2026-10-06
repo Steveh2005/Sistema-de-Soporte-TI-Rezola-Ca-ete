@@ -1,9 +1,10 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sql from 'mssql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { migrationChecksumMatches } from '../../../database/scripts/migrate/checksum.mjs';
 
 const integration =
   process.env.INVENTORY_CATALOG_SQL_INTEGRATION === 'true' ? describe : describe.skip;
@@ -98,7 +99,7 @@ integration('persistencia SQL de configuración de Inventario', () => {
     expect(ledger.recordset.map(({ migration_id }) => migration_id)).toEqual(migrationIds);
     for (const row of ledger.recordset) {
       const bytes = await readFile(resolve(migrationsDirectory, row.migration_id));
-      expect(Buffer.from(row.checksum_sha256)).toEqual(createHash('sha256').update(bytes).digest());
+      expect(migrationChecksumMatches(Buffer.from(row.checksum_sha256), bytes)).toBe(true);
     }
   });
 

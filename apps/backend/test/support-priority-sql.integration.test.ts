@@ -1,9 +1,10 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sql from 'mssql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { migrationChecksumMatches } from '../../../database/scripts/migrate/checksum.mjs';
 
 const integration =
   process.env.SUPPORT_PRIORITY_SQL_INTEGRATION === 'true' ? describe : describe.skip;
@@ -110,11 +111,12 @@ integration('persistencia SQL de Soporte y Prioridad', () => {
     expect(recordsets[0]!.map((x) => x.migration_id)).toEqual(migrationIds);
     for (const row of recordsets[0]!) {
       const migrationId = String(row.migration_id);
-      expect(Buffer.from(row.checksum_sha256 as Uint8Array)).toEqual(
-        createHash('sha256')
-          .update(await readFile(resolve(migrationsDirectory, migrationId)))
-          .digest(),
-      );
+      expect(
+        migrationChecksumMatches(
+          Buffer.from(row.checksum_sha256 as Uint8Array),
+          await readFile(resolve(migrationsDirectory, migrationId)),
+        ),
+      ).toBe(true);
     }
     expect(recordsets[1]).toHaveLength(7);
     expect(recordsets[2]![0]!.total).toBe(0);

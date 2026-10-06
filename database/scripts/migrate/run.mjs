@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sql from 'mssql';
+import { canonicalMigrationChecksum, migrationChecksumMatches } from './checksum.mjs';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const databaseDirectory = resolve(scriptDirectory, '..', '..');
@@ -88,9 +88,9 @@ async function main() {
     let pending = 0;
     for (const migrationId of await migrationFiles()) {
       const bytes = await readFile(join(migrationsDirectory, migrationId));
-      const checksum = createHash('sha256').update(bytes).digest();
+      const checksum = canonicalMigrationChecksum(bytes);
       const previous = applied.get(migrationId);
-      if (previous && !previous.equals(checksum)) {
+      if (previous && !migrationChecksumMatches(previous, bytes)) {
         throw new Error(`Checksum distinto para la migration aplicada ${migrationId}.`);
       }
       if (previous) continue;
