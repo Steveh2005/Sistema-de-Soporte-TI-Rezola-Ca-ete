@@ -828,6 +828,278 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/solicitudes-soporte': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['SolicitudesSoporteController_listar'];
+    put?: never;
+    post: operations['SolicitudesSoporteController_crear'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/solicitudes-soporte/{solicitudId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['SolicitudesSoporteController_detalle'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/solicitudes-soporte/{solicitudId}/unidad': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['SolicitudesSoporteController_actualizarUnidad'];
+    trace?: never;
+  };
+  '/api/v1/solicitudes-soporte/{solicitudId}/incidencias': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['SolicitudesSoporteController_crearIncidencia'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/incidencias': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['IncidenciasController_listar'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/incidencias/{incidenciaId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['IncidenciasController_detalle'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/incidencias/{incidenciaId}/impacto-severidad': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['IncidenciasController_actualizarImpactoSeveridad'];
+    trace?: never;
+  };
+  '/api/v1/incidencias/{incidenciaId}/bien': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['IncidenciasController_identificarBien'];
+    trace?: never;
+  };
+  '/api/v1/incidencias/{incidenciaId}/cambios-estado': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['IncidenciasController_cambiarEstado'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/incidencias/{incidenciaId}/ajustes-prioridad': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['IncidenciasController_ajustarPrioridad'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/clasificaciones-incidencia': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['ClasificacionesIncidenciaController_listar'];
+    put?: never;
+    post: operations['ClasificacionesIncidenciaController_crear'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/clasificaciones-incidencia/{clasificacionIncidenciaId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['ClasificacionesIncidenciaController_detalle'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['ClasificacionesIncidenciaController_actualizar'];
+    trace?: never;
+  };
+  '/api/v1/politicas-prioridad': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['PoliticasPrioridadController_listar'];
+    put?: never;
+    post: operations['PoliticasPrioridadController_crear'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/politicas-prioridad/{politicaId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['PoliticasPrioridadController_obtener'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['PoliticasPrioridadController_actualizar'];
+    trace?: never;
+  };
+  '/api/v1/politicas-prioridad/{politicaId}/reglas': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['PoliticasPrioridadController_listarReglas'];
+    put?: never;
+    post: operations['PoliticasPrioridadController_crearRegla'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/politicas-prioridad/{politicaId}/reglas/{reglaId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['PoliticasPrioridadController_actualizarRegla'];
+    trace?: never;
+  };
+  '/api/v1/politicas-prioridad/{politicaId}/activar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['PoliticasPrioridadController_activar'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1404,6 +1676,321 @@ export interface components {
       esObligatoria: boolean;
       orden: number;
       opciones: components['schemas']['OpcionCaracteristicaResponseDto'][];
+    };
+    UnidadSolicitanteResponseDto: {
+      unidadId: number;
+      nombre: string;
+    };
+    SolicitudResumenResponseDto: {
+      solicitudId: number;
+      referenciasExternas: string | null;
+      /** Format: date-time */
+      fechaRecepcion: string;
+      asunto: string;
+      descripcion: string;
+      personaSolicitanteId: number | null;
+      remitenteSnapshot: string | null;
+      observaciones: string | null;
+      cantidadIncidencias: number;
+      unidadSolicitante: components['schemas']['UnidadSolicitanteResponseDto'];
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+    };
+    SolicitudesPageResponseDto: {
+      items: components['schemas']['SolicitudResumenResponseDto'][];
+      pagination: components['schemas']['PaginationMetadataDto'];
+    };
+    CrearIncidenciaDto: {
+      clasificacionIncidenciaId: number;
+      bienTecnologicoId?: Record<string, never> | null;
+      referenciaOriginalBien?: Record<string, never> | null;
+      problema: string;
+      /** @enum {string} */
+      impacto: 'BAJO' | 'MEDIO' | 'ALTO';
+      /** @enum {string} */
+      severidad: 'BAJA' | 'MEDIA' | 'ALTA';
+      observaciones?: Record<string, never> | null;
+    };
+    CrearSolicitudDto: {
+      referenciasExternas?: Record<string, never> | null;
+      asunto: string;
+      descripcion: string;
+      unidadSolicitanteId: number;
+      personaSolicitanteId?: Record<string, never> | null;
+      remitenteSnapshot?: Record<string, never> | null;
+      observaciones?: Record<string, never> | null;
+      primeraIncidencia: components['schemas']['CrearIncidenciaDto'];
+    };
+    SolicitudCommandResponseDto: {
+      solicitudId: number;
+      incidenciaId?: number;
+      /** @description ROWVERSION opaca en Base64URL */
+      version?: string;
+    };
+    ClasificacionResumenResponseDto: {
+      clasificacionIncidenciaId: number;
+      codigo: string;
+      nombre: string;
+    };
+    IncidenciaResumenResponseDto: {
+      incidenciaId: number;
+      codigo: string;
+      solicitudId: number;
+      bienTecnologicoId: number | null;
+      referenciaOriginalBien: string | null;
+      problema: string;
+      /** @enum {string} */
+      impacto: 'BAJO' | 'MEDIO' | 'ALTO';
+      /** @enum {string} */
+      severidad: 'BAJA' | 'MEDIA' | 'ALTA';
+      observaciones: string | null;
+      clasificacion: components['schemas']['ClasificacionResumenResponseDto'];
+      unidadSolicitante: components['schemas']['UnidadSolicitanteResponseDto'];
+      /** @enum {string|null} */
+      estadoActual:
+        'REGISTRADA' | 'EN_ATENCION' | 'EN_ESPERA' | 'RESUELTA' | 'CERRADA' | 'ANULADA' | null;
+      secuenciaEstadoActual: number | null;
+      /** @enum {string|null} */
+      prioridadActual: 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA' | null;
+      secuenciaPrioridadActual: number | null;
+      /** @enum {string|null} */
+      tipoDeterminacionPrioridadActual: 'CALCULADA' | 'AJUSTE_MANUAL' | null;
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+    };
+    SolicitudDetalleResponseDto: {
+      solicitudId: number;
+      referenciasExternas: string | null;
+      /** Format: date-time */
+      fechaRecepcion: string;
+      asunto: string;
+      descripcion: string;
+      personaSolicitanteId: number | null;
+      remitenteSnapshot: string | null;
+      observaciones: string | null;
+      cantidadIncidencias: number;
+      unidadSolicitante: components['schemas']['UnidadSolicitanteResponseDto'];
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+      incidencias: components['schemas']['IncidenciaResumenResponseDto'][];
+    };
+    ActualizarUnidadSolicitudDto: {
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+      unidadSolicitanteId: number;
+    };
+    CommandResponseDto: {
+      incidenciaId: number;
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+    };
+    IncidenciasPageResponseDto: {
+      items: components['schemas']['IncidenciaResumenResponseDto'][];
+      pagination: components['schemas']['PaginationMetadataDto'];
+    };
+    IncidenciaDetalleResponseDto: {
+      incidenciaId: number;
+      codigo: string;
+      solicitudId: number;
+      bienTecnologicoId: number | null;
+      referenciaOriginalBien: string | null;
+      problema: string;
+      /** @enum {string} */
+      impacto: 'BAJO' | 'MEDIO' | 'ALTO';
+      /** @enum {string} */
+      severidad: 'BAJA' | 'MEDIA' | 'ALTA';
+      observaciones: string | null;
+      clasificacion: components['schemas']['ClasificacionResumenResponseDto'];
+      unidadSolicitante: components['schemas']['UnidadSolicitanteResponseDto'];
+      /** @enum {string|null} */
+      estadoActual:
+        'REGISTRADA' | 'EN_ATENCION' | 'EN_ESPERA' | 'RESUELTA' | 'CERRADA' | 'ANULADA' | null;
+      secuenciaEstadoActual: number | null;
+      /** @enum {string|null} */
+      prioridadActual: 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA' | null;
+      secuenciaPrioridadActual: number | null;
+      /** @enum {string|null} */
+      tipoDeterminacionPrioridadActual: 'CALCULADA' | 'AJUSTE_MANUAL' | null;
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+      solicitud: components['schemas']['SolicitudResumenResponseDto'];
+    };
+    ActualizarImpactoSeveridadDto: {
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+      /** @enum {string} */
+      impacto: 'BAJO' | 'MEDIO' | 'ALTO';
+      /** @enum {string} */
+      severidad: 'BAJA' | 'MEDIA' | 'ALTA';
+    };
+    IdentificarBienDto: {
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+      bienTecnologicoId: number | null;
+    };
+    CambioEstadoDto: {
+      /** @enum {string} */
+      nuevoEstado: 'REGISTRADA' | 'EN_ATENCION' | 'EN_ESPERA' | 'RESUELTA' | 'CERRADA' | 'ANULADA';
+      motivo?: Record<string, never> | null;
+      observaciones?: Record<string, never> | null;
+      secuenciaEstadoEsperada: number;
+    };
+    CambioEstadoResponseDto: {
+      cambioEstadoId: number;
+      secuencia: number;
+      /** @enum {string} */
+      estado: 'REGISTRADA' | 'EN_ATENCION' | 'EN_ESPERA' | 'RESUELTA' | 'CERRADA' | 'ANULADA';
+      /** Format: date-time */
+      fecha: string;
+    };
+    AjustarPrioridadDto: {
+      /** @enum {string} */
+      prioridad: 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA';
+      motivo: string;
+      secuenciaPrioridadEsperada: number;
+    };
+    AjustePrioridadResponseDto: {
+      determinacionPrioridadId: number;
+      secuencia: number;
+      /** @enum {string} */
+      prioridad: 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA';
+      /** @enum {string} */
+      tipo: 'AJUSTE_MANUAL';
+      /** Format: date-time */
+      fecha: string;
+    };
+    ClasificacionResponseDto: {
+      clasificacionIncidenciaId: number;
+      codigo: string;
+      nombre: string;
+      descripcion: string | null;
+      /** @enum {string} */
+      estado: 'ACTIVO' | 'INACTIVO';
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+    };
+    CrearClasificacionDto: {
+      codigo: string;
+      nombre: string;
+      descripcion?: Record<string, never> | null;
+    };
+    ClasificacionCommandResponseDto: {
+      clasificacionIncidenciaId: number;
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+    };
+    ActualizarClasificacionDto: {
+      codigo: string;
+      nombre: string;
+      descripcion?: Record<string, never> | null;
+      /** @enum {string} */
+      estado: 'ACTIVO' | 'INACTIVO';
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+    };
+    PoliticaPrioridadResponseDto: {
+      politicaId: number;
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+      codigoVersion: string;
+      nombre: string;
+      descripcion: string | null;
+      /** @enum {string} */
+      estado: 'BORRADOR' | 'ACTIVA' | 'INACTIVA';
+      /** Format: date-time */
+      vigenteDesde: string | null;
+      /** Format: date-time */
+      vigenteHasta: string | null;
+      observaciones: string | null;
+    };
+    CrearPoliticaPrioridadDto: {
+      codigoVersion: string;
+      nombre: string;
+      descripcion?: Record<string, never> | null;
+      observaciones?: Record<string, never> | null;
+    };
+    PoliticaPrioridadCommandResponseDto: {
+      politicaId: number;
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+    };
+    ReglaPrioridadResponseDto: {
+      reglaId: number;
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+      politicaId: number;
+      /** @enum {string} */
+      criticidad: 'NORMAL' | 'ALTA' | 'CRITICA';
+      /** @enum {string} */
+      impacto: 'BAJO' | 'MEDIO' | 'ALTO';
+      /** @enum {string} */
+      severidad: 'BAJA' | 'MEDIA' | 'ALTA';
+      /** @enum {string} */
+      prioridadResultante: 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA';
+    };
+    PoliticaPrioridadDetalleResponseDto: {
+      politicaId: number;
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+      codigoVersion: string;
+      nombre: string;
+      descripcion: string | null;
+      /** @enum {string} */
+      estado: 'BORRADOR' | 'ACTIVA' | 'INACTIVA';
+      /** Format: date-time */
+      vigenteDesde: string | null;
+      /** Format: date-time */
+      vigenteHasta: string | null;
+      observaciones: string | null;
+      reglas: components['schemas']['ReglaPrioridadResponseDto'][];
+    };
+    ActualizarPoliticaPrioridadDto: {
+      codigoVersion: string;
+      nombre: string;
+      descripcion?: Record<string, never> | null;
+      observaciones?: Record<string, never> | null;
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+    };
+    CrearReglaPrioridadDto: {
+      /** @enum {string} */
+      criticidad: 'NORMAL' | 'ALTA' | 'CRITICA';
+      /** @enum {string} */
+      impacto: 'BAJO' | 'MEDIO' | 'ALTO';
+      /** @enum {string} */
+      severidad: 'BAJA' | 'MEDIA' | 'ALTA';
+      /** @enum {string} */
+      prioridadResultante: 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA';
+    };
+    ReglaPrioridadCommandResponseDto: {
+      reglaId: number;
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+    };
+    ActualizarReglaPrioridadDto: {
+      /** @enum {string} */
+      criticidad: 'NORMAL' | 'ALTA' | 'CRITICA';
+      /** @enum {string} */
+      impacto: 'BAJO' | 'MEDIO' | 'ALTO';
+      /** @enum {string} */
+      severidad: 'BAJA' | 'MEDIA' | 'ALTA';
+      /** @enum {string} */
+      prioridadResultante: 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA';
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+    };
+    ActivarPoliticaPrioridadDto: {
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+    };
+    ActivarPoliticaPrioridadResponseDto: {
+      politicaId: number;
+      /** @description ROWVERSION opaca en Base64URL */
+      version: string;
+      /** @enum {string} */
+      estado: 'ACTIVA';
+      /** Format: date-time */
+      vigenteDesde: string;
     };
   };
   responses: never;
@@ -3271,6 +3858,549 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ConfiguracionCaracteristicaResponseDto'][];
+        };
+      };
+    };
+  };
+  SolicitudesSoporteController_listar: {
+    parameters: {
+      query?: {
+        page?: components['schemas']['Object'];
+        pageSize?: 10 | 25 | 50 | 100;
+        unidadSolicitanteId?: number;
+        fechaRecepcionDesde?: string;
+        fechaRecepcionHasta?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SolicitudesPageResponseDto'];
+        };
+      };
+    };
+  };
+  SolicitudesSoporteController_crear: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrearSolicitudDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SolicitudCommandResponseDto'];
+        };
+      };
+    };
+  };
+  SolicitudesSoporteController_detalle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        solicitudId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SolicitudDetalleResponseDto'];
+        };
+      };
+    };
+  };
+  SolicitudesSoporteController_actualizarUnidad: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        solicitudId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ActualizarUnidadSolicitudDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SolicitudCommandResponseDto'];
+        };
+      };
+    };
+  };
+  SolicitudesSoporteController_crearIncidencia: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        solicitudId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrearIncidenciaDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CommandResponseDto'];
+        };
+      };
+    };
+  };
+  IncidenciasController_listar: {
+    parameters: {
+      query?: {
+        page?: components['schemas']['Object'];
+        pageSize?: 10 | 25 | 50 | 100;
+        q?: string;
+        unidadSolicitanteId?: number;
+        solicitudId?: number;
+        clasificacionIncidenciaId?: number;
+        estadoActual?:
+          'REGISTRADA' | 'EN_ATENCION' | 'EN_ESPERA' | 'RESUELTA' | 'CERRADA' | 'ANULADA';
+        prioridadActual?: 'BAJA' | 'MEDIA' | 'ALTA' | 'CRITICA';
+        bienTecnologicoId?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IncidenciasPageResponseDto'];
+        };
+      };
+    };
+  };
+  IncidenciasController_detalle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        incidenciaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IncidenciaDetalleResponseDto'];
+        };
+      };
+    };
+  };
+  IncidenciasController_actualizarImpactoSeveridad: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        incidenciaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ActualizarImpactoSeveridadDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CommandResponseDto'];
+        };
+      };
+    };
+  };
+  IncidenciasController_identificarBien: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        incidenciaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IdentificarBienDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CommandResponseDto'];
+        };
+      };
+    };
+  };
+  IncidenciasController_cambiarEstado: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        incidenciaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CambioEstadoDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CambioEstadoResponseDto'];
+        };
+      };
+    };
+  };
+  IncidenciasController_ajustarPrioridad: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        incidenciaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AjustarPrioridadDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AjustePrioridadResponseDto'];
+        };
+      };
+    };
+  };
+  ClasificacionesIncidenciaController_listar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClasificacionResponseDto'][];
+        };
+      };
+    };
+  };
+  ClasificacionesIncidenciaController_crear: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrearClasificacionDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClasificacionCommandResponseDto'];
+        };
+      };
+    };
+  };
+  ClasificacionesIncidenciaController_detalle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        clasificacionIncidenciaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClasificacionResponseDto'];
+        };
+      };
+    };
+  };
+  ClasificacionesIncidenciaController_actualizar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        clasificacionIncidenciaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ActualizarClasificacionDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClasificacionCommandResponseDto'];
+        };
+      };
+    };
+  };
+  PoliticasPrioridadController_listar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PoliticaPrioridadResponseDto'][];
+        };
+      };
+    };
+  };
+  PoliticasPrioridadController_crear: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrearPoliticaPrioridadDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PoliticaPrioridadCommandResponseDto'];
+        };
+      };
+    };
+  };
+  PoliticasPrioridadController_obtener: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        politicaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PoliticaPrioridadDetalleResponseDto'];
+        };
+      };
+    };
+  };
+  PoliticasPrioridadController_actualizar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        politicaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ActualizarPoliticaPrioridadDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PoliticaPrioridadCommandResponseDto'];
+        };
+      };
+    };
+  };
+  PoliticasPrioridadController_listarReglas: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        politicaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReglaPrioridadResponseDto'][];
+        };
+      };
+    };
+  };
+  PoliticasPrioridadController_crearRegla: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        politicaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrearReglaPrioridadDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReglaPrioridadCommandResponseDto'];
+        };
+      };
+    };
+  };
+  PoliticasPrioridadController_actualizarRegla: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        politicaId: number;
+        reglaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ActualizarReglaPrioridadDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReglaPrioridadCommandResponseDto'];
+        };
+      };
+    };
+  };
+  PoliticasPrioridadController_activar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        politicaId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ActivarPoliticaPrioridadDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ActivarPoliticaPrioridadResponseDto'];
         };
       };
     };
