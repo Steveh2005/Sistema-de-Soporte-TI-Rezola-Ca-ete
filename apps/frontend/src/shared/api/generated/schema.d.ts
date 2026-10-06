@@ -1703,22 +1703,22 @@ export interface components {
     CrearIncidenciaDto: {
       clasificacionIncidenciaId: number;
       bienTecnologicoId?: Record<string, never> | null;
-      referenciaOriginalBien?: Record<string, never> | null;
+      referenciaOriginalBien?: string | null;
       problema: string;
       /** @enum {string} */
       impacto: 'BAJO' | 'MEDIO' | 'ALTO';
       /** @enum {string} */
       severidad: 'BAJA' | 'MEDIA' | 'ALTA';
-      observaciones?: Record<string, never> | null;
+      observaciones?: string | null;
     };
     CrearSolicitudDto: {
-      referenciasExternas?: Record<string, never> | null;
+      referenciasExternas?: string | null;
       asunto: string;
       descripcion: string;
       unidadSolicitanteId: number;
       personaSolicitanteId?: Record<string, never> | null;
-      remitenteSnapshot?: Record<string, never> | null;
-      observaciones?: Record<string, never> | null;
+      remitenteSnapshot?: string | null;
+      observaciones?: string | null;
       primeraIncidencia: components['schemas']['CrearIncidenciaDto'];
     };
     SolicitudCommandResponseDto: {
@@ -1831,8 +1831,8 @@ export interface components {
     CambioEstadoDto: {
       /** @enum {string} */
       nuevoEstado: 'REGISTRADA' | 'EN_ATENCION' | 'EN_ESPERA' | 'RESUELTA' | 'CERRADA' | 'ANULADA';
-      motivo?: Record<string, never> | null;
-      observaciones?: Record<string, never> | null;
+      motivo?: string | null;
+      observaciones?: string | null;
       secuenciaEstadoEsperada: number;
     };
     CambioEstadoResponseDto: {
@@ -1872,7 +1872,7 @@ export interface components {
     CrearClasificacionDto: {
       codigo: string;
       nombre: string;
-      descripcion?: Record<string, never> | null;
+      descripcion?: string | null;
     };
     ClasificacionCommandResponseDto: {
       clasificacionIncidenciaId: number;
@@ -1882,7 +1882,7 @@ export interface components {
     ActualizarClasificacionDto: {
       codigo: string;
       nombre: string;
-      descripcion?: Record<string, never> | null;
+      descripcion?: string | null;
       /** @enum {string} */
       estado: 'ACTIVO' | 'INACTIVO';
       /** @description ROWVERSION opaca en Base64URL */

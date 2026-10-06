@@ -99,4 +99,40 @@ describe('OpenAPI', () => {
       fechaEfectiva: { type: 'string', format: 'date-time' },
     });
   });
+
+  it('documenta como strings nullable los textos opcionales de Soporte', async () => {
+    const { body } = await request(app.getHttpServer()).get('/api/openapi.json').expect(200);
+    const schemas = body.components.schemas as Record<
+      string,
+      { properties: Record<string, { type?: string; nullable?: boolean; maxLength?: number }> }
+    >;
+
+    const expectNullableString = (schema: string, property: string, maxLength: number) => {
+      const schemaDefinition = schemas[schema];
+      if (schemaDefinition === undefined) {
+        throw new Error(`No se encontró el schema OpenAPI ${schema}.`);
+      }
+
+      const propertyDefinition = schemaDefinition.properties[property];
+      if (propertyDefinition === undefined) {
+        throw new Error(`No se encontró la propiedad OpenAPI ${schema}.${property}.`);
+      }
+
+      expect(propertyDefinition).toMatchObject({
+        type: 'string',
+        nullable: true,
+        maxLength,
+      });
+      expect(propertyDefinition.type).not.toBe('object');
+    };
+
+    expectNullableString('CrearSolicitudDto', 'referenciasExternas', 1000);
+    expectNullableString('CrearSolicitudDto', 'remitenteSnapshot', 300);
+    expectNullableString('CrearSolicitudDto', 'observaciones', 1000);
+    expectNullableString('CrearIncidenciaDto', 'referenciaOriginalBien', 500);
+    expectNullableString('CrearIncidenciaDto', 'observaciones', 1000);
+    expectNullableString('CambioEstadoDto', 'motivo', 1000);
+    expectNullableString('CambioEstadoDto', 'observaciones', 1000);
+    expectNullableString('CrearClasificacionDto', 'descripcion', 1000);
+  });
 });

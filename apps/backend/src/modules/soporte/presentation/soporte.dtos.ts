@@ -142,7 +142,7 @@ export class CrearIncidenciaDto {
   @Min(1)
   bienTecnologicoId?: number | null;
 
-  @ApiPropertyOptional({ maxLength: 500, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 500, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(500)
@@ -162,7 +162,7 @@ export class CrearIncidenciaDto {
   @IsIn(severidades)
   severidad!: 'BAJA' | 'MEDIA' | 'ALTA';
 
-  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
@@ -170,7 +170,7 @@ export class CrearIncidenciaDto {
 }
 
 export class CrearSolicitudDto {
-  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
@@ -201,13 +201,13 @@ export class CrearSolicitudDto {
   @Min(1)
   personaSolicitanteId?: number | null;
 
-  @ApiPropertyOptional({ maxLength: 300, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 300, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(300)
   remitenteSnapshot?: string | null;
 
-  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
@@ -244,12 +244,12 @@ export class IdentificarBienDto extends VersionDto {
 
 export class CambioEstadoDto {
   @ApiProperty({ enum: estados }) @IsIn(estados) nuevoEstado!: EstadoIncidencia;
-  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
   motivo?: string | null;
-  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
@@ -274,7 +274,7 @@ export class AjustarPrioridadDto {
 export class CrearClasificacionDto {
   @ApiProperty({ maxLength: 50 }) @IsString() @IsNotEmpty() @MaxLength(50) codigo!: string;
   @ApiProperty({ maxLength: 200 }) @IsString() @IsNotEmpty() @MaxLength(200) nombre!: string;
-  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
