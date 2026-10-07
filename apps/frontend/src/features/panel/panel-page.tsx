@@ -143,6 +143,7 @@ export function PanelPage(): React.JSX.Element {
         </Box>
         <Box
           component="img"
+          data-testid="panel-mascot"
           src="/branding/mascota-soporte-ti-hero.png"
           alt=""
           aria-hidden="true"
@@ -150,12 +151,12 @@ export function PanelPage(): React.JSX.Element {
             position: 'absolute',
             zIndex: 1,
             display: { xs: 'none', md: 'block' },
-            left: { md: '48%', lg: '31%', xl: '25%' },
+            left: { md: '47%', lg: '39%', xl: '32%' },
             right: 'auto',
             bottom: 0,
-            height: { md: 215, lg: 245, xl: 258 },
+            height: { md: 'clamp(195px, 20vw, 222px)', lg: 'clamp(222px, 18vw, 250px)', xl: 258 },
             width: 'auto',
-            maxWidth: '25%',
+            maxWidth: 'none',
             objectFit: 'contain',
             objectPosition: 'bottom center',
             filter: 'drop-shadow(0 14px 16px rgba(1, 28, 48, .34))',
