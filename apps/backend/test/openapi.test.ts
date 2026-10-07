@@ -100,7 +100,7 @@ describe('OpenAPI', () => {
     });
   });
 
-  it('documenta como strings nullable los textos opcionales de Soporte', async () => {
+  it('documenta scalars nullable de Soporte y Prioridad', async () => {
     const { body } = await request(app.getHttpServer()).get('/api/openapi.json').expect(200);
     const schemas = body.components.schemas as Record<
       string,
@@ -126,6 +126,26 @@ describe('OpenAPI', () => {
       expect(propertyDefinition.type).not.toBe('object');
     };
 
+    const expectNullableNumber = (schema: string, property: string) => {
+      const schemaDefinition = schemas[schema];
+      if (schemaDefinition === undefined) {
+        throw new Error(`No se encontró el schema OpenAPI ${schema}.`);
+      }
+
+      const propertyDefinition = schemaDefinition.properties[property];
+      if (propertyDefinition === undefined) {
+        throw new Error(`No se encontró la propiedad OpenAPI ${schema}.${property}.`);
+      }
+
+      expect(propertyDefinition).toMatchObject({
+        type: expect.stringMatching(/^(integer|number)$/),
+        nullable: true,
+      });
+      expect(propertyDefinition.type).not.toBe('object');
+    };
+
+    expectNullableNumber('CrearIncidenciaDto', 'bienTecnologicoId');
+    expectNullableNumber('CrearSolicitudDto', 'personaSolicitanteId');
     expectNullableString('CrearSolicitudDto', 'referenciasExternas', 1000);
     expectNullableString('CrearSolicitudDto', 'remitenteSnapshot', 300);
     expectNullableString('CrearSolicitudDto', 'observaciones', 1000);
@@ -134,5 +154,9 @@ describe('OpenAPI', () => {
     expectNullableString('CambioEstadoDto', 'motivo', 1000);
     expectNullableString('CambioEstadoDto', 'observaciones', 1000);
     expectNullableString('CrearClasificacionDto', 'descripcion', 1000);
+    expectNullableString('CrearPoliticaPrioridadDto', 'descripcion', 1000);
+    expectNullableString('CrearPoliticaPrioridadDto', 'observaciones', 1000);
+    expectNullableString('ActualizarPoliticaPrioridadDto', 'descripcion', 1000);
+    expectNullableString('ActualizarPoliticaPrioridadDto', 'observaciones', 1000);
   });
 });

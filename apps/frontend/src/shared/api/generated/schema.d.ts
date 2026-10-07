@@ -1702,7 +1702,7 @@ export interface components {
     };
     CrearIncidenciaDto: {
       clasificacionIncidenciaId: number;
-      bienTecnologicoId?: Record<string, never> | null;
+      bienTecnologicoId?: number | null;
       referenciaOriginalBien?: string | null;
       problema: string;
       /** @enum {string} */
@@ -1716,7 +1716,7 @@ export interface components {
       asunto: string;
       descripcion: string;
       unidadSolicitanteId: number;
-      personaSolicitanteId?: Record<string, never> | null;
+      personaSolicitanteId?: number | null;
       remitenteSnapshot?: string | null;
       observaciones?: string | null;
       primeraIncidencia: components['schemas']['CrearIncidenciaDto'];
@@ -1906,8 +1906,8 @@ export interface components {
     CrearPoliticaPrioridadDto: {
       codigoVersion: string;
       nombre: string;
-      descripcion?: Record<string, never> | null;
-      observaciones?: Record<string, never> | null;
+      descripcion?: string | null;
+      observaciones?: string | null;
     };
     PoliticaPrioridadCommandResponseDto: {
       politicaId: number;
@@ -1947,8 +1947,8 @@ export interface components {
     ActualizarPoliticaPrioridadDto: {
       codigoVersion: string;
       nombre: string;
-      descripcion?: Record<string, never> | null;
-      observaciones?: Record<string, never> | null;
+      descripcion?: string | null;
+      observaciones?: string | null;
       /** @description ROWVERSION opaca en Base64URL */
       version: string;
     };

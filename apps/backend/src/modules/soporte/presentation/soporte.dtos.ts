@@ -135,7 +135,7 @@ export class CrearIncidenciaDto {
   @Min(1)
   clasificacionIncidenciaId!: number;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: Number, nullable: true })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -194,7 +194,7 @@ export class CrearSolicitudDto {
   @Min(1)
   unidadSolicitanteId!: number;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: Number, nullable: true })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
