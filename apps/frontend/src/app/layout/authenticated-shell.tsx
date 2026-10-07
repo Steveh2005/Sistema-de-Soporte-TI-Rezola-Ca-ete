@@ -47,7 +47,7 @@ const sections = [
   {
     label: 'Soporte Técnico',
     icon: <BuildOutlined />,
-    children: ['Incidencias', 'Mantenimientos', 'Evaluaciones técnicas para baja'],
+    children: ['Solicitudes', 'Incidencias', 'Mantenimientos', 'Evaluaciones técnicas para baja'],
   },
   {
     label: 'Inventario',
@@ -95,6 +95,16 @@ const organizationHeaderContext: Record<string, { title: string; context: string
   },
 };
 
+function supportHeader(pathname: string): { title: string; context: string } | undefined {
+  if (pathname === '/soporte/solicitudes') {
+    return { title: 'Solicitudes', context: 'Soporte Técnico' };
+  }
+  if (pathname.startsWith('/soporte/solicitudes/')) {
+    return { title: 'Detalle de Solicitud', context: 'Soporte Técnico · Solicitudes' };
+  }
+  return undefined;
+}
+
 function expandedSectionForPath(pathname: string): string | null {
   if (pathname.startsWith('/soporte/')) return 'Soporte Técnico';
   if (pathname.startsWith('/inventario/')) return 'Inventario';
@@ -105,10 +115,12 @@ function expandedSectionForPath(pathname: string): string | null {
 function Navigation({
   canReadOrganization,
   canReadInventory,
+  canReadSupportRequests,
   onNavigate,
 }: {
   canReadOrganization: boolean;
   canReadInventory: boolean;
+  canReadSupportRequests: boolean;
   onNavigate?: () => void;
 }): React.JSX.Element {
   const navigate = useNavigate();
@@ -191,12 +203,19 @@ function Navigation({
               <Collapse in={isExpanded} timeout="auto" unmountOnExit>
                 <List disablePadding>
                   {section.children.map((item) => {
+                    const isRequests =
+                      section.label === 'Soporte Técnico' && item === 'Solicitudes';
                     const isBienes =
                       section.label === 'Inventario' && item === 'Bienes tecnológicos';
                     const isPerAssetInventory =
                       section.label === 'Inventario' && item === 'Movimientos';
-                    const enabled = isBienes && canReadInventory;
-                    const selected = enabled && location.pathname.startsWith('/inventario/bienes');
+                    const enabled =
+                      (isRequests && canReadSupportRequests) || (isBienes && canReadInventory);
+                    const selected =
+                      enabled &&
+                      (isRequests
+                        ? location.pathname.startsWith('/soporte/solicitudes')
+                        : location.pathname.startsWith('/inventario/bienes'));
                     return (
                       <Tooltip
                         key={item}
@@ -217,7 +236,7 @@ function Navigation({
                             selected={selected}
                             onClick={() => {
                               if (!enabled) return;
-                              navigate('/inventario/bienes');
+                              navigate(isRequests ? '/soporte/solicitudes' : '/inventario/bienes');
                               onNavigate?.();
                             }}
                             sx={{
@@ -316,14 +335,15 @@ export function AuthenticatedShell(): React.JSX.Element {
   const navigate = useNavigate();
   const location = useLocation();
   const header =
-    location.pathname === '/inventario/bienes'
+    supportHeader(location.pathname) ??
+    (location.pathname === '/inventario/bienes'
       ? { title: 'Bienes tecnológicos', context: 'Inventario' }
       : location.pathname.startsWith('/inventario/bienes/')
         ? { title: 'Bien tecnológico', context: 'Inventario · Bienes tecnológicos' }
         : (organizationHeaderContext[location.pathname] ?? {
             title: 'Panel General',
             context: 'Sistema de gestión tecnológica',
-          });
+          }));
   const logoutMutation = useMutation({
     mutationFn: logout,
     onSuccess: async () => {
@@ -401,6 +421,9 @@ export function AuthenticatedShell(): React.JSX.Element {
           key={location.pathname}
           canReadOrganization={session.data?.permisos.includes('organizacion.consultar') ?? false}
           canReadInventory={session.data?.permisos.includes('inventario.bienes.consultar') ?? false}
+          canReadSupportRequests={
+            session.data?.permisos.includes('soporte.solicitudes.consultar') ?? false
+          }
           onNavigate={() => setDrawerOpen(false)}
         />
       </Box>

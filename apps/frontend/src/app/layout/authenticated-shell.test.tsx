@@ -271,6 +271,37 @@ describe('AuthenticatedShell', () => {
     expect(screen.getByText('Panel sin inventario')).toBeInTheDocument();
     expect(screen.queryByText('Listado de bienes')).not.toBeInTheDocument();
   });
+
+  it('habilita únicamente la navegación de Solicitudes con el permiso de consulta', async () => {
+    effectivePermissions = ['soporte.solicitudes.consultar'];
+    const queryClient = new QueryClient();
+    render(
+      <ThemeProvider theme={theme}>
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/panel']}>
+            <Routes>
+              <Route element={<AuthenticatedShell />}>
+                <Route path="/panel" element={<div>Panel</div>} />
+                <Route path="/soporte/solicitudes" element={<div>Listado de Solicitudes</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Soporte Técnico' }));
+    const requests = screen.getByRole('button', { name: 'Solicitudes' });
+    expect(requests).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByRole('button', { name: 'Incidencias' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+
+    await userEvent.click(requests);
+    expect(await screen.findByText('Listado de Solicitudes')).toBeInTheDocument();
+  });
 });
 
 describe('AuthenticatedShell layout', () => {
