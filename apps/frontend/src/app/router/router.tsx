@@ -12,6 +12,9 @@ const OrganizationHomePage = lazy(
   () => import('../../features/organizacion/pages/organization-home-page'),
 );
 const CatalogPage = lazy(() => import('../../features/organizacion/pages/catalog-page'));
+const InstitutionalFunctionsPage = lazy(
+  () => import('../../features/organizacion/pages/institutional-functions-page'),
+);
 const PersonAssignmentsPage = lazy(
   () => import('../../features/organizacion/pages/person-assignments-page'),
 );
@@ -49,7 +52,7 @@ export const router = createBrowserRouter([
           },
           {
             path: '/datos-maestros/organizacion/funciones',
-            element: deferred(<CatalogPage kind="funcion" />),
+            element: deferred(<InstitutionalFunctionsPage />),
           },
         ],
       },

@@ -9,6 +9,7 @@ import { ApiError } from '../../shared/api/http-client';
 import { organizacionApi } from './api/organizacion-api';
 import { OrganizationTree } from './components/organization-tree';
 import CatalogPage from './pages/catalog-page';
+import InstitutionalFunctionsPage from './pages/institutional-functions-page';
 import OrganizationHomePage from './pages/organization-home-page';
 import PersonAssignmentsPage from './pages/person-assignments-page';
 import { formatLima, isFutureDate, nowInLimaLocal, toIsoWithZone } from './utils/dates';
@@ -83,6 +84,47 @@ describe('Organización — Suite Integral de Pruebas', () => {
       renderWithProviders(<OrganizationHomePage />);
       expect(screen.getByText(/No tienes acceso a esta sección/i)).toBeInTheDocument();
       expect(screen.queryByText('Unidades organizacionales')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Funciones institucionales', () => {
+    it('muestra el detalle solo después de seleccionar una función', async () => {
+      vi.spyOn(organizacionApi, 'funciones').mockResolvedValue({
+        items: [
+          {
+            funcionId: 10,
+            codigo: 'XFRITQ',
+            nombre: 'Informática',
+            descripcion: null,
+            estado: 'INACTIVA',
+            version: 'vf1',
+          },
+        ],
+        pagination: { page: 1, pageSize: 25, totalItems: 1, totalPages: 1 },
+      });
+      vi.spyOn(organizacionApi, 'funcion').mockResolvedValue({
+        funcionId: 10,
+        codigo: 'XFRITQ',
+        nombre: 'Informática',
+        descripcion: null,
+        estado: 'INACTIVA',
+        version: 'vf1',
+      });
+      vi.spyOn(organizacionApi, 'personasFuncion').mockResolvedValue({
+        items: [],
+        pagination: { page: 1, pageSize: 25, totalItems: 0, totalPages: 0 },
+      });
+
+      renderWithProviders(<InstitutionalFunctionsPage />);
+
+      expect(
+        await screen.findByText('Selecciona una función para revisar su información'),
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('option', { name: /Informática/i }));
+
+      expect(await screen.findByText('No se registró una descripción.')).toBeInTheDocument();
+      expect(await screen.findByText('No hay personas asignadas.')).toBeInTheDocument();
+      expect(organizacionApi.funcion).toHaveBeenCalledWith(10, expect.any(AbortSignal));
     });
   });
 
