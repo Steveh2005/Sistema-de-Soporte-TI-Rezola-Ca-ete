@@ -42,7 +42,7 @@ describe('formularios de Soporte', () => {
         clasificacionIncidenciaId: 2,
         bienTecnologicoId: null,
         referenciaOriginalBien: null,
-        problema: 'Sin acceso',
+        problema: 'Sin conectividad',
         impacto: 'MEDIO',
         severidad: 'ALTA',
         observaciones: null,

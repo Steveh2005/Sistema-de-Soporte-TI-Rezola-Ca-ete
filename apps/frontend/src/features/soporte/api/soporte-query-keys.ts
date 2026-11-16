@@ -17,5 +17,8 @@ export const soporteKeys = {
       fechaRecepcionHasta ?? null,
     ] as const,
   solicitud: (solicitudId: number) => ['soporte', 'solicitudes', solicitudId] as const,
+  incidencia: (incidenciaId: number) => ['soporte', 'incidencias', incidenciaId] as const,
+  politicas: ['soporte', 'politicas-prioridad'] as const,
+  politica: (politicaId: number) => ['soporte', 'politicas-prioridad', politicaId] as const,
   clasificaciones: ['soporte', 'clasificaciones'] as const,
 };

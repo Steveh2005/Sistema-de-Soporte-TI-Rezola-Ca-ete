@@ -45,7 +45,9 @@ export function LoginPage(): React.JSX.Element {
   const error =
     csrfError ??
     (mutation.error instanceof ApiError
-      ? mutation.error.message
+      ? mutation.error.status === 401
+        ? 'Usuario o contraseña incorrectos.'
+        : mutation.error.message
       : mutation.isError
         ? 'No fue posible iniciar sesión.'
         : null);
@@ -245,7 +247,7 @@ export function LoginPage(): React.JSX.Element {
                 maxWidth: 500,
               }}
             >
-              Ingresa al Sistema Web de Gestión de Soporte e Inventario Tecnológico.
+              Ingresa al Sistema Web de Soporte TI.
             </Typography>
           </Box>
 

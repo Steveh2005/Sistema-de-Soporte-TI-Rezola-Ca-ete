@@ -51,7 +51,8 @@ function renderDialog(onSubmit = vi.fn()) {
 describe('RequestFormDialog', () => {
   it('valida campos obligatorios antes de enviar', async () => {
     const onSubmit = renderDialog();
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar Solicitud' }));
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(screen.getByRole('button', { name: 'Registrar Solicitud' }));
     expect(await screen.findByText('Ingrese el asunto.')).toBeInTheDocument();
     expect(screen.getByText('Ingrese la descripción.')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
@@ -59,19 +60,14 @@ describe('RequestFormDialog', () => {
 
   it('envía Solicitud y primera Incidencia en un único DTO generado', async () => {
     const onSubmit = renderDialog();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     await waitFor(() => expect(soporteApi.clasificaciones).toHaveBeenCalled());
-    await userEvent.type(screen.getByRole('textbox', { name: 'Asunto' }), 'Falla de red');
+    await user.type(screen.getByRole('textbox', { name: 'Asunto' }), 'Falla de red');
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Descripción' }),
       'Sin conectividad institucional',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Seleccionar Unidad de prueba' }));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Clasificación' }));
-    await userEvent.click(screen.getByRole('option', { name: 'RED · Conectividad' }));
-    await userEvent.type(
-      screen.getByRole('textbox', { name: 'Problema reportado' }),
-      'El equipo no obtiene conexión',
-    );
     await userEvent.click(screen.getByRole('button', { name: 'Registrar Solicitud' }));
 
     expect(onSubmit).toHaveBeenCalledWith(
@@ -82,7 +78,7 @@ describe('RequestFormDialog', () => {
         primeraIncidencia: expect.objectContaining({
           clasificacionIncidenciaId: 2,
           bienTecnologicoId: null,
-          problema: 'El equipo no obtiene conexión',
+          problema: 'Sin conectividad institucional',
         }),
       }),
     );

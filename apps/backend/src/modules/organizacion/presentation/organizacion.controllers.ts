@@ -25,6 +25,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import {
   ActivarFuncionInstitucionalUseCase,
+  ActualizarPersonaUseCase,
   ActivarUbicacionFisicaUseCase,
   ActivarUnidadOrganizacionalUseCase,
   ActualizarFuncionInstitucionalUseCase,
@@ -35,6 +36,7 @@ import {
   CambiarUbicacionPadreUseCase,
   CambiarUnidadPadreUseCase,
   CrearFuncionInstitucionalUseCase,
+  CrearPersonaUseCase,
   CrearUbicacionFisicaUseCase,
   CrearUnidadOrganizacionalUseCase,
   FinalizarAsignacionFuncionInstitucionalUseCase,
@@ -54,6 +56,7 @@ import type { AuthenticatedRequest } from '../../seguridad/presentation/security
 import { SessionAuthGuard } from '../../seguridad/presentation/session-auth.guard';
 import {
   AliasUnidadResponseDto,
+  ActualizarPersonaDto,
   ActualizarFuncionDto,
   ActualizarUbicacionDto,
   ActualizarUnidadDto,
@@ -63,6 +66,7 @@ import {
   AsignacionOrganizacionalResponseDto,
   CambiarPadreDto,
   CrearFuncionDto,
+  CrearPersonaDto,
   CrearUbicacionDto,
   CrearUnidadDto,
   FinalizarAsignacionDto,
@@ -71,6 +75,7 @@ import {
   HistoricalQueryDto,
   PaginationQueryDto,
   PersonasPageResponseDto,
+  PersonaResponseDto,
   ReasignarPersonaDto,
   RegistrarAliasDto,
   UbicacionResponseDto,
@@ -319,6 +324,8 @@ export class UbicacionesFisicasController {
 export class PersonasOrganizacionController {
   constructor(
     private readonly queries: OrganizacionQueryService,
+    private readonly create: CrearPersonaUseCase,
+    private readonly update: ActualizarPersonaUseCase,
     private readonly reassign: ReasignarPersonaAUnidadUseCase,
   ) {}
 
@@ -327,6 +334,33 @@ export class PersonasOrganizacionController {
   @ApiOkResponse({ type: PersonasPageResponseDto })
   list(@Query() query: PaginationQueryDto) {
     return this.queries.personas(query.page, query.pageSize, query.search);
+  }
+
+  @Post('personas')
+  @UseGuards(CsrfGuard)
+  @RequirePermission('organizacion.personas.asignar')
+  @ApiCreatedResponse({ type: PersonaResponseDto })
+  createPerson(@Body() body: CrearPersonaDto, @Req() request: AuthenticatedRequest) {
+    return this.create.execute(body, actor(request));
+  }
+
+  @Get('personas/:personaId')
+  @RequirePermission('organizacion.consultar')
+  @ApiOkResponse({ type: PersonaResponseDto })
+  person(@Param('personaId', ParseIntPipe) id: number) {
+    return this.queries.persona(id);
+  }
+
+  @Patch('personas/:personaId')
+  @UseGuards(CsrfGuard)
+  @RequirePermission('organizacion.personas.asignar')
+  @ApiOkResponse({ type: PersonaResponseDto })
+  updatePerson(
+    @Param('personaId', ParseIntPipe) id: number,
+    @Body() body: ActualizarPersonaDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.update.execute(id, body, actor(request));
   }
 
   @Get('personas/:personaId/asignaciones-organizacionales')

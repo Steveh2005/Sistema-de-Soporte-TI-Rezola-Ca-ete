@@ -1,0 +1,25 @@
+/* v1.1 aprobado 2026-11-05: software, licencias, asignaciones e instalaciones. */
+CREATE SCHEMA sw;
+GO
+CREATE TABLE sw.producto_software(producto_software_id INT IDENTITY PRIMARY KEY,nombre NVARCHAR(200) NOT NULL UNIQUE,regimen_control VARCHAR(12) NOT NULL,descripcion NVARCHAR(1000) NULL,estado VARCHAR(10) NOT NULL DEFAULT 'ACTIVO',observaciones NVARCHAR(1000) NULL,row_version ROWVERSION NOT NULL,CONSTRAINT ck_sw_producto_regimen CHECK(regimen_control IN('LIBRE','CONTROLADO')),CONSTRAINT ck_sw_producto_estado CHECK(estado IN('ACTIVO','INACTIVO')));
+GO
+CREATE TABLE sw.version_software(version_software_id INT IDENTITY PRIMARY KEY,producto_software_id INT NOT NULL,etiqueta NVARCHAR(100) NOT NULL,descripcion NVARCHAR(1000) NULL,fecha_publicacion DATE NULL,estado VARCHAR(10) NOT NULL DEFAULT 'ACTIVO',row_version ROWVERSION NOT NULL,CONSTRAINT fk_sw_version_producto FOREIGN KEY(producto_software_id) REFERENCES sw.producto_software(producto_software_id),CONSTRAINT uq_sw_version UNIQUE(producto_software_id,etiqueta),CONSTRAINT ck_sw_version_estado CHECK(estado IN('ACTIVO','INACTIVO')));
+GO
+CREATE TABLE sw.licencia_software(licencia_software_id INT IDENTITY PRIMARY KEY,producto_software_id INT NOT NULL,version_software_id INT NULL,cantidad_derechos INT NOT NULL,modalidad VARCHAR(10) NOT NULL,fecha_inicio DATE NULL,fecha_fin DATE NULL,referencia_compra NVARCHAR(300) NULL,identificador_comercial NVARCHAR(300) NULL,estado VARCHAR(12) NOT NULL DEFAULT 'HABILITADA',observaciones NVARCHAR(1000) NULL,row_version ROWVERSION NOT NULL,CONSTRAINT fk_sw_licencia_producto FOREIGN KEY(producto_software_id) REFERENCES sw.producto_software(producto_software_id),CONSTRAINT fk_sw_licencia_version FOREIGN KEY(version_software_id) REFERENCES sw.version_software(version_software_id),CONSTRAINT ck_sw_licencia_derechos CHECK(cantidad_derechos>0),CONSTRAINT ck_sw_licencia_modalidad CHECK(modalidad IN('PERPETUA','TEMPORAL')),CONSTRAINT ck_sw_licencia_estado CHECK(estado IN('HABILITADA','SUSPENDIDA','VENCIDA')),CONSTRAINT ck_sw_licencia_vigencia CHECK((modalidad='PERPETUA' AND fecha_fin IS NULL) OR (modalidad='TEMPORAL' AND fecha_inicio IS NOT NULL AND fecha_fin>=fecha_inicio)));
+GO
+CREATE TABLE sw.asignacion_licencia(asignacion_licencia_id INT IDENTITY PRIMARY KEY,licencia_software_id INT NOT NULL,bien_tecnologico_id INT NOT NULL,vigente_desde DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),vigente_hasta DATETIME2(0) NULL,motivo_liberacion NVARCHAR(1000) NULL,observaciones NVARCHAR(1000) NULL,row_version ROWVERSION NOT NULL,CONSTRAINT fk_sw_asignacion_licencia FOREIGN KEY(licencia_software_id) REFERENCES sw.licencia_software(licencia_software_id),CONSTRAINT fk_sw_asignacion_bien FOREIGN KEY(bien_tecnologico_id) REFERENCES inv.bien_tecnologico(bien_tecnologico_id),CONSTRAINT ck_sw_asignacion_vigencia CHECK(vigente_hasta IS NULL OR vigente_hasta>vigente_desde));
+GO
+CREATE UNIQUE INDEX ux_sw_asignacion_activa ON sw.asignacion_licencia(licencia_software_id,bien_tecnologico_id) WHERE vigente_hasta IS NULL;
+GO
+CREATE TABLE sw.instalacion_software(instalacion_software_id INT IDENTITY PRIMARY KEY,bien_tecnologico_id INT NOT NULL,version_software_id INT NOT NULL,asignacion_licencia_id INT NULL,fecha_instalacion DATE NULL,fecha_registro DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),fecha_desinstalacion DATETIME2(0) NULL,observaciones NVARCHAR(1000) NULL,row_version ROWVERSION NOT NULL,CONSTRAINT fk_sw_instalacion_bien FOREIGN KEY(bien_tecnologico_id) REFERENCES inv.bien_tecnologico(bien_tecnologico_id),CONSTRAINT fk_sw_instalacion_version FOREIGN KEY(version_software_id) REFERENCES sw.version_software(version_software_id),CONSTRAINT fk_sw_instalacion_asignacion FOREIGN KEY(asignacion_licencia_id) REFERENCES sw.asignacion_licencia(asignacion_licencia_id),CONSTRAINT ck_sw_instalacion_fechas CHECK(fecha_desinstalacion IS NULL OR fecha_instalacion IS NULL OR fecha_desinstalacion>=fecha_instalacion));
+GO
+CREATE UNIQUE INDEX ux_sw_instalacion_activa ON sw.instalacion_software(bien_tecnologico_id,version_software_id) WHERE fecha_desinstalacion IS NULL;
+GO
+DECLARE @rol INT=(SELECT rol_sistema_id FROM seg.rol_sistema WHERE codigo='administrador');
+DECLARE @p TABLE(codigo VARCHAR(150),nombre NVARCHAR(150));
+INSERT @p VALUES('software.consultar',N'Consultar software y licencias'),('software.productos.crear',N'Crear productos de software'),('software.licencias.crear',N'Registrar licencias'),('software.licencias.asignar',N'Asignar y liberar licencias'),('software.instalaciones.registrar',N'Registrar instalaciones');
+INSERT seg.permiso(codigo,nombre,ambito_funcional,estado) SELECT codigo,nombre,'software','ACTIVO' FROM @p x WHERE NOT EXISTS(SELECT 1 FROM seg.permiso p WHERE p.codigo=x.codigo);
+INSERT seg.rol_permiso(rol_sistema_id,permiso_id) SELECT @rol,p.permiso_id FROM seg.permiso p JOIN @p x ON x.codigo=p.codigo WHERE NOT EXISTS(SELECT 1 FROM seg.rol_permiso rp WHERE rp.rol_sistema_id=@rol AND rp.permiso_id=p.permiso_id);
+GO
+GRANT SELECT,INSERT,UPDATE ON SCHEMA::sw TO [rezola_soporte_ti_dev_runtime];
+GO

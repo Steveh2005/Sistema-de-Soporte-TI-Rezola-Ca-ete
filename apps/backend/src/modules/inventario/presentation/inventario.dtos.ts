@@ -41,6 +41,11 @@ export class CrearBienDto {
   @ApiProperty() @IsInt() @Min(1) tipoId!: number;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsInt() @Min(1) marcaId?: number | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsInt() @Min(1) modeloId?: number | null;
+  @ApiPropertyOptional({ maxLength: 200, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  modeloManual?: string | null;
   @ApiProperty({ maxLength: 500 })
   @IsString()
   @IsNotEmpty()
@@ -67,6 +72,11 @@ export class CrearBienDto {
   @IsString()
   @MaxLength(1000)
   observaciones?: string | null;
+  @ApiPropertyOptional({ maxLength: 200, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  codigoPatrimonial?: string | null;
   @ApiPropertyOptional({ type: CaracteristicaValorDto, isArray: true })
   @IsOptional()
   @IsArray()
@@ -78,6 +88,11 @@ export class ActualizarBienDto extends VersionCommandDto {
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) tipoId?: number;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsInt() @Min(1) marcaId?: number | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsInt() @Min(1) modeloId?: number | null;
+  @ApiPropertyOptional({ maxLength: 200, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  modeloManual?: string | null;
   @ApiPropertyOptional({ maxLength: 500 })
   @IsOptional()
   @IsString()
@@ -150,6 +165,7 @@ export class BienTecnologicoResponseDto {
 
 export class BienTecnologicoResumenResponseDto {
   @ApiProperty() bienId!: number;
+  @ApiProperty({ type: String, nullable: true }) codigoPatrimonial!: string | null;
   @ApiProperty() descripcionInstitucional!: string;
   @ApiProperty({ enum: conditions }) condicion!: string;
   @ApiProperty({ enum: technicalStates }) estadoTecnico!: string;

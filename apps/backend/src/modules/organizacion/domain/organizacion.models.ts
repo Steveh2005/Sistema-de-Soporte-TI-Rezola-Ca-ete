@@ -42,6 +42,11 @@ export interface PersonaResumen {
   estado: 'ACTIVO' | 'INACTIVO';
 }
 
+export interface Persona extends PersonaResumen {
+  observaciones: string | null;
+  version: string;
+}
+
 export interface AsignacionOrganizacional {
   asignacionId: number;
   personaId: number;

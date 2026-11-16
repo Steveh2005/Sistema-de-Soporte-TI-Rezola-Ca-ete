@@ -1541,6 +1541,7 @@ export interface components {
     };
     BienTecnologicoResumenResponseDto: {
       bienId: number;
+      codigoPatrimonial: string | null;
       descripcionInstitucional: string;
       /** @enum {string} */
       condicion: 'OPERATIVO' | 'INOPERATIVO';
@@ -1618,6 +1619,7 @@ export interface components {
        */
       estadoValidacion: 'PENDIENTE_VALIDACION' | 'VALIDADO' | 'ANULADO';
       observaciones?: Record<string, never> | null;
+      codigoPatrimonial?: string | null;
       caracteristicas?: components['schemas']['CaracteristicaValorDto'][];
     };
     ActualizarBienDto: {

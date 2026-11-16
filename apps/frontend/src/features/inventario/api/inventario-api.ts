@@ -41,6 +41,11 @@ export const inventarioApi = {
     httpPost<BienTecnologico>('/api/v1/bienes-tecnologicos', input),
   actualizarBien: (bienId: number, input: ActualizarBienInput) =>
     httpPatch<BienTecnologico>(`/api/v1/bienes-tecnologicos/${bienId}`, input),
+  validarBien: (bienId: number, version: string) =>
+    httpPatch<BienTecnologico>(`/api/v1/bienes-tecnologicos/${bienId}`, {
+      version,
+      estadoValidacion: 'VALIDADO',
+    }),
   tiposElemento: (signal?: AbortSignal) =>
     httpGet<TipoElementoTecnologico[]>('/api/v1/tipos-elementos-tecnologicos', signal),
   marcas: (signal?: AbortSignal) => httpGet<Marca[]>('/api/v1/marcas', signal),

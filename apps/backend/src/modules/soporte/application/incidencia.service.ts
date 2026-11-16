@@ -526,6 +526,7 @@ export class IncidenciaService {
         codigo: clasificacionCodigo,
         nombre: clasificacionNombre,
       },
+      unidadSolicitante: { unidadId: unidadSolicitanteId, nombre: unidadSolicitanteNombre },
       solicitud: {
         solicitudId: value.solicitudSoporteId,
         referenciasExternas: solicitudReferenciasExternas,

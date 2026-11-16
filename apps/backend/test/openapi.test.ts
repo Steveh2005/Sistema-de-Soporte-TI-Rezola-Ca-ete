@@ -5,9 +5,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 describe('OpenAPI', () => {
   let app: INestApplication;
   const previousNodeEnv = process.env.NODE_ENV;
+  const previousDatabaseSkipInitialization = process.env.DATABASE_SKIP_INITIALIZATION;
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
+    process.env.DATABASE_SKIP_INITIALIZATION = 'true';
     vi.resetModules();
     const { createApplication } = await import('../src/bootstrap');
     app = await createApplication();
@@ -15,9 +17,12 @@ describe('OpenAPI', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    if (app) await app.close();
     if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previousNodeEnv;
+    if (previousDatabaseSkipInitialization === undefined)
+      delete process.env.DATABASE_SKIP_INITIALIZATION;
+    else process.env.DATABASE_SKIP_INITIALIZATION = previousDatabaseSkipInitialization;
   });
 
   it('publica el documento en la ruta aprobada', async () => {
@@ -29,6 +34,7 @@ describe('OpenAPI', () => {
     expect(response.body.paths).toHaveProperty('/api/v1/auth/login');
     expect(response.body.paths).toHaveProperty('/api/v1/auth/logout');
     expect(response.body.paths).toHaveProperty('/api/v1/auth/me');
+    expect(response.body.paths).toHaveProperty('/api/v1/componentes-accesorios');
     expect(response.body.components.schemas.LiveResponseDto.properties.status).toBeDefined();
     expect(response.body.components.schemas.SesionActualResponseDto.properties).toMatchObject({
       cuentaId: { type: 'number' },

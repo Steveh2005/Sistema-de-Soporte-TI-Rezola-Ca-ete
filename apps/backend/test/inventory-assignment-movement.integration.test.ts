@@ -49,7 +49,10 @@ integration('Inventario Asignaciones y Movimientos simples con SQL Server', () =
   }
 
   beforeAll(async () => {
-    expect(process.env.SQL_DATABASE).toBe('REZOLA_SOPORTE_TI_DEV');
+    expect(['REZOLA_SOPORTE_TI_M03_TEST', 'REZOLA_SOPORTE_TI_INTEGRATION_TEST']).toContain(
+      process.env.SQL_DATABASE,
+    );
+    expect(process.env.M03_SQL_ISOLATION_APPROVED).toBe('true');
     pool = await new sql.ConnectionPool({
       server: process.env.MIGRATION_SQL_SERVER!,
       port: Number(process.env.MIGRATION_SQL_PORT ?? '1433'),

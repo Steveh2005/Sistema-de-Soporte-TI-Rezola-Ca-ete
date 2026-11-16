@@ -21,6 +21,7 @@ interface LoginRow {
   hashScrypt: string;
   debeCambiarPassword: boolean;
   bloqueadoHasta: Date | null;
+  fechaExpiracionTemporal: Date | null;
 }
 
 interface SessionRow extends LoginRow {
@@ -45,7 +46,8 @@ export class SeguridadRepository {
          p.apellidos,
          cr.hash_scrypt AS hashScrypt,
          cr.debe_cambiar_password AS debeCambiarPassword,
-         cr.bloqueado_hasta AS bloqueadoHasta
+         cr.bloqueado_hasta AS bloqueadoHasta,
+         cr.fecha_expiracion_temporal AS fechaExpiracionTemporal
        FROM seg.cuenta_usuario c
        INNER JOIN org.persona p ON p.persona_id = c.persona_id
        INNER JOIN seg.credencial_local cr ON cr.cuenta_usuario_id = c.cuenta_usuario_id
@@ -128,7 +130,8 @@ export class SeguridadRepository {
          p.apellidos,
          cr.hash_scrypt AS hashScrypt,
          cr.debe_cambiar_password AS debeCambiarPassword,
-         cr.bloqueado_hasta AS bloqueadoHasta
+         cr.bloqueado_hasta AS bloqueadoHasta,
+         cr.fecha_expiracion_temporal AS fechaExpiracionTemporal
        FROM seg.sesion_usuario s
        INNER JOIN seg.cuenta_usuario c ON c.cuenta_usuario_id = s.cuenta_usuario_id
        INNER JOIN org.persona p ON p.persona_id = c.persona_id

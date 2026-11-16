@@ -71,3 +71,30 @@ export async function httpPost<T>(path: `/${string}`, body?: unknown): Promise<T
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
+
+export async function httpPut<T>(path: `/${string}`, body: unknown): Promise<T> {
+  return request<T>(path, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function httpPostForm<T>(path: `/${string}`, body: FormData): Promise<T> {
+  return request<T>(path, {
+    method: 'POST',
+    headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {},
+    body,
+  });
+}
+
+export async function httpPatchForm<T>(path: `/${string}`, body: FormData): Promise<T> {
+  return request<T>(path, {
+    method: 'PATCH',
+    headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {},
+    body,
+  });
+}

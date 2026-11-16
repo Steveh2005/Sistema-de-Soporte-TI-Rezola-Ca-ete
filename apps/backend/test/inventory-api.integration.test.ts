@@ -43,7 +43,10 @@ integration('Inventario Bienes API end-to-end', () => {
   let fixture: Fixture;
 
   beforeAll(async () => {
-    expect(process.env.SQL_DATABASE).toBe('REZOLA_SOPORTE_TI_DEV');
+    expect(['REZOLA_SOPORTE_TI_M03_TEST', 'REZOLA_SOPORTE_TI_INTEGRATION_TEST']).toContain(
+      process.env.SQL_DATABASE,
+    );
+    expect(process.env.M03_SQL_ISOLATION_APPROVED).toBe('true');
     const hasher = new ScryptPasswordHasher();
     const adminPassword = randomBytes(32).toString('base64url');
     const restrictedPassword = randomBytes(32).toString('base64url');

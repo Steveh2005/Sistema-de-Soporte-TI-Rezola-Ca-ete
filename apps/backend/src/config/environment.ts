@@ -14,6 +14,14 @@ const environmentSchema = z
     SQL_PASSWORD: z.string().min(1).optional(),
     SQL_ENCRYPT: booleanText.default(true),
     SQL_TRUST_SERVER_CERTIFICATE: booleanText.default(false),
+    DATABASE_SKIP_INITIALIZATION: booleanText.default(false),
+    TEMP_PASSWORD_EXPIRATION_HOURS: z.coerce.number().int().positive().default(24),
+    FICHAS_PEDIDO_MAX_FILE_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(10 * 1024 * 1024),
+    FICHAS_PEDIDO_STORAGE_PATH: z.string().trim().min(1).default('.data/fichas-pedido'),
   })
   .superRefine((value, context) => {
     if ((value.SQL_USER === undefined) !== (value.SQL_PASSWORD === undefined)) {
@@ -39,6 +47,10 @@ export function validateEnvironment(source: Record<string, unknown>): Environmen
     SQL_PASSWORD: source.SQL_PASSWORD,
     SQL_ENCRYPT: source.SQL_ENCRYPT,
     SQL_TRUST_SERVER_CERTIFICATE: source.SQL_TRUST_SERVER_CERTIFICATE,
+    DATABASE_SKIP_INITIALIZATION: source.DATABASE_SKIP_INITIALIZATION,
+    TEMP_PASSWORD_EXPIRATION_HOURS: source.TEMP_PASSWORD_EXPIRATION_HOURS,
+    FICHAS_PEDIDO_MAX_FILE_BYTES: source.FICHAS_PEDIDO_MAX_FILE_BYTES,
+    FICHAS_PEDIDO_STORAGE_PATH: source.FICHAS_PEDIDO_STORAGE_PATH,
   };
 
   return environmentSchema.parse(selected);

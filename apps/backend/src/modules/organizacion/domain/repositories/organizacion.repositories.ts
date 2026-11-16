@@ -7,11 +7,34 @@ import type {
   FuncionInstitucional,
   ModalidadFuncion,
   Paginated,
+  Persona,
   PersonaResumen,
   TipoUbicacion,
   UbicacionFisica,
   UnidadOrganizacional,
 } from '../organizacion.models';
+
+export interface PersonaCreateInput {
+  nombres: string;
+  apellidos: string;
+  observaciones: string | null;
+  estado: 'ACTIVO' | 'INACTIVO';
+}
+
+export interface PersonaUpdateInput {
+  nombres?: string;
+  apellidos?: string;
+  observaciones?: string | null;
+  estado?: 'ACTIVO' | 'INACTIVO';
+  version: Buffer;
+}
+
+export abstract class PersonaRepository {
+  abstract create(input: PersonaCreateInput, actor: ActorOperacion): Promise<Persona>;
+  abstract update(id: number, input: PersonaUpdateInput, actor: ActorOperacion): Promise<Persona>;
+  abstract get(id: number): Promise<Persona>;
+  abstract list(page: number, size: number, search?: string): Promise<Paginated<Persona>>;
+}
 
 export interface UnidadCreateInput {
   unidadPadreId: number | null;

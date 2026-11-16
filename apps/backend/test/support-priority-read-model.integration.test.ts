@@ -203,6 +203,7 @@ integration('Read models de Solicitud e Incidencia con SQL Server', () => {
       prioridadActual: 'CRITICA',
       secuenciaPrioridadActual: 2,
       tipoDeterminacionPrioridadActual: 'AJUSTE_MANUAL',
+      unidadSolicitante: { unidadId: unidadAId, nombre: `${tag} unidad A` },
       solicitud: {
         solicitudId: solicitudAId,
         unidadSolicitante: { unidadId: unidadAId, nombre: `${tag} unidad A` },

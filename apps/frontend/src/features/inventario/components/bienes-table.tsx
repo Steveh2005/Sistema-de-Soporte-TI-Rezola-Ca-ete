@@ -1,4 +1,4 @@
-import { VisibilityOutlined } from '@mui/icons-material';
+import { Inventory2Outlined, VisibilityOutlined } from '@mui/icons-material';
 import {
   Box,
   Button,
@@ -36,13 +36,26 @@ export function BienesTable({
       <TableContainer
         component={Card}
         variant="outlined"
-        sx={{ display: { xs: 'none', md: 'block' }, borderRadius: 2, overflow: 'hidden' }}
+        sx={{
+          display: { xs: 'none', md: 'block' },
+          borderRadius: 3,
+          overflow: 'hidden',
+          borderColor: 'divider',
+          boxShadow: '0 8px 28px rgba(13, 54, 82, 0.06)',
+        }}
       >
         <Table aria-label="Bienes tecnológicos" size="small" sx={{ tableLayout: 'fixed' }}>
           <TableHead>
             <TableRow
               sx={{
-                '& .MuiTableCell-root': { bgcolor: 'action.hover', fontWeight: 700, py: 1.25 },
+                '& .MuiTableCell-root': {
+                  bgcolor: 'rgba(7, 89, 133, 0.055)',
+                  color: 'text.secondary',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  letterSpacing: '.015em',
+                  py: 1.5,
+                },
               }}
             >
               <TableCell sx={{ width: '17%' }}>Descripción</TableCell>
@@ -58,11 +71,37 @@ export function BienesTable({
           </TableHead>
           <TableBody>
             {items.map((item) => (
-              <TableRow key={item.bienId} hover sx={{ '& .MuiTableCell-root': { py: 1.25 } }}>
+              <TableRow
+                key={item.bienId}
+                hover
+                sx={{
+                  '& .MuiTableCell-root': { py: 1.35, borderColor: 'rgba(216, 226, 234, .8)' },
+                  '&:last-child .MuiTableCell-root': { borderBottom: 0 },
+                }}
+              >
                 <TableCell>
-                  <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
-                    {item.descripcionInstitucional}
-                  </Typography>
+                  <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        placeItems: 'center',
+                        flex: '0 0 auto',
+                        width: 34,
+                        height: 34,
+                        color: 'primary.main',
+                        bgcolor: 'rgba(7, 89, 133, .09)',
+                        borderRadius: 1.5,
+                      }}
+                    >
+                      <Inventory2Outlined fontSize="small" />
+                    </Box>
+                    <Typography variant="body2" sx={{ fontWeight: 800, overflowWrap: 'anywhere' }}>
+                      {item.descripcionInstitucional}
+                    </Typography>
+                    <Secondary>
+                      Código patrimonial: {item.codigoPatrimonial ?? 'No consignado'}
+                    </Secondary>
+                  </Stack>
                 </TableCell>
                 <TableCell>
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -102,10 +141,35 @@ export function BienesTable({
 
       <Stack spacing={1.5} sx={{ display: { xs: 'flex', md: 'none' } }}>
         {items.map((item) => (
-          <Card key={item.bienId} variant="outlined">
+          <Card
+            key={item.bienId}
+            variant="outlined"
+            sx={{ borderRadius: 3, boxShadow: '0 6px 20px rgba(13, 54, 82, 0.05)' }}
+          >
             <CardContent>
-              <Typography sx={{ fontWeight: 700 }}>{item.descripcionInstitucional}</Typography>
-              <Secondary>{item.tipoNombre}</Secondary>
+              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+                <Box
+                  sx={{
+                    display: 'grid',
+                    placeItems: 'center',
+                    flex: '0 0 auto',
+                    width: 42,
+                    height: 42,
+                    color: 'primary.main',
+                    bgcolor: 'rgba(7, 89, 133, .09)',
+                    borderRadius: 2,
+                  }}
+                >
+                  <Inventory2Outlined />
+                </Box>
+                <Box>
+                  <Typography sx={{ fontWeight: 800 }}>{item.descripcionInstitucional}</Typography>
+                  <Secondary>
+                    Código patrimonial: {item.codigoPatrimonial ?? 'No consignado'}
+                  </Secondary>
+                  <Secondary>{item.tipoNombre}</Secondary>
+                </Box>
+              </Stack>
               <Secondary>
                 {[item.marcaNombre, item.modeloDenominacion].filter(Boolean).join(' · ') || '—'}
               </Secondary>

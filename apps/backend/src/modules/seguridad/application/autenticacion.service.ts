@@ -3,6 +3,7 @@ import type { BootstrapAdministradorInput, SesionActual } from '../domain/seguri
 import { ScryptPasswordHasher } from '../infrastructure/scrypt-password-hasher';
 import { SecurityTokenService } from '../infrastructure/security-token.service';
 import { SeguridadRepository } from '../infrastructure/seguridad.repository';
+import { DatabaseService } from '../../../infrastructure/database/database.service';
 
 export const GENERIC_LOGIN_MESSAGE = 'Usuario o contraseña inválidos.';
 
@@ -12,6 +13,7 @@ export class AutenticacionService {
     private readonly repository: SeguridadRepository,
     private readonly passwordHasher: ScryptPasswordHasher,
     private readonly tokens: SecurityTokenService,
+    private readonly database: DatabaseService,
   ) {}
 
   async login(
@@ -30,7 +32,11 @@ export class AutenticacionService {
     const administrativelyAvailable =
       credential.estadoCuenta === 'ACTIVA' && credential.estadoPersona === 'ACTIVO';
     const temporarilyLocked = credential.bloqueadoHasta !== null && credential.bloqueadoHasta > now;
-    if (!administrativelyAvailable || temporarilyLocked) {
+    const expiredTemporaryPassword =
+      credential.debeCambiarPassword &&
+      credential.fechaExpiracionTemporal !== null &&
+      credential.fechaExpiracionTemporal <= now;
+    if (!administrativelyAvailable || temporarilyLocked || expiredTemporaryPassword) {
       await this.passwordHasher.verifyDummy(password);
       await this.repository.rejectLogin(credential.cuentaId, false);
       throw new UnauthorizedException(GENERIC_LOGIN_MESSAGE);
@@ -60,6 +66,24 @@ export class AutenticacionService {
     );
     if (!current) throw new UnauthorizedException('Sesión no válida.');
     return current;
+  }
+
+  async cambiarPassword(cuentaId: number, password: string): Promise<void> {
+    const hash = await this.passwordHasher.hash(password);
+    await this.database.transaction(async (runner) => {
+      await runner.query(
+        `UPDATE seg.credencial_local SET hash_scrypt=@1,debe_cambiar_password=0,
+         fecha_cambio=SYSUTCDATETIME(),
+         fecha_expiracion_temporal=NULL,
+         fallos_consecutivos=0,ultimo_fallo=NULL,bloqueado_hasta=NULL WHERE cuenta_usuario_id=@0;`,
+        [cuentaId, hash],
+      );
+      await runner.query(
+        `INSERT INTO aud.registro_auditoria(fecha_evento,tipo_actor,cuenta_usuario_id,categoria,accion,tipo_objeto,clave_objeto,resultado,detalle,valores_anteriores,valores_nuevos,contexto_tecnico,operacion_id)
+         VALUES(SYSUTCDATETIME(),'CUENTA_USUARIO',@0,'SEGURIDAD','CAMBIAR_PASSWORD','CuentaUsuario',CONVERT(NVARCHAR(200),@0),'EXITO',NULL,NULL,NULL,NULL,NULL);`,
+        [cuentaId],
+      );
+    });
   }
 
   hashPassword(password: string): Promise<string> {

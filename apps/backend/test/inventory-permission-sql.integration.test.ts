@@ -38,7 +38,9 @@ integration('seeds SQL de permisos de Bienes', () => {
   let pool: sql.ConnectionPool;
 
   beforeAll(async () => {
-    expect(process.env.MIGRATION_SQL_DATABASE).toBe('REZOLA_SOPORTE_TI_DEV');
+    expect(['REZOLA_SOPORTE_TI_M03_TEST', 'REZOLA_SOPORTE_TI_INTEGRATION_TEST']).toContain(
+      process.env.MIGRATION_SQL_DATABASE,
+    );
     pool = await new sql.ConnectionPool(connectionConfig()).connect();
   }, 30_000);
 

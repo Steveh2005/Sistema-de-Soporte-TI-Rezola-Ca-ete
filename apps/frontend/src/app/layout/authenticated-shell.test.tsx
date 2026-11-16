@@ -183,6 +183,31 @@ describe('AuthenticatedShell', () => {
     expect(screen.queryByText('Bienes tecnológicos')).not.toBeInTheDocument();
   });
 
+  it('habilita Actas de entrega y navega con su permiso de consulta', async () => {
+    effectivePermissions = ['actas.entrega.consultar'];
+    const queryClient = new QueryClient();
+    render(
+      <ThemeProvider theme={theme}>
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/panel']}>
+            <Routes>
+              <Route element={<AuthenticatedShell />}>
+                <Route path="/panel" element={<div>Panel</div>} />
+                <Route path="/documentos-y-firma/actas-entrega" element={<div>Actas</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir menú' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Documentos y Firma' }));
+    const actas = screen.getByRole('button', { name: 'Actas de entrega' });
+    expect(actas).not.toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(actas);
+    expect(await screen.findByText('Actas')).toBeInTheDocument();
+  });
+
   it('muestra el contexto de Organización y refuerza el submenú activo', async () => {
     effectivePermissions = ['organizacion.consultar'];
     const queryClient = new QueryClient();

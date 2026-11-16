@@ -393,6 +393,35 @@ export class SolicitudDetalleResponseDto extends SolicitudResumenResponseDto {
 
 export class IncidenciaDetalleResponseDto extends IncidenciaResumenResponseDto {
   @ApiProperty({ type: () => SolicitudResumenResponseDto }) solicitud!: SolicitudResumenResponseDto;
+  @ApiProperty({ type: () => [HistorialEstadoIncidenciaResponseDto] })
+  historialEstado!: HistorialEstadoIncidenciaResponseDto[];
+  @ApiProperty({ type: () => [HistorialPrioridadIncidenciaResponseDto] })
+  historialPrioridad!: HistorialPrioridadIncidenciaResponseDto[];
+}
+
+export class HistorialEstadoIncidenciaResponseDto {
+  @ApiProperty() cambioEstadoId!: number;
+  @ApiProperty() incidenciaId!: number;
+  @ApiProperty() secuencia!: number;
+  @ApiProperty({ enum: estados, nullable: true }) estadoAnterior!: string | null;
+  @ApiProperty({ enum: estados }) estadoNuevo!: string;
+  @ApiProperty({ format: 'date-time' }) fecha!: string;
+  @ApiProperty({ type: String, nullable: true }) motivo!: string | null;
+  @ApiProperty({ type: String, nullable: true }) observaciones!: string | null;
+}
+
+export class HistorialPrioridadIncidenciaResponseDto {
+  @ApiProperty() determinacionPrioridadId!: number;
+  @ApiProperty() incidenciaId!: number;
+  @ApiProperty() secuencia!: number;
+  @ApiProperty({ enum: ['CALCULADA', 'AJUSTE_MANUAL'] }) tipo!: string;
+  @ApiProperty({ enum: ['NORMAL', 'ALTA', 'CRITICA'] }) criticidadSnapshot!: string;
+  @ApiProperty({ enum: impactos }) impactoSnapshot!: string;
+  @ApiProperty({ enum: severidades }) severidadSnapshot!: string;
+  @ApiProperty({ enum: prioridades }) prioridadSnapshot!: string;
+  @ApiProperty({ type: Number, nullable: true }) reglaPoliticaPrioridadId!: number | null;
+  @ApiProperty({ type: String, nullable: true }) motivoAjuste!: string | null;
+  @ApiProperty({ format: 'date-time' }) fecha!: string;
 }
 
 export class SolicitudesPageResponseDto {

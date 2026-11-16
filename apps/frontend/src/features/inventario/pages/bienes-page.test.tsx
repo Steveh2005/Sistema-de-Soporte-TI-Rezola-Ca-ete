@@ -39,6 +39,7 @@ const page = (items: Array<Record<string, unknown>> = [], totalPages = items.len
 });
 const item = {
   bienId: 7,
+  codigoPatrimonial: 'CP-0007',
   descripcionInstitucional: 'Laptop de soporte',
   condicion: 'OPERATIVO' as const,
   estadoTecnico: 'BUENO' as const,
@@ -74,6 +75,12 @@ describe('BienesPage', () => {
     permissionsMock.mockReturnValue(permissionSet());
   });
 
+  it('muestra el código patrimonial junto al bien', async () => {
+    apiMock.mockResolvedValue(page([item]) as never);
+    renderPage();
+    expect(await screen.findAllByText('Código patrimonial: CP-0007')).not.toHaveLength(0);
+  });
+
   it('muestra loading mientras consulta', () => {
     apiMock.mockReturnValue(new Promise(() => undefined));
     renderPage();
@@ -83,6 +90,12 @@ describe('BienesPage', () => {
   it('muestra empty state', async () => {
     apiMock.mockResolvedValue(page() as never);
     renderPage();
+    expect(await screen.findByLabelText('Total de bienes')).toHaveTextContent('0');
+    expect(screen.getByLabelText('Operativos')).toHaveTextContent('Sin datos disponibles');
+    expect(screen.getByLabelText('En mantenimiento')).toHaveTextContent('Sin datos disponibles');
+    expect(screen.getByLabelText('Pendientes de validación')).toHaveTextContent(
+      'Sin datos disponibles',
+    );
     expect(
       await screen.findByText('Aún no hay Bienes tecnológicos registrados.'),
     ).toBeInTheDocument();
@@ -98,6 +111,7 @@ describe('BienesPage', () => {
   it('muestra los datos y navega al detalle', async () => {
     apiMock.mockResolvedValue(page([item]) as never);
     renderPage();
+    expect(await screen.findByLabelText('Total de bienes')).toHaveTextContent('1');
     expect((await screen.findAllByText('Laptop de soporte')).length).toBeGreaterThan(0);
     await userEvent.click(screen.getAllByRole('button', { name: 'Ver detalle' })[0]!);
     expect(await screen.findByText('Detalle destino')).toBeInTheDocument();

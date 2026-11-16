@@ -291,7 +291,7 @@ describe('Organización application/domain', () => {
             true,
           ] as const,
       ),
-      ...['list', 'organizationHistory', 'functionHistory'].map(
+      ...['list', 'person', 'organizationHistory', 'functionHistory'].map(
         (method) =>
           [
             PersonasOrganizacionController.prototype,
@@ -300,6 +300,18 @@ describe('Organización application/domain', () => {
             false,
           ] as const,
       ),
+      [
+        PersonasOrganizacionController.prototype,
+        'createPerson',
+        'organizacion.personas.asignar',
+        true,
+      ],
+      [
+        PersonasOrganizacionController.prototype,
+        'updatePerson',
+        'organizacion.personas.asignar',
+        true,
+      ],
       [
         PersonasOrganizacionController.prototype,
         'reassignPerson',
@@ -350,9 +362,9 @@ describe('Organización application/domain', () => {
       ),
     ];
 
-    expect(entries).toHaveLength(34);
-    expect(entries.filter(([, , , csrf]) => !csrf)).toHaveLength(14);
-    expect(entries.filter(([, , , csrf]) => csrf)).toHaveLength(20);
+    expect(entries).toHaveLength(37);
+    expect(entries.filter(([, , , csrf]) => !csrf)).toHaveLength(15);
+    expect(entries.filter(([, , , csrf]) => csrf)).toHaveLength(22);
     for (const [prototype, method, permission, csrf] of entries) {
       const handler = (prototype as Record<string, object>)[method]!;
       expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(permission);

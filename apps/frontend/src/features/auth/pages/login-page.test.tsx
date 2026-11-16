@@ -65,7 +65,7 @@ describe('LoginPage', () => {
     expect(password).toHaveAttribute('type', 'password');
   });
 
-  it('muestra validación y el error genérico del backend', async () => {
+  it('muestra validación y un mensaje genérico cuando el inicio de sesión responde 401', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch');
     fetchMock.mockResolvedValueOnce(
       new Response(JSON.stringify({ csrfToken: 'csrf-test' }), {
@@ -88,7 +88,7 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByLabelText('Contraseña'), 'password-seguro');
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Credenciales inválidas.'),
+      expect(screen.getByRole('alert')).toHaveTextContent('Usuario o contraseña incorrectos.'),
     );
   });
 

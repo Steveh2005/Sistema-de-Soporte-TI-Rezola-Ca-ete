@@ -274,6 +274,17 @@ export default function RequestDetailPage(): React.JSX.Element {
                       variant="outlined"
                     />
                   </Stack>
+                  {permissions.incidenciasConsultar ? (
+                    <Button
+                      size="small"
+                      sx={{ mt: 1 }}
+                      onClick={() =>
+                        void navigate(`/soporte/incidencias/${incidence.incidenciaId}`)
+                      }
+                    >
+                      Ver detalle
+                    </Button>
+                  ) : null}
                 </Stack>
               </CardContent>
             </Card>

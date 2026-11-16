@@ -13,6 +13,7 @@ import {
   AsignacionFuncionInstitucionalRepository,
   AsignacionOrganizacionalRepository,
   FuncionInstitucionalRepository,
+  PersonaRepository,
   UbicacionFisicaRepository,
   UnidadOrganizacionalRepository,
 } from '../domain/repositories/organizacion.repositories';
@@ -33,6 +34,86 @@ function optionalTrim(value: string | null | undefined): string | null | undefin
   if (value === undefined || value === null) return value;
   const result = value.trim();
   return result || null;
+}
+
+@Injectable()
+export class CrearPersonaUseCase {
+  constructor(
+    private readonly repository: PersonaRepository,
+    private readonly mutations: OrganizacionMutationExecutor = new OrganizacionMutationExecutor(),
+  ) {}
+
+  execute(
+    input: {
+      nombres: string;
+      apellidos: string;
+      observaciones?: string | null;
+      estado?: 'ACTIVO' | 'INACTIVO';
+    },
+    actor: ActorOperacion,
+  ) {
+    return this.mutations.execute(
+      actor,
+      'CREAR_PERSONA',
+      'Persona',
+      (result) => result.personaId,
+      () =>
+        this.repository.create(
+          {
+            nombres: requiredTrim(input.nombres, 'nombres'),
+            apellidos: requiredTrim(input.apellidos, 'apellidos'),
+            observaciones: optionalTrim(input.observaciones) ?? null,
+            estado: input.estado ?? 'ACTIVO',
+          },
+          actor,
+        ),
+    );
+  }
+}
+
+@Injectable()
+export class ActualizarPersonaUseCase {
+  constructor(
+    private readonly repository: PersonaRepository,
+    private readonly mutations: OrganizacionMutationExecutor = new OrganizacionMutationExecutor(),
+  ) {}
+
+  execute(
+    id: number,
+    input: {
+      nombres?: string;
+      apellidos?: string;
+      observaciones?: string | null;
+      estado?: 'ACTIVO' | 'INACTIVO';
+      version: string;
+    },
+    actor: ActorOperacion,
+  ) {
+    return this.mutations.execute(
+      actor,
+      'ACTUALIZAR_PERSONA',
+      'Persona',
+      (result) => result.personaId,
+      () =>
+        this.repository.update(
+          id,
+          {
+            ...(input.nombres === undefined
+              ? {}
+              : { nombres: requiredTrim(input.nombres, 'nombres') }),
+            ...(input.apellidos === undefined
+              ? {}
+              : { apellidos: requiredTrim(input.apellidos, 'apellidos') }),
+            ...(input.observaciones === undefined
+              ? {}
+              : { observaciones: optionalTrim(input.observaciones) ?? null }),
+            ...(input.estado === undefined ? {} : { estado: input.estado }),
+            version: decodeVersion(input.version),
+          },
+          actor,
+        ),
+    );
+  }
 }
 
 @Injectable()
@@ -571,6 +652,7 @@ export class OrganizacionQueryService {
     private readonly assignments: AsignacionOrganizacionalRepository,
     private readonly functions: FuncionInstitucionalRepository,
     private readonly functionAssignments: AsignacionFuncionInstitucionalRepository,
+    private readonly personasRepository: PersonaRepository,
   ) {}
 
   unidades(page: number, size: number, search?: string) {
@@ -595,7 +677,10 @@ export class OrganizacionQueryService {
     return this.locations.get(id);
   }
   personas(page: number, size: number, search?: string) {
-    return this.assignments.people(page, size, optionalTrim(search) ?? undefined);
+    return this.personasRepository.list(page, size, optionalTrim(search) ?? undefined);
+  }
+  persona(id: number) {
+    return this.personasRepository.get(id);
   }
   historialOrganizacional(personaId: number) {
     return this.assignments.history(personaId);

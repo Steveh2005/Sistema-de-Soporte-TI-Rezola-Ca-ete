@@ -369,6 +369,64 @@ export class PersonaResumenResponseDto {
   @ApiProperty({ enum: ['ACTIVO', 'INACTIVO'] }) estado!: string;
 }
 
+export class PersonaResponseDto extends PersonaResumenResponseDto {
+  @ApiProperty({ type: String, nullable: true }) observaciones!: string | null;
+  @ApiProperty({ description: 'ROWVERSION opaca Base64URL', example: VERSION_EXAMPLE })
+  version!: string;
+}
+
+export class CrearPersonaDto {
+  @ApiProperty({ maxLength: 100 })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  nombres!: string;
+
+  @ApiProperty({ maxLength: 150 })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
+  apellidos!: string;
+
+  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  observaciones?: string | null;
+
+  @ApiPropertyOptional({ enum: ['ACTIVO', 'INACTIVO'], default: 'ACTIVO' })
+  @IsOptional()
+  @IsIn(['ACTIVO', 'INACTIVO'])
+  estado?: 'ACTIVO' | 'INACTIVO';
+}
+
+export class ActualizarPersonaDto extends VersionCommandDto {
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  nombres?: string;
+
+  @ApiPropertyOptional({ maxLength: 150 })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
+  apellidos?: string;
+
+  @ApiPropertyOptional({ maxLength: 1000, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  observaciones?: string | null;
+
+  @ApiPropertyOptional({ enum: ['ACTIVO', 'INACTIVO'] })
+  @IsOptional()
+  @IsIn(['ACTIVO', 'INACTIVO'])
+  estado?: 'ACTIVO' | 'INACTIVO';
+}
+
 export class PersonasPageResponseDto {
   @ApiProperty({ type: () => [PersonaResumenResponseDto] }) items!: PersonaResumenResponseDto[];
   @ApiProperty({ type: () => PaginationMetadataDto }) pagination!: PaginationMetadataDto;

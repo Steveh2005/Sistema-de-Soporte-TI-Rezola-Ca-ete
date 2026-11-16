@@ -5,12 +5,14 @@ import { InventarioError } from '../domain/inventario.errors';
 import { decodeVersion, encodeVersion, requiredText } from '../domain/inventario.values';
 import { BienRepository } from '../infrastructure/persistence/bien.repository';
 import { InventarioCatalogoRepository } from '../infrastructure/persistence/inventario-catalogo.repository';
+import { IdentificadorBienRepository } from '../infrastructure/persistence/identificador-bien.repository';
 
 type CaracteristicaInput = { caracteristicaId: number; valor: unknown; version?: string };
 type BienInput = {
   tipoId: number;
   marcaId?: number | null;
   modeloId?: number | null;
+  modeloManual?: string | null;
   descripcionInstitucional: string;
   color?: string | null;
   fechaAdquisicion?: string | null;
@@ -19,6 +21,7 @@ type BienInput = {
   estadoPatrimonial: string;
   estadoValidacion?: string;
   observaciones?: string | null;
+  codigoPatrimonial?: string | null;
   caracteristicas?: CaracteristicaInput[];
 };
 
@@ -33,6 +36,7 @@ export class InventarioService {
     private readonly database: DatabaseService,
     private readonly bienes: BienRepository,
     private readonly catalogos: InventarioCatalogoRepository,
+    private readonly identificadores: IdentificadorBienRepository,
   ) {}
 
   async listarBienes(page: number, pageSize: number, search?: string) {
@@ -101,8 +105,45 @@ export class InventarioService {
         normalized.tipoId,
         normalized.estadoValidacion,
       );
+      await this.registrarCodigoPatrimonial(
+        runner,
+        Number(created.bienId),
+        input.codigoPatrimonial,
+      );
       return this.obtenerBienConRunner(runner, Number(created.bienId));
     });
+  }
+  private async registrarCodigoPatrimonial(
+    runner: any,
+    bienId: number,
+    codigoPatrimonial: string | null | undefined,
+  ) {
+    const valor = codigoPatrimonial?.trim();
+    if (!valor) return;
+    const tipo = (
+      await runner.query(
+        `SELECT TOP 1 tipo_identificador_bien_id tipoId,alcance_unicidad alcanceUnicidad
+         FROM inv.tipo_identificador_bien
+         WHERE estado='ACTIVO' AND UPPER(codigo) LIKE '%PATRIMONIAL%'
+         ORDER BY CASE WHEN UPPER(codigo)='PATRIMONIAL' THEN 0 ELSE 1 END, tipo_identificador_bien_id;`,
+      )
+    )[0];
+    if (!tipo)
+      throw new InventarioError(
+        'INVENTARIO_TIPO_PATRIMONIAL_NO_CONFIGURADO',
+        'No existe un tipo de identificador patrimonial activo.',
+        422,
+      );
+    if (
+      tipo.alcanceUnicidad === 'GLOBAL' &&
+      (await this.identificadores.global(runner, Number(tipo.tipoId), valor)).length
+    )
+      throw new InventarioError(
+        'INVENTARIO_IDENTIFICADOR_GLOBAL_CONFLICTO',
+        'El código patrimonial ya está asignado a otro Bien.',
+        409,
+      );
+    await this.identificadores.insertar(runner, bienId, Number(tipo.tipoId), valor, new Date());
   }
   actualizar(id: number, input: Partial<BienInput> & { version: string }) {
     return this.database.transaction(async (runner) => {
@@ -113,6 +154,7 @@ export class InventarioService {
         tipoId: input.tipoId ?? current.tipoId,
         marcaId: input.marcaId === undefined ? current.marcaId : input.marcaId,
         modeloId: input.modeloId === undefined ? current.modeloId : input.modeloId,
+        modeloManual: input.modeloManual === undefined ? current.modeloManual : input.modeloManual,
         descripcionInstitucional:
           input.descripcionInstitucional ?? current.descripcionInstitucional,
         color: input.color === undefined ? current.color : input.color,
@@ -172,6 +214,7 @@ export class InventarioService {
       ...input,
       marcaId: input.marcaId ?? null,
       modeloId: input.modeloId ?? null,
+      modeloManual: input.modeloManual?.trim() || null,
       descripcionInstitucional: requiredText(
         input.descripcionInstitucional,
         'descripcionInstitucional',

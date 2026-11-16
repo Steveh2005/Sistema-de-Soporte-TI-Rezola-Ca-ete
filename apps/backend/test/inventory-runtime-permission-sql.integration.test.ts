@@ -33,8 +33,10 @@ integration('permisos runtime de Bienes de Inventario', () => {
   let caracteristicaId: number;
 
   beforeAll(async () => {
-    expect(process.env.MIGRATION_SQL_DATABASE).toBe('REZOLA_SOPORTE_TI_DEV');
-    expect(process.env.SQL_DATABASE).toBe('REZOLA_SOPORTE_TI_DEV');
+    expect(['REZOLA_SOPORTE_TI_M03_TEST', 'REZOLA_SOPORTE_TI_INTEGRATION_TEST']).toContain(
+      process.env.MIGRATION_SQL_DATABASE,
+    );
+    expect(process.env.SQL_DATABASE).toBe(process.env.MIGRATION_SQL_DATABASE);
     migrator = await new sql.ConnectionPool(connectionConfig('MIGRATION_SQL')).connect();
     runtime = await new sql.ConnectionPool(connectionConfig('SQL')).connect();
     const fixture = await migrator.request().input('tag', sql.VarChar(100), tag).query(`

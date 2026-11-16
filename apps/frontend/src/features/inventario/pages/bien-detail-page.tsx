@@ -1,4 +1,4 @@
-import { Add, ArrowBack, Edit, History } from '@mui/icons-material';
+import { Add, ArrowBack, CheckCircleOutlined, Edit, History } from '@mui/icons-material';
 import {
   Alert,
   Box,
@@ -254,6 +254,13 @@ export default function BienDetailPage(): React.JSX.Element {
       await queryClient.invalidateQueries({ queryKey: ['inventario', 'bienes'] });
     },
   });
+  const validate = useMutation({
+    mutationFn: () => inventarioApi.validarBien(bienId, bien.data!.version),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: inventarioKeys.bien(bienId) });
+      await queryClient.invalidateQueries({ queryKey: ['inventario', 'bienes'] });
+    },
+  });
   const identifierMutation = useMutation({
     mutationFn: ({
       command,
@@ -304,6 +311,11 @@ export default function BienDetailPage(): React.JSX.Element {
 
   return (
     <Stack spacing={2.25} sx={{ pb: 1 }}>
+      {validate.error instanceof Error && (
+        <Alert severity="error" onClose={() => validate.reset()}>
+          {validate.error.message}
+        </Alert>
+      )}
       <Box>
         <Breadcrumbs aria-label="Ruta de navegación" sx={{ mb: 1 }}>
           <Typography variant="body2" color="text.secondary">
@@ -361,9 +373,22 @@ export default function BienDetailPage(): React.JSX.Element {
               </Stack>
             </Box>
             {permissions.bienesActualizar && (
-              <Button variant="contained" startIcon={<Edit />} onClick={() => setEditing(true)}>
-                Editar
-              </Button>
+              <Stack direction="row" spacing={1}>
+                {bien.data.estadoValidacion === 'PENDIENTE_VALIDACION' && (
+                  <Button
+                    variant="outlined"
+                    color="success"
+                    startIcon={<CheckCircleOutlined />}
+                    disabled={validate.isPending}
+                    onClick={() => validate.mutate()}
+                  >
+                    {validate.isPending ? 'Validando...' : 'Validar bien'}
+                  </Button>
+                )}
+                <Button variant="contained" startIcon={<Edit />} onClick={() => setEditing(true)}>
+                  Editar
+                </Button>
+              </Stack>
             )}
           </Stack>
         </CardContent>

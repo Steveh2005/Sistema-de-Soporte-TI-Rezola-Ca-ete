@@ -26,6 +26,8 @@ const EMPTY_VALUES: BienFormValues = {
   tipoId: 0,
   marcaId: null,
   modeloId: null,
+  modeloManual: '',
+  codigoPatrimonial: '',
   descripcionInstitucional: '',
   color: '',
   fechaAdquisicion: '',
@@ -37,15 +39,19 @@ const EMPTY_VALUES: BienFormValues = {
   caracteristicas: {},
 };
 
+const MODELOS_DE_PRUEBA = ['ASUS', 'Logitech'];
+
 function valuesFor(item?: BienTecnologico): BienFormValues {
   if (!item) return EMPTY_VALUES;
   return {
     tipoId: item.tipoId,
     marcaId: item.marcaId,
     modeloId: item.modeloId,
+    modeloManual: item.modeloDenominacion ?? '',
+    codigoPatrimonial: '',
     descripcionInstitucional: item.descripcionInstitucional,
     color: item.color ?? '',
-    fechaAdquisicion: item.fechaAdquisicion ?? '',
+    fechaAdquisicion: item.fechaAdquisicion?.slice(0, 10) ?? '',
     condicion: item.condicion,
     estadoTecnico: item.estadoTecnico,
     estadoPatrimonial: item.estadoPatrimonial,
@@ -91,6 +97,7 @@ export function BienFormDialog({
   });
   const tipoId = useWatch({ control, name: 'tipoId' });
   const marcaId = useWatch({ control, name: 'marcaId' });
+  const modeloManual = useWatch({ control, name: 'modeloManual' });
 
   useEffect(() => {
     if (open) reset(valuesFor(item));
@@ -160,6 +167,8 @@ export function BienFormDialog({
       tipoId: values.tipoId,
       marcaId: values.marcaId,
       modeloId: values.modeloId,
+      modeloManual: values.modeloId ? null : values.modeloManual.trim() || null,
+      codigoPatrimonial: values.codigoPatrimonial.trim() || null,
       descripcionInstitucional: values.descripcionInstitucional.trim(),
       color: values.color.trim() || null,
       fechaAdquisicion: values.fechaAdquisicion || null,
@@ -202,7 +211,9 @@ export function BienFormDialog({
                   helperText={errors.tipoId?.message}
                   onChange={(event) => {
                     field.onChange(Number(event.target.value));
+                    setValue('marcaId', null);
                     setValue('modeloId', null);
+                    setValue('modeloManual', '');
                     setValue('caracteristicas', {});
                   }}
                 >
@@ -230,6 +241,7 @@ export function BienFormDialog({
                     onChange={(event) => {
                       field.onChange(event.target.value === '' ? null : Number(event.target.value));
                       setValue('modeloId', null);
+                      setValue('modeloManual', '');
                     }}
                   >
                     <MenuItem value="">Sin marca</MenuItem>
@@ -249,13 +261,32 @@ export function BienFormDialog({
                     select
                     fullWidth
                     label="Modelo"
-                    disabled={!marcaId}
-                    value={field.value ?? ''}
-                    onChange={(event) =>
-                      field.onChange(event.target.value === '' ? null : Number(event.target.value))
+                    value={field.value ?? (modeloManual ? `manual:${modeloManual}` : '')}
+                    disabled={modelos.isFetching}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      if (value.startsWith('manual:')) {
+                        field.onChange(null);
+                        setValue('modeloManual', value.slice('manual:'.length));
+                        return;
+                      }
+                      field.onChange(value === '' ? null : Number(value));
+                      setValue('modeloManual', '');
+                    }}
+                    helperText={
+                      !marcaId
+                        ? 'Puede seleccionar un modelo de prueba o elegir primero una marca.'
+                        : modelos.data?.length === 0
+                          ? 'No hay modelos registrados para esta combinación.'
+                          : undefined
                     }
                   >
                     <MenuItem value="">Sin modelo</MenuItem>
+                    {MODELOS_DE_PRUEBA.map((modelo) => (
+                      <MenuItem key={modelo} value={`manual:${modelo}`}>
+                        {modelo}
+                      </MenuItem>
+                    ))}
                     {(modelos.data ?? []).map((option) => (
                       <MenuItem key={option.modeloId} value={option.modeloId}>
                         {option.denominacion}
@@ -278,6 +309,19 @@ export function BienFormDialog({
                 />
               )}
             />
+            {!item && (
+              <Controller
+                name="codigoPatrimonial"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Código patrimonial"
+                    helperText="Opcional. Debe ser único si la institución lo registra como global."
+                  />
+                )}
+              />
+            )}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <Controller
                 name="color"

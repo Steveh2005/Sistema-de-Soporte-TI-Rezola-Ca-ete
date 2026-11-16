@@ -53,6 +53,7 @@ export function PanelPage(): React.JSX.Element {
   const primaryRole = session.data?.roles[0]?.nombre;
   const permissions = session.data?.permisos ?? [];
   const canReadInventory = permissions.includes('inventario.bienes.consultar');
+  const canReadReports = permissions.includes('reportes.dashboard.consultar');
 
   const cards: ModuleCard[] = [
     {
@@ -76,9 +77,10 @@ export function PanelPage(): React.JSX.Element {
     },
     {
       title: 'Reportes',
-      description: 'Módulo próximamente.',
+      description: 'Consulta indicadores operativos derivados del dominio.',
       icon: <AssessmentOutlined />,
-      enabled: false,
+      path: '/reportes/dashboard',
+      enabled: canReadReports,
     },
   ];
 

@@ -9,6 +9,7 @@ import {
   Req,
   Res,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
@@ -24,6 +25,10 @@ import { SecurityTokenService } from '../infrastructure/security-token.service';
 import { CookieService } from './cookie.service';
 import { LoginRequestDto } from './login-request.dto';
 import { SesionActualResponseDto } from './sesion-actual-response.dto';
+import { CambiarPasswordDto } from './cambiar-password.dto';
+import { SessionAuthGuard } from './session-auth.guard';
+import { CsrfGuard } from './csrf.guard';
+import type { AuthenticatedRequest } from './security-context';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -88,6 +93,16 @@ export class AutenticacionController {
   @ApiUnauthorizedResponse({ description: 'Sesión ausente, expirada o revocada' })
   me(@Req() request: Request): Promise<SesionActualResponseDto> {
     return this.authentication.me(this.cookies.sessionToken(request));
+  }
+
+  @Post('cambio-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(SessionAuthGuard, CsrfGuard)
+  async cambioPassword(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: CambiarPasswordDto,
+  ): Promise<void> {
+    await this.authentication.cambiarPassword(request.currentUser.cuentaId, body.password);
   }
 
   private assertCsrf(request: Request, header: string | undefined): void {

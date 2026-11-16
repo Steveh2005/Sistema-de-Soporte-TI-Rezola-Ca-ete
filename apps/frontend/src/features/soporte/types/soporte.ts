@@ -9,3 +9,38 @@ export type ActualizarUnidadSolicitudInput = components['schemas']['ActualizarUn
 export type SolicitudCommandResponse = components['schemas']['SolicitudCommandResponseDto'];
 export type IncidenciaCommandResponse = components['schemas']['CommandResponseDto'];
 export type ClasificacionIncidencia = components['schemas']['ClasificacionResponseDto'];
+export type IncidenciaDetalle = components['schemas']['IncidenciaDetalleResponseDto'] & {
+  // El read model ya devuelve estas cadenas append-only. Se tipan aquí hasta que
+  // OpenAPI las documente explícitamente en el DTO de detalle.
+  historialEstado?: Array<{
+    secuencia: number;
+    estadoAnterior: string | null;
+    estadoNuevo: string;
+    fecha: string;
+    motivo: string | null;
+    observaciones: string | null;
+  }>;
+  historialPrioridad?: Array<{
+    secuencia: number;
+    tipo: 'CALCULADA' | 'AJUSTE_MANUAL';
+    criticidadSnapshot: string;
+    impactoSnapshot: string;
+    severidadSnapshot: string;
+    prioridadSnapshot: string;
+    fecha: string;
+    motivoAjuste: string | null;
+  }>;
+};
+export type ActualizarImpactoSeveridadInput =
+  components['schemas']['ActualizarImpactoSeveridadDto'];
+export type IdentificarBienInput = components['schemas']['IdentificarBienDto'];
+export type CambioEstadoInput = components['schemas']['CambioEstadoDto'];
+export type AjustarPrioridadInput = components['schemas']['AjustarPrioridadDto'];
+export type PoliticaPrioridad = components['schemas']['PoliticaPrioridadResponseDto'];
+export type PoliticaPrioridadDetalle = components['schemas']['PoliticaPrioridadDetalleResponseDto'];
+export type ReglaPrioridad = components['schemas']['ReglaPrioridadResponseDto'];
+export type CrearPoliticaPrioridadInput = components['schemas']['CrearPoliticaPrioridadDto'];
+export type ActualizarPoliticaPrioridadInput =
+  components['schemas']['ActualizarPoliticaPrioridadDto'];
+export type CrearReglaPrioridadInput = components['schemas']['CrearReglaPrioridadDto'];
+export type ActualizarReglaPrioridadInput = components['schemas']['ActualizarReglaPrioridadDto'];

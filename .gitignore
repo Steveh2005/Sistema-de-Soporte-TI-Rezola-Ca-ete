@@ -3,6 +3,8 @@ node_modules/
 dist/
 build/
 coverage/
+apps/frontend/test-results/
+apps/backend/.data/
 .nyc_output/
 *.tsbuildinfo
 npm-debug.log*

@@ -13,7 +13,11 @@ describe('createDatabaseOptions', () => {
       SQL_PASSWORD: 'not-a-secret',
       SQL_ENCRYPT: true,
       SQL_TRUST_SERVER_CERTIFICATE: false,
+      DATABASE_SKIP_INITIALIZATION: false,
       APP_NAME: 'REZOLA_SOPORTE_TI',
+      TEMP_PASSWORD_EXPIRATION_HOURS: 24,
+      FICHAS_PEDIDO_MAX_FILE_BYTES: 10485760,
+      FICHAS_PEDIDO_STORAGE_PATH: '.data/fichas-pedido',
     });
 
     expect(options.type).toBe('mssql');

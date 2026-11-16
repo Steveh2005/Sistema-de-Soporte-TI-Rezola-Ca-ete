@@ -53,6 +53,9 @@ export function solicitudInput(values: SolicitudFormValues): CrearSolicitudInput
     personaSolicitanteId: values.personaSolicitanteId,
     remitenteSnapshot: nullableText(values.remitenteSnapshot),
     observaciones: nullableText(values.observaciones),
-    primeraIncidencia: incidenciaInput(values.primeraIncidencia),
+    primeraIncidencia: incidenciaInput({
+      ...values.primeraIncidencia,
+      problema: values.descripcion.trim(),
+    }),
   };
 }

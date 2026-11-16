@@ -3,7 +3,14 @@ import type { components } from '../../../shared/api/generated/schema';
 export type Unidad = components['schemas']['UnidadResponseDto'];
 export type Ubicacion = components['schemas']['UbicacionResponseDto'];
 export type Funcion = components['schemas']['FuncionResponseDto'];
-export type Persona = components['schemas']['PersonaResumenResponseDto'];
+export interface Persona {
+  personaId: number;
+  nombres: string;
+  apellidos: string;
+  estado: 'ACTIVO' | 'INACTIVO';
+  observaciones?: string | null;
+  version?: string;
+}
 export type AliasUnidad = components['schemas']['AliasUnidadResponseDto'];
 export type AsignacionOrganizacional = components['schemas']['AsignacionOrganizacionalResponseDto'];
 export type AsignacionFuncion = components['schemas']['AsignacionFuncionResponseDto'];

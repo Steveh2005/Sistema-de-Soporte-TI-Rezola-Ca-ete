@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { SeguridadModule } from '../seguridad/seguridad.module';
 import {
   ActivarFuncionInstitucionalUseCase,
+  ActualizarPersonaUseCase,
   ActivarUbicacionFisicaUseCase,
   ActivarUnidadOrganizacionalUseCase,
   ActualizarFuncionInstitucionalUseCase,
@@ -12,6 +13,7 @@ import {
   CambiarUbicacionPadreUseCase,
   CambiarUnidadPadreUseCase,
   CrearFuncionInstitucionalUseCase,
+  CrearPersonaUseCase,
   CrearUbicacionFisicaUseCase,
   CrearUnidadOrganizacionalUseCase,
   FinalizarAsignacionFuncionInstitucionalUseCase,
@@ -28,6 +30,7 @@ import {
   AsignacionFuncionInstitucionalRepository,
   AsignacionOrganizacionalRepository,
   FuncionInstitucionalRepository,
+  PersonaRepository,
   UbicacionFisicaRepository,
   UnidadOrganizacionalRepository,
 } from './domain/repositories/organizacion.repositories';
@@ -36,6 +39,7 @@ import { TypeOrmFuncionInstitucionalRepository } from './infrastructure/persiste
 import { TypeOrmUbicacionFisicaRepository } from './infrastructure/persistence/ubicacion-fisica.repository';
 import { TypeOrmUnidadOrganizacionalRepository } from './infrastructure/persistence/unidad-organizacional.repository';
 import { SqlAsignacionFuncionInstitucionalRepository } from './infrastructure/persistence/asignacion-funcion-institucional.repository';
+import { SqlPersonaRepository } from './infrastructure/persistence/persona.repository';
 import { TransactionManagerPort } from './application/ports/transaction-manager.port';
 import { DatabaseTransactionManager } from './infrastructure/transaction/transaction-manager.adapter';
 import { AuditoriaPort } from './application/ports/auditoria.port';
@@ -51,6 +55,8 @@ import {
 
 const useCases = [
   CrearUnidadOrganizacionalUseCase,
+  CrearPersonaUseCase,
+  ActualizarPersonaUseCase,
   ActualizarUnidadOrganizacionalUseCase,
   CambiarUnidadPadreUseCase,
   ActivarUnidadOrganizacionalUseCase,
@@ -91,6 +97,7 @@ const useCases = [
       provide: AsignacionOrganizacionalRepository,
       useClass: SqlAsignacionOrganizacionalRepository,
     },
+    { provide: PersonaRepository, useClass: SqlPersonaRepository },
     TypeOrmFuncionInstitucionalRepository,
     {
       provide: FuncionInstitucionalRepository,

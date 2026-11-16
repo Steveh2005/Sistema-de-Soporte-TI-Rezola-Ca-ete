@@ -28,6 +28,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
 
   async onModuleInit(): Promise<void> {
     const environment = this.environment();
+    if (environment.DATABASE_SKIP_INITIALIZATION) return;
     if (!environment.SQL_SERVER && !environment.SQL_DATABASE) return;
     this.dataSource = new DataSource(createDatabaseOptions(environment));
     await this.dataSource.initialize();
@@ -76,6 +77,16 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       SQL_TRUST_SERVER_CERTIFICATE: this.config.get('SQL_TRUST_SERVER_CERTIFICATE', {
         infer: true,
       }),
+      DATABASE_SKIP_INITIALIZATION: this.config.get('DATABASE_SKIP_INITIALIZATION', {
+        infer: true,
+      }),
+      TEMP_PASSWORD_EXPIRATION_HOURS: this.config.get('TEMP_PASSWORD_EXPIRATION_HOURS', {
+        infer: true,
+      }),
+      FICHAS_PEDIDO_MAX_FILE_BYTES: this.config.get('FICHAS_PEDIDO_MAX_FILE_BYTES', {
+        infer: true,
+      }),
+      FICHAS_PEDIDO_STORAGE_PATH: this.config.get('FICHAS_PEDIDO_STORAGE_PATH', { infer: true }),
       ...(this.config.get('SQL_SERVER', { infer: true })
         ? { SQL_SERVER: this.config.get('SQL_SERVER', { infer: true }) }
         : {}),

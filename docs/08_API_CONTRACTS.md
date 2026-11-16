@@ -134,6 +134,21 @@ Cookie HttpOnly y `credentials: same-origin`. Mutaciones llevan CSRF a través d
 
 No existe `Idempotency-Key` genérico en v1. La idempotencia se protege por estado, constraints y transacciones. Firma externa posee key persistida propia.
 
+## Historial de atención de Ficha de Pedido
+
+La consulta de historial de atención de una Ficha de Pedido usa
+`GET /api/v1/fichas-pedido/:fichaPedidoId/atencion/intervenciones` y requiere
+`soporte.fichas.pedido.consultar`. Devuelve un arreglo en orden descendente de
+`secuencia` con `fecha` UTC, `diagnostico`, `accionesRealizadas` y
+`solucionAplicada`. El arreglo está vacío cuando aún no hay intervenciones.
+
+`POST /api/v1/fichas-pedido/:fichaPedidoId/atencion/cierre-simple` requiere
+`soporte.fichas.pedido.atender` y CSRF. Con diagnóstico, acciones y solución
+registra la intervención y cierra la ficha en una sola transacción. Un objeto
+vacío permite cerrar con una intervención previa que cumple los requisitos.
+El cierre simple declara ambos requisitos documentales en falso y se rechaza
+si la ficha ya requiere Soporte o Baja o tiene documentos asociados.
+
 ## OpenAPI
 
 Swagger UI en development/staging. `openapi.json` sirve para generación de tipos frontend. Artefactos generados no se editan manualmente.

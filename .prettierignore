@@ -6,4 +6,5 @@ spikes/
 node_modules/
 dist/
 coverage/
+apps/frontend/test-results/
 package-lock.json

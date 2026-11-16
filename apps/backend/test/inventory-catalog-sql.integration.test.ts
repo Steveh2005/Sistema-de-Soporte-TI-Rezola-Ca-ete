@@ -56,7 +56,10 @@ integration('persistencia SQL de configuración de Inventario', () => {
   let tipoIdentificadorId: number;
 
   beforeAll(async () => {
-    expect(process.env.MIGRATION_SQL_DATABASE).toBe('REZOLA_SOPORTE_TI_DEV');
+    expect(['REZOLA_SOPORTE_TI_M03_TEST', 'REZOLA_SOPORTE_TI_INTEGRATION_TEST']).toContain(
+      process.env.MIGRATION_SQL_DATABASE,
+    );
+    expect(process.env.M03_SQL_ISOLATION_APPROVED).toBe('true');
     pool = await new sql.ConnectionPool(connectionConfig()).connect();
   }, 30_000);
 

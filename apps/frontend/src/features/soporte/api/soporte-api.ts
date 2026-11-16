@@ -8,6 +8,17 @@ import type {
   SolicitudCommandResponse,
   SolicitudDetalle,
   SolicitudesPage,
+  IncidenciaDetalle,
+  ActualizarImpactoSeveridadInput,
+  IdentificarBienInput,
+  CambioEstadoInput,
+  AjustarPrioridadInput,
+  PoliticaPrioridad,
+  PoliticaPrioridadDetalle,
+  CrearPoliticaPrioridadInput,
+  ActualizarPoliticaPrioridadInput,
+  CrearReglaPrioridadInput,
+  ActualizarReglaPrioridadInput,
 } from '../types/soporte';
 
 const query = (values: Record<string, string | number | undefined>) => {
@@ -46,4 +57,31 @@ export const soporteApi = {
     ),
   clasificaciones: (signal?: AbortSignal) =>
     httpGet<ClasificacionIncidencia[]>('/api/v1/clasificaciones-incidencia', signal),
+  incidencia: (incidenciaId: number, signal?: AbortSignal) =>
+    httpGet<IncidenciaDetalle>(`/api/v1/incidencias/${incidenciaId}`, signal),
+  actualizarImpactoSeveridad: (incidenciaId: number, input: ActualizarImpactoSeveridadInput) =>
+    httpPatch<IncidenciaCommandResponse>(
+      `/api/v1/incidencias/${incidenciaId}/impacto-severidad`,
+      input,
+    ),
+  identificarBien: (incidenciaId: number, input: IdentificarBienInput) =>
+    httpPatch<IncidenciaCommandResponse>(`/api/v1/incidencias/${incidenciaId}/bien`, input),
+  cambiarEstado: (incidenciaId: number, input: CambioEstadoInput) =>
+    httpPost(`/api/v1/incidencias/${incidenciaId}/cambios-estado`, input),
+  ajustarPrioridad: (incidenciaId: number, input: AjustarPrioridadInput) =>
+    httpPost(`/api/v1/incidencias/${incidenciaId}/ajustes-prioridad`, input),
+  politicas: (signal?: AbortSignal) =>
+    httpGet<PoliticaPrioridad[]>('/api/v1/politicas-prioridad', signal),
+  politica: (politicaId: number, signal?: AbortSignal) =>
+    httpGet<PoliticaPrioridadDetalle>(`/api/v1/politicas-prioridad/${politicaId}`, signal),
+  activarPolitica: (politicaId: number, version: string) =>
+    httpPost(`/api/v1/politicas-prioridad/${politicaId}/activar`, { version }),
+  crearPolitica: (input: CrearPoliticaPrioridadInput) =>
+    httpPost('/api/v1/politicas-prioridad', input),
+  actualizarPolitica: (id: number, input: ActualizarPoliticaPrioridadInput) =>
+    httpPatch(`/api/v1/politicas-prioridad/${id}`, input),
+  crearRegla: (id: number, input: CrearReglaPrioridadInput) =>
+    httpPost(`/api/v1/politicas-prioridad/${id}/reglas`, input),
+  actualizarRegla: (id: number, ruleId: number, input: ActualizarReglaPrioridadInput) =>
+    httpPatch(`/api/v1/politicas-prioridad/${id}/reglas/${ruleId}`, input),
 };

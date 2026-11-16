@@ -85,6 +85,18 @@ describe('comandos API de Organización', () => {
       '/api/v1/funciones-institucionales/1/activacion',
     ],
     [
+      'crear Persona',
+      () => organizacionApi.crearPersona({ nombres: 'E2E', apellidos: 'Pruebas' }),
+      'POST',
+      '/api/v1/personas',
+    ],
+    [
+      'editar Persona',
+      () => organizacionApi.editarPersona(1, { version: 'v1', estado: 'INACTIVO' }),
+      'PATCH',
+      '/api/v1/personas/1',
+    ],
+    [
       'asignar Persona',
       () =>
         organizacionApi.asignarPersona({

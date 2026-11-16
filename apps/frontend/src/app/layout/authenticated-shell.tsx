@@ -47,7 +47,14 @@ const sections = [
   {
     label: 'Soporte Técnico',
     icon: <BuildOutlined />,
-    children: ['Solicitudes', 'Incidencias', 'Mantenimientos', 'Evaluaciones técnicas para baja'],
+    children: [
+      'Solicitudes',
+      'Incidencias',
+      'Atenciones técnicas',
+      'Políticas de prioridad',
+      'Mantenimientos',
+      'Evaluaciones técnicas para baja',
+    ],
   },
   {
     label: 'Inventario',
@@ -55,22 +62,30 @@ const sections = [
     children: [
       'Bienes tecnológicos',
       'Componentes y accesorios',
-      'Actas de entrega',
       'Movimientos',
       'Software y licencias',
       'Red/IP',
     ],
   },
-  { label: 'Documentos y Firma', icon: <DescriptionOutlined /> },
-  { label: 'Reportes', icon: <AssessmentOutlined /> },
+  {
+    label: 'Documentos y Firma',
+    icon: <DescriptionOutlined />,
+    children: ['Fichas de Pedido', 'Fichas de Soporte', 'Fichas de Baja', 'Actas de entrega'],
+  },
+  { label: 'Reportes', icon: <AssessmentOutlined />, path: '/reportes/dashboard' },
   { label: 'Datos Maestros', icon: <SettingsSuggestOutlined /> },
-  { label: 'Administración', icon: <AdminPanelSettingsOutlined /> },
+  {
+    label: 'Administración',
+    icon: <AdminPanelSettingsOutlined />,
+    children: ['Gestión de usuarios'],
+  },
 ] as const;
 
 const organizationItems = [
   ['Organización', '/datos-maestros/organizacion'],
   ['Unidades organizacionales', '/datos-maestros/organizacion/unidades'],
   ['Ubicaciones físicas', '/datos-maestros/organizacion/ubicaciones'],
+  ['Gestión de Personas', '/datos-maestros/organizacion/personas'],
   ['Asignaciones de personas', '/datos-maestros/organizacion/asignaciones'],
   ['Funciones institucionales', '/datos-maestros/organizacion/funciones'],
 ] as const;
@@ -85,6 +100,10 @@ const organizationHeaderContext: Record<string, { title: string; context: string
     title: 'Ubicaciones físicas',
     context: 'Datos Maestros · Organización',
   },
+  '/datos-maestros/organizacion/personas': {
+    title: 'Gestión de Personas',
+    context: 'Datos Maestros · Organización',
+  },
   '/datos-maestros/organizacion/asignaciones': {
     title: 'Asignaciones de personas',
     context: 'Datos Maestros · Organización',
@@ -96,6 +115,9 @@ const organizationHeaderContext: Record<string, { title: string; context: string
 };
 
 function supportHeader(pathname: string): { title: string; context: string } | undefined {
+  if (pathname === '/reportes/dashboard') {
+    return { title: 'Dashboard operativo', context: 'Reportes' };
+  }
   if (pathname === '/soporte/solicitudes') {
     return { title: 'Solicitudes', context: 'Soporte Técnico' };
   }
@@ -109,18 +131,36 @@ function expandedSectionForPath(pathname: string): string | null {
   if (pathname.startsWith('/soporte/')) return 'Soporte Técnico';
   if (pathname.startsWith('/inventario/')) return 'Inventario';
   if (pathname.startsWith('/datos-maestros/')) return 'Datos Maestros';
+  if (pathname.startsWith('/documentos-y-firma/')) return 'Documentos y Firma';
+  if (pathname.startsWith('/administracion/')) return 'Administración';
   return null;
 }
 
 function Navigation({
   canReadOrganization,
   canReadInventory,
+  canReadComponents,
   canReadSupportRequests,
+  canReadPriorityPolicies,
+  canReadReports,
+  canReadFichasPedido,
+  canReadFichasSoporte,
+  canReadFichasBaja,
+  canReadActas,
+  canAdminUsers,
   onNavigate,
 }: {
   canReadOrganization: boolean;
   canReadInventory: boolean;
+  canReadComponents: boolean;
   canReadSupportRequests: boolean;
+  canReadPriorityPolicies: boolean;
+  canReadReports: boolean;
+  canReadFichasPedido: boolean;
+  canReadFichasSoporte: boolean;
+  canReadFichasBaja: boolean;
+  canReadActas: boolean;
+  canAdminUsers: boolean;
   onNavigate?: () => void;
 }): React.JSX.Element {
   const navigate = useNavigate();
@@ -137,15 +177,31 @@ function Navigation({
     <List aria-label="Navegación principal" sx={{ px: 1.5, py: 2 }}>
       {sections.map((section) => {
         const isOrganization = section.label === 'Datos Maestros' && canReadOrganization;
+        const isReports = section.label === 'Reportes';
+        const isDirectRoute = 'path' in section;
+        const isDirectRouteEnabled = isReports && canReadReports;
         const isExpandable = 'children' in section || isOrganization;
         const isExpanded = expandedSection === section.label;
         return (
           <Box key={section.label}>
             <ListItemButton
-              selected={'active' in section && section.active && location.pathname === '/panel'}
-              aria-disabled={!isOrganization && !('active' in section) && !('children' in section)}
+              selected={
+                ('active' in section && section.active && location.pathname === '/panel') ||
+                (isDirectRoute && location.pathname === section.path)
+              }
+              aria-disabled={
+                !isOrganization &&
+                !isDirectRouteEnabled &&
+                !('active' in section) &&
+                !('children' in section)
+              }
               tabIndex={
-                !isOrganization && !('active' in section) && !('children' in section) ? -1 : 0
+                !isOrganization &&
+                !isDirectRouteEnabled &&
+                !('active' in section) &&
+                !('children' in section)
+                  ? -1
+                  : 0
               }
               aria-expanded={isExpandable ? isExpanded : undefined}
               onClick={() =>
@@ -153,7 +209,9 @@ function Navigation({
                   ? toggleSection(section.label)
                   : 'active' in section
                     ? (navigate('/panel'), onNavigate?.())
-                    : 'children' in section && toggleSection(section.label)
+                    : isDirectRoute && isDirectRouteEnabled
+                      ? (navigate(section.path), onNavigate?.())
+                      : 'children' in section && toggleSection(section.label)
               }
               sx={{
                 borderRadius: 2,
@@ -205,17 +263,70 @@ function Navigation({
                   {section.children.map((item) => {
                     const isRequests =
                       section.label === 'Soporte Técnico' && item === 'Solicitudes';
+                    const isPriorityPolicies = item === 'Políticas de prioridad';
+                    const isTechnicalAttentions =
+                      section.label === 'Soporte Técnico' && item === 'Atenciones técnicas';
+                    const isRedIp = section.label === 'Inventario' && item === 'Red/IP';
                     const isBienes =
                       section.label === 'Inventario' && item === 'Bienes tecnológicos';
+                    const isComponentes =
+                      section.label === 'Inventario' && item === 'Componentes y accesorios';
+                    const isSoftware =
+                      section.label === 'Inventario' && item === 'Software y licencias';
                     const isPerAssetInventory =
                       section.label === 'Inventario' && item === 'Movimientos';
+                    const isFichasPedido =
+                      section.label === 'Documentos y Firma' && item === 'Fichas de Pedido';
+                    const isFichasSoporte =
+                      section.label === 'Documentos y Firma' && item === 'Fichas de Soporte';
+                    const isFichasBaja =
+                      section.label === 'Documentos y Firma' && item === 'Fichas de Baja';
+                    const isActas =
+                      section.label === 'Documentos y Firma' && item === 'Actas de entrega';
                     const enabled =
-                      (isRequests && canReadSupportRequests) || (isBienes && canReadInventory);
+                      (isRequests && canReadSupportRequests) ||
+                      isTechnicalAttentions ||
+                      (isPriorityPolicies && canReadPriorityPolicies) ||
+                      (isBienes && canReadInventory) ||
+                      (isComponentes && canReadComponents) ||
+                      (isSoftware && canReadComponents) ||
+                      (isRedIp && canReadInventory) ||
+                      (isFichasPedido && canReadFichasPedido) ||
+                      (isFichasSoporte && canReadFichasSoporte) ||
+                      (isFichasBaja && canReadFichasBaja) ||
+                      (isActas && canReadActas) ||
+                      (section.label === 'Administración' && canAdminUsers);
                     const selected =
                       enabled &&
                       (isRequests
                         ? location.pathname.startsWith('/soporte/solicitudes')
-                        : location.pathname.startsWith('/inventario/bienes'));
+                        : isPriorityPolicies
+                          ? location.pathname.startsWith('/soporte/politicas-prioridad')
+                          : isBienes
+                            ? location.pathname.startsWith('/inventario/bienes')
+                            : isComponentes
+                              ? location.pathname.startsWith('/inventario/componentes-accesorios')
+                              : isSoftware
+                                ? location.pathname.startsWith('/inventario/software-licencias')
+                              : isRedIp
+                                ? location.pathname.startsWith('/inventario/red-ip')
+                                : isFichasPedido
+                                  ? location.pathname.startsWith(
+                                      '/documentos-y-firma/fichas-pedido',
+                                    )
+                                  : isFichasSoporte
+                                    ? location.pathname.startsWith(
+                                        '/documentos-y-firma/fichas-soporte',
+                                      )
+                                    : isFichasBaja
+                                      ? location.pathname.startsWith(
+                                          '/documentos-y-firma/fichas-baja',
+                                        )
+                                      : isActas
+                                        ? location.pathname.startsWith(
+                                            '/documentos-y-firma/actas-entrega',
+                                          )
+                                        : location.pathname.startsWith('/administracion/usuarios'));
                     return (
                       <Tooltip
                         key={item}
@@ -236,7 +347,31 @@ function Navigation({
                             selected={selected}
                             onClick={() => {
                               if (!enabled) return;
-                              navigate(isRequests ? '/soporte/solicitudes' : '/inventario/bienes');
+                              navigate(
+                                isRequests
+                                  ? '/soporte/solicitudes'
+                                  : isTechnicalAttentions
+                                    ? '/soporte/atenciones-tecnicas'
+                                  : isPriorityPolicies
+                                    ? '/soporte/politicas-prioridad'
+                                    : isBienes
+                                      ? '/inventario/bienes'
+                                      : isComponentes
+                                        ? '/inventario/componentes-accesorios'
+                                        : isSoftware
+                                          ? '/inventario/software-licencias'
+                                        : isRedIp
+                                          ? '/inventario/red-ip'
+                                          : isFichasPedido
+                                            ? '/documentos-y-firma/fichas-pedido'
+                                            : isFichasSoporte
+                                              ? '/documentos-y-firma/fichas-soporte'
+                                              : isFichasBaja
+                                                ? '/documentos-y-firma/fichas-baja'
+                                                : isActas
+                                                  ? '/documentos-y-firma/actas-entrega'
+                                                  : '/administracion/usuarios',
+                              );
                               onNavigate?.();
                             }}
                             sx={{
@@ -421,9 +556,27 @@ export function AuthenticatedShell(): React.JSX.Element {
           key={location.pathname}
           canReadOrganization={session.data?.permisos.includes('organizacion.consultar') ?? false}
           canReadInventory={session.data?.permisos.includes('inventario.bienes.consultar') ?? false}
+          canReadComponents={
+            session.data?.permisos.includes('stock.componentes.consultar') ?? false
+          }
           canReadSupportRequests={
             session.data?.permisos.includes('soporte.solicitudes.consultar') ?? false
           }
+          canReadPriorityPolicies={
+            session.data?.permisos.includes('prioridad.politicas.consultar') ?? false
+          }
+          canReadReports={session.data?.permisos.includes('reportes.dashboard.consultar') ?? false}
+          canReadFichasPedido={
+            session.data?.permisos.includes('soporte.fichas.pedido.consultar') ?? false
+          }
+          canReadFichasSoporte={
+            session.data?.permisos.includes('soporte.fichas.soporte.consultar') ?? false
+          }
+          canReadFichasBaja={
+            session.data?.permisos.includes('soporte.fichas.baja.consultar') ?? false
+          }
+          canReadActas={session.data?.permisos.includes('actas.entrega.consultar') ?? false}
+          canAdminUsers={session.data?.permisos.includes('seguridad.usuarios.administrar') ?? false}
           onNavigate={() => setDrawerOpen(false)}
         />
       </Box>

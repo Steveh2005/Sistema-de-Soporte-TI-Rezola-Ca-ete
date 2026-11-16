@@ -10,6 +10,7 @@ import type {
   Funcion,
   FuncionesPage,
   PersonasPage,
+  Persona,
   Ubicacion,
   UbicacionesPage,
   Unidad,
@@ -87,6 +88,23 @@ export const organizacionApi = {
 
   personas: (page: number, pageSize: number, search?: string, signal?: AbortSignal) =>
     httpGet<PersonasPage>(`/api/v1/personas${query({ page, pageSize, search })}`, signal),
+  persona: (id: number, signal?: AbortSignal) => httpGet<Persona>(`/api/v1/personas/${id}`, signal),
+  crearPersona: (body: {
+    nombres: string;
+    apellidos: string;
+    observaciones?: string | null;
+    estado?: 'ACTIVO' | 'INACTIVO';
+  }) => httpPost<Persona>('/api/v1/personas', body),
+  editarPersona: (
+    id: number,
+    body: {
+      version: string;
+      nombres?: string;
+      apellidos?: string;
+      observaciones?: string | null;
+      estado?: 'ACTIVO' | 'INACTIVO';
+    },
+  ) => httpPatch<Persona>(`/api/v1/personas/${id}`, body),
   personasUnidad: (unidadId: number, en: string, page = 1, pageSize = 25, signal?: AbortSignal) =>
     httpGet<PersonasPage>(
       `/api/v1/unidades-organizacionales/${unidadId}/personas${query({ en, page, pageSize })}`,

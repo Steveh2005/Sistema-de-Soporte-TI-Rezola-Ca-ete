@@ -34,7 +34,9 @@ integration('Inventario Identificadores API end-to-end', () => {
   let fixture: Fixture;
 
   beforeAll(async () => {
-    expect(process.env.SQL_DATABASE).toBe('REZOLA_SOPORTE_TI_DEV');
+    expect(['REZOLA_SOPORTE_TI_M03_TEST', 'REZOLA_SOPORTE_TI_INTEGRATION_TEST']).toContain(
+      process.env.SQL_DATABASE,
+    );
     const hasher = new ScryptPasswordHasher();
     const adminPassword = randomBytes(24).toString('base64url');
     const restrictedPassword = randomBytes(24).toString('base64url');

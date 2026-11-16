@@ -1,5 +1,22 @@
-import { Add, Search } from '@mui/icons-material';
-import { Box, Button, MenuItem, Pagination, Stack, TextField, Typography } from '@mui/material';
+import {
+  Add,
+  BuildOutlined,
+  CheckCircleOutlined,
+  Inventory2Outlined,
+  ReportProblemOutlined,
+  Search,
+} from '@mui/icons-material';
+import {
+  Box,
+  Button,
+  Chip,
+  MenuItem,
+  Pagination,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -12,6 +29,77 @@ import { EmptyState, ErrorState, LoadingState } from '../components/page-state';
 import { useInventoryPermissions } from '../hooks/use-inventory-permissions';
 
 const PAGE_SIZES = [10, 25, 50, 100] as const;
+
+function SummaryCard({
+  icon,
+  label,
+  value,
+  color,
+  background,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string | number;
+  color: string;
+  background: string;
+}): React.JSX.Element {
+  return (
+    <Paper
+      component="section"
+      elevation={0}
+      aria-label={label}
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1.5,
+        minHeight: 104,
+        p: 2,
+        border: '1px solid',
+        borderColor: 'divider',
+        borderRadius: 3,
+        bgcolor: 'background.paper',
+        boxShadow: '0 6px 20px rgba(13, 54, 82, 0.045)',
+      }}
+    >
+      <Box
+        aria-hidden="true"
+        sx={{
+          display: 'grid',
+          placeItems: 'center',
+          flex: '0 0 auto',
+          width: 48,
+          height: 48,
+          borderRadius: 2,
+          bgcolor: background,
+          color,
+        }}
+      >
+        {icon}
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography color="text.secondary" variant="body2" sx={{ fontWeight: 700 }}>
+          {label}
+        </Typography>
+        <Typography
+          sx={{
+            mt: 0.25,
+            color: value === '—' ? 'text.secondary' : color,
+            fontSize: value === '—' ? 14 : 28,
+            fontWeight: 800,
+            lineHeight: 1.1,
+          }}
+        >
+          {value}
+        </Typography>
+        {value === '—' && (
+          <Typography color="text.secondary" variant="caption">
+            Sin datos disponibles
+          </Typography>
+        )}
+      </Box>
+    </Paper>
+  );
+}
 
 function validPage(value: string | null): number {
   const parsed = Number(value ?? 1);
@@ -65,12 +153,15 @@ export default function BienesPage(): React.JSX.Element {
   };
 
   return (
-    <Stack spacing={2.25}>
+    <Stack spacing={2.5}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         sx={{ gap: 2, justifyContent: 'space-between', alignItems: { sm: 'center' } }}
       >
         <Box>
+          <Typography color="text.secondary" variant="caption" sx={{ fontWeight: 700 }}>
+            Inventario&nbsp;&nbsp;/&nbsp;&nbsp;Bienes tecnológicos
+          </Typography>
           <Typography variant="h4" sx={{ lineHeight: 1.15 }}>
             Bienes tecnológicos
           </Typography>
@@ -90,27 +181,94 @@ export default function BienesPage(): React.JSX.Element {
         )}
       </Stack>
 
-      <Stack
+      {!bienes.isLoading && !bienes.isError && bienes.data && (
+        <Box
+          aria-label="Resumen del inventario"
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: '1fr',
+              sm: 'repeat(2, minmax(0, 1fr))',
+              lg: 'repeat(4, minmax(0, 1fr))',
+            },
+            gap: 1.5,
+          }}
+        >
+          <SummaryCard
+            icon={<Inventory2Outlined />}
+            label="Total de bienes"
+            value={bienes.data.pagination.totalItems}
+            color="#075985"
+            background="rgba(7, 89, 133, 0.10)"
+          />
+          <SummaryCard
+            icon={<CheckCircleOutlined />}
+            label="Operativos"
+            value="—"
+            color="#2E7D32"
+            background="rgba(46, 125, 50, 0.11)"
+          />
+          <SummaryCard
+            icon={<BuildOutlined />}
+            label="En mantenimiento"
+            value="—"
+            color="#B42318"
+            background="rgba(180, 35, 24, 0.10)"
+          />
+          <SummaryCard
+            icon={<ReportProblemOutlined />}
+            label="Pendientes de validación"
+            value="—"
+            color="#A15C00"
+            background="rgba(161, 92, 0, 0.12)"
+          />
+        </Box>
+      )}
+
+      <Paper
         component="form"
-        direction={{ xs: 'column', sm: 'row' }}
-        sx={{ gap: 1, alignItems: { sm: 'flex-start' } }}
+        elevation={0}
         onSubmit={(event) => {
           event.preventDefault();
           updateParams({ page: 1, search: draft.trim() });
         }}
+        sx={{
+          p: { xs: 1.5, sm: 2 },
+          border: '1px solid',
+          borderColor: 'divider',
+          borderRadius: 3,
+          bgcolor: 'background.paper',
+        }}
       >
-        <TextField
-          label="Buscar bienes"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="Descripción institucional o tipo"
-          slotProps={{ input: { startAdornment: <Search color="action" sx={{ mr: 1 }} /> } }}
-          sx={{ flex: 1 }}
-        />
-        <Button type="submit" variant="contained" sx={{ minHeight: 48, px: 3 }}>
-          Buscar
-        </Button>
-      </Stack>
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          sx={{ gap: 1.25, alignItems: { md: 'center' } }}
+        >
+          <TextField
+            label="Buscar bienes"
+            helperText="Busca por descripción, tipo o código patrimonial."
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Descripción institucional o tipo"
+            slotProps={{ input: { startAdornment: <Search color="action" sx={{ mr: 1 }} /> } }}
+            sx={{ flex: 1 }}
+          />
+          {search && (
+            <Chip
+              label={`Búsqueda: ${search}`}
+              onDelete={() => {
+                setDraft('');
+                updateParams({ page: 1, search: '' });
+              }}
+              color="primary"
+              variant="outlined"
+            />
+          )}
+          <Button type="submit" variant="contained" sx={{ minHeight: 48, px: 3.25 }}>
+            Buscar
+          </Button>
+        </Stack>
+      </Paper>
 
       {bienes.isLoading ? (
         <LoadingState />
@@ -126,6 +284,37 @@ export default function BienesPage(): React.JSX.Element {
         />
       ) : (
         <Stack spacing={2}>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 1 }}
+          >
+            <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+              <Box
+                sx={{
+                  display: 'grid',
+                  placeItems: 'center',
+                  width: 38,
+                  height: 38,
+                  borderRadius: 2,
+                  color: 'primary.main',
+                  bgcolor: 'rgba(7, 89, 133, 0.10)',
+                }}
+              >
+                <Inventory2Outlined fontSize="small" />
+              </Box>
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 800, lineHeight: 1.2 }}>
+                  Resultados del inventario
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Mostrando {bienes.data.items.length} de {bienes.data.pagination.totalItems} bienes
+                </Typography>
+              </Box>
+            </Stack>
+            <Typography variant="body2" color="text.secondary">
+              Página {bienes.data.pagination.page} de {bienes.data.pagination.totalPages}
+            </Typography>
+          </Stack>
           <BienesTable
             items={bienes.data.items}
             onView={(bienId) => void navigate(`/inventario/bienes/${bienId}`)}

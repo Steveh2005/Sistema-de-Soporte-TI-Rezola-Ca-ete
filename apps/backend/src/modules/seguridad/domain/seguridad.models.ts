@@ -9,6 +9,7 @@ export interface CredencialCuenta {
   hashScrypt: string;
   debeCambiarPassword: boolean;
   bloqueadoHasta: Date | null;
+  fechaExpiracionTemporal: Date | null;
 }
 
 export interface RolSesion {
