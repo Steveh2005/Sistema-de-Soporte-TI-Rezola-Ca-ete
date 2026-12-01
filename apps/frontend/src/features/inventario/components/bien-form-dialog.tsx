@@ -15,7 +15,7 @@ import {
   useTheme,
 } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { inventarioApi } from '../api/inventario-api';
 import { inventarioKeys } from '../api/inventario-query-keys';
@@ -28,6 +28,8 @@ const EMPTY_VALUES: BienFormValues = {
   modeloId: null,
   modeloManual: '',
   codigoPatrimonial: '',
+  codigoInventario: '',
+  numeroSerie: '',
   descripcionInstitucional: '',
   color: '',
   fechaAdquisicion: '',
@@ -39,16 +41,16 @@ const EMPTY_VALUES: BienFormValues = {
   caracteristicas: {},
 };
 
-const MODELOS_DE_PRUEBA = ['ASUS', 'Logitech'];
-
 function valuesFor(item?: BienTecnologico): BienFormValues {
   if (!item) return EMPTY_VALUES;
   return {
     tipoId: item.tipoId,
     marcaId: item.marcaId,
-    modeloId: item.modeloId,
+    modeloId: null,
     modeloManual: item.modeloDenominacion ?? '',
     codigoPatrimonial: '',
+    codigoInventario: '',
+    numeroSerie: '',
     descripcionInstitucional: item.descripcionInstitucional,
     color: item.color ?? '',
     fechaAdquisicion: item.fechaAdquisicion?.slice(0, 10) ?? '',
@@ -84,6 +86,7 @@ export function BienFormDialog({
 }): React.JSX.Element {
   const theme = useTheme();
   const fullscreen = useMediaQuery(theme.breakpoints.down('sm'));
+  const [plantillaBienId, setPlantillaBienId] = useState('');
   const {
     control,
     handleSubmit,
@@ -96,12 +99,21 @@ export function BienFormDialog({
     defaultValues: EMPTY_VALUES,
   });
   const tipoId = useWatch({ control, name: 'tipoId' });
-  const marcaId = useWatch({ control, name: 'marcaId' });
-  const modeloManual = useWatch({ control, name: 'modeloManual' });
 
   useEffect(() => {
     if (open) reset(valuesFor(item));
   }, [item, open, reset]);
+
+  const handleClose = () => {
+    setPlantillaBienId('');
+    onClose();
+  };
+
+  const bienesAnteriores = useQuery({
+    queryKey: inventarioKeys.bienes(1, 50, ''),
+    queryFn: ({ signal }) => inventarioApi.bienes(1, 50, undefined, signal),
+    enabled: open && !item,
+  });
 
   const tipos = useQuery({
     queryKey: inventarioKeys.tiposElemento,
@@ -112,11 +124,6 @@ export function BienFormDialog({
     queryKey: inventarioKeys.marcas,
     queryFn: ({ signal }) => inventarioApi.marcas(signal),
     enabled: open,
-  });
-  const modelos = useQuery({
-    queryKey: inventarioKeys.modelos(tipoId || undefined, marcaId ?? undefined),
-    queryFn: ({ signal }) => inventarioApi.modelos(tipoId, marcaId ?? undefined, signal),
-    enabled: open && tipoId > 0 && Boolean(marcaId),
   });
   const configuration = useQuery({
     queryKey: inventarioKeys.caracteristicas(tipoId || 0),
@@ -166,9 +173,11 @@ export function BienFormDialog({
     onSubmit({
       tipoId: values.tipoId,
       marcaId: values.marcaId,
-      modeloId: values.modeloId,
-      modeloManual: values.modeloId ? null : values.modeloManual.trim() || null,
+      modeloId: null,
+      modeloManual: values.modeloManual.trim() || null,
       codigoPatrimonial: values.codigoPatrimonial.trim() || null,
+      codigoInventario: values.codigoInventario.trim() || null,
+      numeroSerie: values.numeroSerie.trim() || null,
       descripcionInstitucional: values.descripcionInstitucional.trim(),
       color: values.color.trim() || null,
       fechaAdquisicion: values.fechaAdquisicion || null,
@@ -181,12 +190,12 @@ export function BienFormDialog({
     } as CrearBienInput);
   };
 
-  const catalogError = tipos.error ?? marcas.error ?? modelos.error ?? configuration.error;
+  const catalogError = tipos.error ?? marcas.error ?? configuration.error;
 
   return (
     <Dialog
       open={open}
-      onClose={pending ? undefined : onClose}
+      onClose={pending ? undefined : handleClose}
       fullScreen={fullscreen}
       fullWidth
       maxWidth="md"
@@ -197,6 +206,34 @@ export function BienFormDialog({
           <Stack spacing={2} sx={{ pt: 0.5 }}>
             {(error || catalogError) && (
               <Alert severity="error">{error ?? apiErrorMessage(catalogError)}</Alert>
+            )}
+            {!item && (
+              <TextField
+                select
+                label="Usar datos anteriores (opcional)"
+                value={plantillaBienId}
+                disabled={bienesAnteriores.isLoading}
+                helperText="Carga los datos de un bien registrado para editarlos. El código patrimonial queda vacío para evitar duplicados."
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setPlantillaBienId(value);
+                  if (!value) {
+                    reset(EMPTY_VALUES);
+                    return;
+                  }
+                  void inventarioApi.bien(Number(value)).then((detalle) => {
+                    reset(valuesFor(detalle));
+                  });
+                }}
+              >
+                <MenuItem value="">No usar datos anteriores</MenuItem>
+                {(bienesAnteriores.data?.items ?? []).map((bien) => (
+                  <MenuItem key={bien.bienId} value={bien.bienId}>
+                    {bien.descripcionInstitucional}
+                    {bien.codigoPatrimonial ? ` · ${bien.codigoPatrimonial}` : ''}
+                  </MenuItem>
+                ))}
+              </TextField>
             )}
             <Controller
               name="tipoId"
@@ -240,8 +277,6 @@ export function BienFormDialog({
                     value={field.value ?? ''}
                     onChange={(event) => {
                       field.onChange(event.target.value === '' ? null : Number(event.target.value));
-                      setValue('modeloId', null);
-                      setValue('modeloManual', '');
                     }}
                   >
                     <MenuItem value="">Sin marca</MenuItem>
@@ -254,48 +289,45 @@ export function BienFormDialog({
                 )}
               />
               <Controller
-                name="modeloId"
+                name="modeloManual"
                 control={control}
                 render={({ field }) => (
                   <TextField
-                    select
+                    {...field}
                     fullWidth
-                    label="Modelo"
-                    value={field.value ?? (modeloManual ? `manual:${modeloManual}` : '')}
-                    disabled={modelos.isFetching}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      if (value.startsWith('manual:')) {
-                        field.onChange(null);
-                        setValue('modeloManual', value.slice('manual:'.length));
-                        return;
-                      }
-                      field.onChange(value === '' ? null : Number(value));
-                      setValue('modeloManual', '');
-                    }}
-                    helperText={
-                      !marcaId
-                        ? 'Puede seleccionar un modelo de prueba o elegir primero una marca.'
-                        : modelos.data?.length === 0
-                          ? 'No hay modelos registrados para esta combinación.'
-                          : undefined
-                    }
-                  >
-                    <MenuItem value="">Sin modelo</MenuItem>
-                    {MODELOS_DE_PRUEBA.map((modelo) => (
-                      <MenuItem key={modelo} value={`manual:${modelo}`}>
-                        {modelo}
-                      </MenuItem>
-                    ))}
-                    {(modelos.data ?? []).map((option) => (
-                      <MenuItem key={option.modeloId} value={option.modeloId}>
-                        {option.denominacion}
-                      </MenuItem>
-                    ))}
-                  </TextField>
+                    label="Modelo (escrito manualmente)"
+                    placeholder="Ej. LaserJet Pro M404dn"
+                    helperText="Ingrese el modelo tal como aparece en la etiqueta del equipo."
+                  />
                 )}
               />
             </Stack>
+            {!item && (
+              <Controller
+                name="numeroSerie"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Número de serie"
+                    helperText="Opcional. Se guardará como identificador SERIE del bien."
+                  />
+                )}
+              />
+            )}
+            {!item && (
+              <Controller
+                name="codigoInventario"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    label="Código de inventario"
+                    helperText="Opcional. Puedes completarlo después desde Identificadores del bien."
+                  />
+                )}
+              />
+            )}
             <Controller
               name="descripcionInstitucional"
               control={control}
@@ -433,7 +465,7 @@ export function BienFormDialog({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose} disabled={pending}>
+          <Button onClick={handleClose} disabled={pending}>
             Cancelar
           </Button>
           <Button type="submit" variant="contained" disabled={pending || Boolean(catalogError)}>

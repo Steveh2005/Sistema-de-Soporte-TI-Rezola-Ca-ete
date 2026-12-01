@@ -12,6 +12,10 @@ apps/backend/src/modules/<modulo>/
 
 ## Módulos
 
+### Horarios del personal (v1.1 aprobada)
+
+Consulta y edición del rol mensual por persona, régimen, Servicio/Área y fecha. La persistencia usa `cfg.horario_mensual*`, con permisos `horarios.consultar` y `horarios.editar`.
+
 ### `organizacion`
 Personas, Unidades, Alias, Ubicaciones, Asignaciones organizacionales, Funciones institucionales.
 

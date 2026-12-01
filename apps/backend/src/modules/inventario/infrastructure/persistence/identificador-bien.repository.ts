@@ -12,7 +12,7 @@ export class IdentificadorBienRepository {
   }
   historial(bienId: number) {
     return this.database.query(
-      `SELECT i.identificador_bien_id AS identificadorId,i.tipo_identificador_bien_id AS tipoIdentificadorBienId,t.codigo AS tipoCodigo,t.nombre AS tipoNombre,t.alcance_unicidad AS alcanceUnicidad,i.valor,i.vigente_desde AS vigenteDesde,i.vigente_hasta AS vigenteHasta,t.estado AS tipoEstado,i.row_version AS rowVersion FROM inv.identificador_bien i INNER JOIN inv.tipo_identificador_bien t ON t.tipo_identificador_bien_id=i.tipo_identificador_bien_id WHERE i.bien_tecnologico_id=@0 ORDER BY i.vigente_desde DESC,i.identificador_bien_id DESC;`,
+      `SELECT i.identificador_bien_id AS identificadorId,i.tipo_identificador_bien_id AS tipoIdentificadorBienId,t.codigo AS tipoCodigo,t.nombre AS tipoNombre,t.alcance_unicidad AS alcanceUnicidad,i.valor,i.periodo_anual AS periodoAnual,i.vigente_desde AS vigenteDesde,i.vigente_hasta AS vigenteHasta,t.estado AS tipoEstado,i.row_version AS rowVersion FROM inv.identificador_bien i INNER JOIN inv.tipo_identificador_bien t ON t.tipo_identificador_bien_id=i.tipo_identificador_bien_id WHERE i.bien_tecnologico_id=@0 ORDER BY i.vigente_desde DESC,i.identificador_bien_id DESC;`,
       [bienId],
     );
   }
@@ -37,10 +37,10 @@ export class IdentificadorBienRepository {
       [bienId, tipoId],
     );
   }
-  global(r: QueryRunner, tipoId: number, valor: string) {
+  global(r: QueryRunner, tipoId: number, valor: string, periodoAnual?: number) {
     return r.query(
-      `SELECT bien_tecnologico_id AS bienId FROM inv.identificador_bien WITH (UPDLOCK,HOLDLOCK,INDEX(ix_identificador_bien_tipo_valor)) WHERE tipo_identificador_bien_id=@0 AND valor=@1;`,
-      [tipoId, valor],
+      `SELECT bien_tecnologico_id AS bienId FROM inv.identificador_bien WITH (UPDLOCK,HOLDLOCK,INDEX(ix_identificador_bien_tipo_valor)) WHERE tipo_identificador_bien_id=@0 AND valor=@1 AND (@2 IS NULL OR periodo_anual=@2);`,
+      [tipoId, valor, periodoAnual ?? null],
     );
   }
   fila(r: QueryRunner, bienId: number, id: number) {
@@ -49,10 +49,10 @@ export class IdentificadorBienRepository {
       [bienId, id],
     );
   }
-  insertar(r: QueryRunner, bienId: number, tipoId: number, valor: string, desde: Date) {
+  insertar(r: QueryRunner, bienId: number, tipoId: number, valor: string, desde: Date, periodoAnual?: number) {
     return r.query(
-      `INSERT INTO inv.identificador_bien(bien_tecnologico_id,tipo_identificador_bien_id,valor,vigente_desde,vigente_hasta) OUTPUT inserted.identificador_bien_id AS identificadorId,inserted.row_version AS rowVersion VALUES(@0,@1,@2,@3,NULL);`,
-      [bienId, tipoId, valor, desde],
+      `INSERT INTO inv.identificador_bien(bien_tecnologico_id,tipo_identificador_bien_id,valor,periodo_anual,vigente_desde,vigente_hasta) OUTPUT inserted.identificador_bien_id AS identificadorId,inserted.row_version AS rowVersion VALUES(@0,@1,@2,@4,@3,NULL);`,
+      [bienId, tipoId, valor, desde, periodoAnual ?? null],
     );
   }
   cerrar(r: QueryRunner, id: number, hasta: Date, version: Buffer) {

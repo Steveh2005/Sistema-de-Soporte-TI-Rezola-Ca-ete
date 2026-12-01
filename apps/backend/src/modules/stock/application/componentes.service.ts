@@ -164,7 +164,11 @@ export class ComponentesService {
     if (!value.denominacion)
       throw new StockError('STOCK_SOLICITUD_INVALIDA', 'denominacion no puede estar vacía.', 400);
     if (value.modeloManual && !value.marcaId)
-      throw new StockError('STOCK_MODELO_REQUIERE_MARCA', 'Seleccione una Marca antes de escribir el Modelo.', 422);
+      throw new StockError(
+        'STOCK_MODELO_REQUIERE_MARCA',
+        'Seleccione una Marca antes de escribir el Modelo.',
+        422,
+      );
     if (value.modeloManual) {
       const existing = (
         await runner.query(
@@ -196,7 +200,11 @@ export class ComponentesService {
       );
     return value;
   }
-  private async guardarColor(runner: QueryRunner, componenteId: number, color: string | null | undefined) {
+  private async guardarColor(
+    runner: QueryRunner,
+    componenteId: number,
+    color: string | null | undefined,
+  ) {
     if (color === undefined || color === null) return;
     const characteristic = (
       await runner.query(
@@ -204,7 +212,11 @@ export class ComponentesService {
       )
     )[0] as { caracteristicaId?: number } | undefined;
     if (!characteristic?.caracteristicaId)
-      throw new StockError('STOCK_COLOR_NO_CONFIGURADO', 'La caracteristica tecnica COLOR no esta configurada.', 422);
+      throw new StockError(
+        'STOCK_COLOR_NO_CONFIGURADO',
+        'La caracteristica tecnica COLOR no esta configurada.',
+        422,
+      );
     const updated = await runner.query(
       'UPDATE stock.valor_caracteristica_componente SET valor_texto=@2, valor_entero=NULL, valor_decimal=NULL, valor_booleano=NULL, valor_fecha=NULL, opcion_caracteristica_id=NULL WHERE componente_accesorio_id=@0 AND caracteristica_tecnica_id=@1; SELECT @@ROWCOUNT AS changed;',
       [componenteId, characteristic.caracteristicaId, color],

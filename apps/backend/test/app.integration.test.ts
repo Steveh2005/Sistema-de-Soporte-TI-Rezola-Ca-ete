@@ -43,4 +43,11 @@ describe('health', () => {
       .set('X-CSRF-Token', csrf.body.csrfToken)
       .expect(204);
   });
+
+  it('acepta una carga JSON compatible con una foto codificada', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/ruta-inexistente')
+      .send({ imagenDataUrl: `data:image/jpeg;base64,${'A'.repeat(200_000)}` })
+      .expect(404);
+  });
 });

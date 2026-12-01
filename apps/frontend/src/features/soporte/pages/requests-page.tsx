@@ -128,7 +128,7 @@ export default function RequestsPage(): React.JSX.Element {
         </Box>
         {permissions.crearSolicitud ? (
           <Button variant="contained" startIcon={<Add />} onClick={() => setCreating(true)}>
-            Nueva Solicitud
+            Reportar incidencia
           </Button>
         ) : null}
       </Stack>

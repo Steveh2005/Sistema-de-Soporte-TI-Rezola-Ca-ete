@@ -1,13 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
-const tipos = [
-  'ENTRADA',
-  'ENTREGA',
-  'SALIDA',
-  'DEVOLUCION',
-  'TRASLADO',
-  'AJUSTE',
-] as const;
+const tipos = ['ENTRADA', 'ENTREGA', 'SALIDA', 'DEVOLUCION', 'TRASLADO', 'AJUSTE'] as const;
 type TipoMovimientoComponente = (typeof tipos)[number];
 export class CrearUnidadComponenteDto {
   @Type(() => Number) @IsInt() @Min(1) componenteId!: number;

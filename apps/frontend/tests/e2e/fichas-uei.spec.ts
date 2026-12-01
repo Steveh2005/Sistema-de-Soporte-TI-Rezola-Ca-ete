@@ -52,13 +52,19 @@ test.describe('Fichas UEI (M08-M11)', () => {
       'Cargo del destinatario': 'Jefe de la Unidad de Estadística e Informática',
       'De: remitente': 'Trabajador ficticio de Seguros',
       'Cargo del remitente': 'Responsable de unidad',
-      'Asunto': 'Solicito revisión técnica de fotocopiadora',
+      Asunto: 'Solicito revisión técnica de fotocopiadora',
       'Lugar de emisión': 'San Luis',
-      'Solicitud / cuerpo del pedido': 'Por medio del presente solicito la revisión técnica de la fotocopiadora y la emisión de un informe técnico sobre su estado actual.',
+      'Solicitud / cuerpo del pedido':
+        'Por medio del presente solicito la revisión técnica de la fotocopiadora y la emisión de un informe técnico sobre su estado actual.',
       'Equipos y códigos patrimoniales': 'Fotocopiadora de prueba\nCódigo patrimonial: FIC-0003',
       'Lema institucional (opcional)': 'Documento de demostración',
-    })) await page.getByLabel(new RegExp('^' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).fill(value);
-    const creation = page.waitForResponse(r => r.url().endsWith('/api/v1/fichas-pedido') && r.request().method() === 'POST');
+    }))
+      await page
+        .getByLabel(new RegExp('^' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+        .fill(value);
+    const creation = page.waitForResponse(
+      (r) => r.url().endsWith('/api/v1/fichas-pedido') && r.request().method() === 'POST',
+    );
     await page.getByRole('button', { name: 'Guardar', exact: true }).click();
     const response = await creation;
     expect(response.ok(), await response.text()).toBeTruthy();
@@ -66,14 +72,21 @@ test.describe('Fichas UEI (M08-M11)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByText(numero, { exact: true }).click();
     await page.getByRole('button', { name: /Editar ficha/ }).click();
-    await expect(page.getByLabel(/^A: destinatario/)).toHaveValue('Responsable ficticio de Informática');
+    await expect(page.getByLabel(/^A: destinatario/)).toHaveValue(
+      'Responsable ficticio de Informática',
+    );
     await page.getByLabel(/^Asunto/).fill('Revisión técnica y diagnóstico de fotocopiadora');
-    const update = page.waitForResponse(r => r.url().endsWith(`/fichas-pedido/${fichaPedidoId}`) && r.request().method() === 'PATCH');
+    const update = page.waitForResponse(
+      (r) =>
+        r.url().endsWith(`/fichas-pedido/${fichaPedidoId}`) && r.request().method() === 'PATCH',
+    );
     await page.getByRole('button', { name: 'Guardar', exact: true }).click();
     const updated = await update;
     expect(updated.ok(), await updated.text()).toBeTruthy();
     const detail = await page.request.get(`/api/v1/fichas-pedido/${fichaPedidoId}`);
-    expect((await detail.json()).contenidoPedido.asunto).toBe('Revisión técnica y diagnóstico de fotocopiadora');
+    expect((await detail.json()).contenidoPedido.asunto).toBe(
+      'Revisión técnica y diagnóstico de fotocopiadora',
+    );
     const pdf = await page.request.get(`/api/v1/fichas-pedido/${fichaPedidoId}/archivo`);
     expect(pdf.ok()).toBeTruthy();
     expect(pdf.headers()['content-type']).toContain('application/pdf');

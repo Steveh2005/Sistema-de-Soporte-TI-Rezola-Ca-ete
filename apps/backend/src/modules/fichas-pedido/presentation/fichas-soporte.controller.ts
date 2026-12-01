@@ -79,8 +79,8 @@ export class FichasSoporteController {
   @Post('fichas-soporte/:id/firma-simulada')
   @UseGuards(CsrfGuard)
   @RequirePermission('soporte.fichas.soporte.generar.pdf')
-  firmaSimulada(@Req() r: AuthenticatedRequest, @Param('id', ParseIntPipe) id: number) {
-    return this.service.firmarSimulado(r.currentUser.cuentaId, id);
+  firmaSimulada(@Req() r: AuthenticatedRequest, @Param('id', ParseIntPipe) id: number, @Body() body: { firmaDataUrl?: string; firmaX?: number; firmaY?: number }) {
+    return this.service.firmarSimulado(r.currentUser.cuentaId, id, body?.firmaDataUrl, body?.firmaX, body?.firmaY);
   }
   @Get('fichas-soporte/:id/versiones')
   @RequirePermission('soporte.fichas.soporte.consultar')

@@ -17,4 +17,17 @@ export default defineConfig({
     strictPort: true,
     proxy: { '/health': apiTarget, '/api': apiTarget },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/@mui') || id.includes('node_modules/@emotion'))
+            return 'mui';
+          if (id.includes('node_modules/react')) return 'react';
+          if (id.includes('node_modules/@tanstack')) return 'query';
+          return undefined;
+        },
+      },
+    },
+  },
 });

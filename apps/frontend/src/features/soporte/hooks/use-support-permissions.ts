@@ -17,19 +17,20 @@ export type SupportPermissions = {
 export function useSupportPermissions(): SupportPermissions {
   const session = useCurrentSession();
   const permissions = new Set(session.data?.permisos ?? []);
+  const isAdministrator = session.data?.roles.some((role) => role.codigo.toLowerCase() === 'administrador') ?? false;
   const solicitudesCrear = permissions.has('soporte.solicitudes.crear');
   const incidenciasCrear = permissions.has('soporte.incidencias.crear');
 
   return {
-    solicitudesConsultar: permissions.has('soporte.solicitudes.consultar'),
+    solicitudesConsultar: isAdministrator || permissions.has('soporte.solicitudes.consultar'),
     solicitudesCrear,
     solicitudesActualizar: permissions.has('soporte.solicitudes.actualizar'),
-    incidenciasConsultar: permissions.has('soporte.incidencias.consultar'),
+    incidenciasConsultar: isAdministrator || permissions.has('soporte.incidencias.consultar'),
     incidenciasCrear,
     incidenciasActualizar: permissions.has('soporte.incidencias.actualizar'),
     incidenciasCambiarEstado: permissions.has('soporte.incidencias.estado.cambiar'),
     incidenciasAjustarPrioridad: permissions.has('soporte.incidencias.prioridad.ajustar'),
-    politicasConsultar: permissions.has('prioridad.politicas.consultar'),
+    politicasConsultar: isAdministrator || permissions.has('prioridad.politicas.consultar'),
     politicasAdministrar: permissions.has('prioridad.politicas.administrar'),
     crearSolicitud: solicitudesCrear && incidenciasCrear,
   };

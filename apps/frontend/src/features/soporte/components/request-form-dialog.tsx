@@ -100,7 +100,7 @@ export function RequestFormDialog({
       maxWidth="md"
       fullScreen={fullScreen}
     >
-      <DialogTitle>Registrar Solicitud de soporte</DialogTitle>
+      <DialogTitle>Reportar incidencia</DialogTitle>
       <form
         noValidate
         onSubmit={(event) =>
@@ -116,7 +116,8 @@ export function RequestFormDialog({
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 0.5 }}>
             <Alert severity="info">
-              La Solicitud y su primera Incidencia se registrarán en una sola operación.
+              Tu reporte se registrará como un ticket y quedará disponible para el personal de
+              Informática.
             </Alert>
             {error ? <Alert severity="error">{error}</Alert> : null}
             {validationError ? (
@@ -173,9 +174,8 @@ export function RequestFormDialog({
               )}
             />
             <Alert severity="info">
-              Para registrar el aviso solo necesitas asunto, descripción y unidad solicitante.
+              Para reportar el problema solo necesitas asunto, descripción y unidad solicitante.
             </Alert>
-
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -183,7 +183,7 @@ export function RequestFormDialog({
             Cancelar
           </Button>
           <Button type="submit" variant="contained" disabled={pending || classifications.isError}>
-            Registrar Solicitud
+            Enviar ticket
           </Button>
         </DialogActions>
       </form>

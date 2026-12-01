@@ -28,6 +28,18 @@ export type FichaSoporte = {
   solucionResultado?: string | null;
   observaciones?: string | null;
   referenciaEquipo?: string;
+  tipoBienNombre?: string | null;
+  marcaNombre?: string | null;
+  modeloBienNombre?: string | null;
+  codigoInventario?: string | null;
+  codigoPatrimonial?: string | null;
+  numeroSerie?: string | null;
+  condicionBien?: string | null;
+  estadoTecnicoBien?: string | null;
+  responsableBien?: string | null;
+  cargoResponsable?: string | null;
+  ambienteBien?: string | null;
+  elaboradorNombre?: string | null;
   version: string;
 };
 export const fichasSoporteApi = {
@@ -48,9 +60,10 @@ export const fichasSoporteApi = {
     httpPost<{ versionId: number; numeroVersion: number }>(
       `/api/v1/fichas-soporte/${id}/pdf-provisional`,
     ),
-  firmaSimulada: (id: number) =>
+  firmaSimulada: (id: number, firmaDataUrl?: string, firmaX?: number, firmaY?: number) =>
     httpPost<{ versionId: number; numeroVersion: number }>(
       `/api/v1/fichas-soporte/${id}/firma-simulada`,
+      { firmaDataUrl, firmaX, firmaY },
     ),
   versiones: (id: number, signal?: AbortSignal) =>
     httpGet<Array<{ versionId: number; numeroVersion: number; fechaGeneracion: string }>>(

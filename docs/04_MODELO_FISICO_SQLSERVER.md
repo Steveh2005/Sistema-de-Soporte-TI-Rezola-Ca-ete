@@ -308,3 +308,7 @@ PK/FK CuentaUsuario, hash codificado scrypt, debe cambiar password, fecha cambio
 6. Ejecutar seeds esenciales.
 
 Fuente canónica: `database/migrations/*.sql`.
+
+## 13. Revisión v1.1 — Horarios del personal
+
+La revisión aprobada el 2026-11-16 añade en `cfg` las tablas `horario_mensual`, `horario_mensual_persona` y `horario_turno_persona`. El detalle normativo y la migration canónica son `docs/revisiones/2026-11-16_v11_horarios_personal.md` y `database/migrations/000870_create_cfg_horarios_personal_v11.sql`.

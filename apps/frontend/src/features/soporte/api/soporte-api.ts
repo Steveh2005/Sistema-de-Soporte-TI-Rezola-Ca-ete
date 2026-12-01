@@ -8,6 +8,7 @@ import type {
   SolicitudCommandResponse,
   SolicitudDetalle,
   SolicitudesPage,
+  IncidenciasPage,
   IncidenciaDetalle,
   ActualizarImpactoSeveridadInput,
   IdentificarBienInput,
@@ -59,6 +60,11 @@ export const soporteApi = {
     httpGet<ClasificacionIncidencia[]>('/api/v1/clasificaciones-incidencia', signal),
   incidencia: (incidenciaId: number, signal?: AbortSignal) =>
     httpGet<IncidenciaDetalle>(`/api/v1/incidencias/${incidenciaId}`, signal),
+  incidencias: (page = 1, pageSize = 25, q?: string, signal?: AbortSignal) =>
+    httpGet<IncidenciasPage>(
+      `/api/v1/incidencias?${new URLSearchParams({ page: String(page), pageSize: String(pageSize), ...(q ? { q } : {}) }).toString()}`,
+      signal,
+    ),
   actualizarImpactoSeveridad: (incidenciaId: number, input: ActualizarImpactoSeveridadInput) =>
     httpPatch<IncidenciaCommandResponse>(
       `/api/v1/incidencias/${incidenciaId}/impacto-severidad`,

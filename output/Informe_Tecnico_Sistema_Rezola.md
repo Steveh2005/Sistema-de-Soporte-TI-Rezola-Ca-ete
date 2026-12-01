@@ -46,14 +46,14 @@ El prefijo API se declara en `apps/backend/src/bootstrap.ts` con `app.setGlobalP
 
 Las migraciones son la fuente canónica. La base se separa por schemas: `org`, `seg`, `inv`, `sop`, `cfg`, `stock`, `red`, `tec`, `acta`, `sw` y `aud`.
 
-| Área | Tablas principales implementadas |
-|---|---|
-| Seguridad | `seg.cuenta_usuario`, `seg.rol_sistema`, `seg.permiso`, `seg.rol_permiso`, `seg.asignacion_rol_cuenta`, `seg.credencial_local`, `seg.sesion_usuario` |
-| Organización | `org.persona`, `org.unidad_organizacional`, `org.ubicacion_fisica`, asignaciones y funciones institucionales |
-| Inventario | `inv.bien_tecnologico`, `inv.marca`, `inv.modelo_tecnologico`, `inv.identificador_bien`, `inv.asignacion_bien`, `inv.movimiento_bien` |
-| Soporte | `sop.solicitud_soporte`, `sop.incidencia`, `sop.cambio_estado_incidencia`, `sop.determinacion_prioridad_incidencia` |
-| Fichas | `sop.ficha_pedido`, archivos, atención, intervenciones, fichas de soporte y fichas de baja |
-| Operación | tablas `stock`, `tec`, `red`, `acta` y `sw` |
+| Área         | Tablas principales implementadas                                                                                                                     |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Seguridad    | `seg.cuenta_usuario`, `seg.rol_sistema`, `seg.permiso`, `seg.rol_permiso`, `seg.asignacion_rol_cuenta`, `seg.credencial_local`, `seg.sesion_usuario` |
+| Organización | `org.persona`, `org.unidad_organizacional`, `org.ubicacion_fisica`, asignaciones y funciones institucionales                                         |
+| Inventario   | `inv.bien_tecnologico`, `inv.marca`, `inv.modelo_tecnologico`, `inv.identificador_bien`, `inv.asignacion_bien`, `inv.movimiento_bien`                |
+| Soporte      | `sop.solicitud_soporte`, `sop.incidencia`, `sop.cambio_estado_incidencia`, `sop.determinacion_prioridad_incidencia`                                  |
+| Fichas       | `sop.ficha_pedido`, archivos, atención, intervenciones, fichas de soporte y fichas de baja                                                           |
+| Operación    | tablas `stock`, `tec`, `red`, `acta` y `sw`                                                                                                          |
 
 Las PK son principalmente `INT IDENTITY`, por ejemplo `persona_id` y `bien_tecnologico_id`. Hay PK compuestas como `seg.rol_permiso(rol_sistema_id, permiso_id)` y `sop.ficha_baja_causal(ficha_baja_id, codigo)`.
 
@@ -73,12 +73,12 @@ La restricción anterior evita más de una asignación activa para una misma IP.
 
 El servicio de infraestructura está en `apps/backend/src/infrastructure/database/database.service.ts`. Provee `query`, `repository` y `transaction`. El proyecto usa parámetros como `@0`, `@1` y arreglos de valores, evitando concatenar entrada de usuario al SQL.
 
-| Operación | Ejemplos reales | Uso |
-|---|---|---|
-| `SELECT` | `fichas-pedido.repository.ts`, `incidencia.repository.ts` | listados, filtros, historial y detalle |
-| `INSERT` | incidencias, fichas, movimientos, actas, licencias | crear registros y trazabilidad |
-| `UPDATE` | atención técnica, fichas, cuentas, licencias | actualización controlada y cambios de estado |
-| `DELETE` | `fichas-baja.service.ts` | reemplazo interno de causales de una ficha de baja |
+| Operación | Ejemplos reales                                           | Uso                                                |
+| --------- | --------------------------------------------------------- | -------------------------------------------------- |
+| `SELECT`  | `fichas-pedido.repository.ts`, `incidencia.repository.ts` | listados, filtros, historial y detalle             |
+| `INSERT`  | incidencias, fichas, movimientos, actas, licencias        | crear registros y trazabilidad                     |
+| `UPDATE`  | atención técnica, fichas, cuentas, licencias              | actualización controlada y cambios de estado       |
+| `DELETE`  | `fichas-baja.service.ts`                                  | reemplazo interno de causales de una ficha de baja |
 
 Consulta paginada real de `apps/backend/src/modules/fichas-pedido/infrastructure/fichas-pedido.repository.ts`:
 
@@ -122,13 +122,13 @@ SELECT @@ROWCOUNT changed;
 
 Se verificaron `INNER JOIN`, `LEFT JOIN` y `OUTER APPLY`. No se encontraron `RIGHT JOIN` ni `FULL JOIN` en `apps/backend/src` ni en `database/migrations`.
 
-| Tipo | Archivo | Relación |
-|---|---|---|
-| `INNER JOIN` | `actas-entrega/application/actas-entrega.service.ts` | Acta con unidad y ubicación destino |
-| `INNER JOIN` | `fichas-pedido.repository.ts` | Ficha de pedido con unidad solicitante |
-| `LEFT JOIN` | `atencion-tecnica/application/atencion-tecnica.service.ts` | Atención con mantenimiento o evaluación técnica |
-| `LEFT JOIN` | `software/application/software.service.ts` | Licencia con sus asignaciones activas |
-| `OUTER APPLY` | `actas-entrega/application/actas-entrega.service.ts` | Identificador patrimonial vigente de cada bien |
+| Tipo          | Archivo                                                    | Relación                                        |
+| ------------- | ---------------------------------------------------------- | ----------------------------------------------- |
+| `INNER JOIN`  | `actas-entrega/application/actas-entrega.service.ts`       | Acta con unidad y ubicación destino             |
+| `INNER JOIN`  | `fichas-pedido.repository.ts`                              | Ficha de pedido con unidad solicitante          |
+| `LEFT JOIN`   | `atencion-tecnica/application/atencion-tecnica.service.ts` | Atención con mantenimiento o evaluación técnica |
+| `LEFT JOIN`   | `software/application/software.service.ts`                 | Licencia con sus asignaciones activas           |
+| `OUTER APPLY` | `actas-entrega/application/actas-entrega.service.ts`       | Identificador patrimonial vigente de cada bien  |
 
 Ejemplo real para identificar subtipo de atención:
 
@@ -175,13 +175,13 @@ No se identificó middleware propio registrado; la seguridad se concentra en gua
 
 ## 8. API REST implementada
 
-| Método | Endpoints reales representativos |
-|---|---|
-| `GET` | `/api/v1/incidencias`, `/api/v1/bienes-tecnologicos`, `/api/v1/fichas-pedido`, `/api/v1/auth/me`, `/api/v1/reportes/dashboard` |
-| `POST` | `/api/v1/solicitudes-soporte`, `/api/v1/fichas-pedido`, `/api/v1/stock/movimientos`, `/api/v1/atenciones-tecnicas/:id/confirmacion-mantenimiento` |
-| `PATCH` | `/api/v1/incidencias/:id/impacto-severidad`, `/api/v1/bienes-tecnologicos/:id`, `/api/v1/red/:recurso/:id` |
-| `PUT` | `/api/v1/atenciones-tecnicas/:id/mantenimiento`, `/api/v1/atenciones-tecnicas/:id/evaluacion-tecnica` |
-| `DELETE` | no existe endpoint DELETE de dominio identificado |
+| Método   | Endpoints reales representativos                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/incidencias`, `/api/v1/bienes-tecnologicos`, `/api/v1/fichas-pedido`, `/api/v1/auth/me`, `/api/v1/reportes/dashboard`                    |
+| `POST`   | `/api/v1/solicitudes-soporte`, `/api/v1/fichas-pedido`, `/api/v1/stock/movimientos`, `/api/v1/atenciones-tecnicas/:id/confirmacion-mantenimiento` |
+| `PATCH`  | `/api/v1/incidencias/:id/impacto-severidad`, `/api/v1/bienes-tecnologicos/:id`, `/api/v1/red/:recurso/:id`                                        |
+| `PUT`    | `/api/v1/atenciones-tecnicas/:id/mantenimiento`, `/api/v1/atenciones-tecnicas/:id/evaluacion-tecnica`                                             |
+| `DELETE` | no existe endpoint DELETE de dominio identificado                                                                                                 |
 
 ## 9. Seguridad y auditoría
 

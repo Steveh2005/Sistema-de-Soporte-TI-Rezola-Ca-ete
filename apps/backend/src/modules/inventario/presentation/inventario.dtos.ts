@@ -77,6 +77,16 @@ export class CrearBienDto {
   @IsString()
   @MaxLength(200)
   codigoPatrimonial?: string | null;
+  @ApiPropertyOptional({ maxLength: 200, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  numeroSerie?: string | null;
+  @ApiPropertyOptional({ maxLength: 200, nullable: true, description: 'Identificador opcional de inventario' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  codigoInventario?: string | null;
   @ApiPropertyOptional({ type: CaracteristicaValorDto, isArray: true })
   @IsOptional()
   @IsArray()
@@ -232,6 +242,7 @@ export class AbrirIdentificadorDto {
   @ApiProperty() @IsInt() @Min(1) tipoIdentificadorBienId!: number;
   @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(200) valor!: string;
   @ApiProperty({ format: 'date-time' }) @IsDateString() vigenteDesde!: string;
+  @ApiPropertyOptional({ minimum: 2000, maximum: 9999 }) @IsOptional() @IsInt() @Min(2000) periodoAnual?: number;
 }
 export class CerrarIdentificadorDto extends VersionCommandDto {
   @ApiProperty({ format: 'date-time' }) @IsDateString() fechaCierre!: string;
@@ -244,7 +255,7 @@ export class TipoIdentificadorBienResponseDto {
   @ApiProperty() tipoIdentificadorBienId!: number;
   @ApiProperty() codigo!: string;
   @ApiProperty() nombre!: string;
-  @ApiProperty({ enum: ['NINGUNA', 'GLOBAL'] }) alcanceUnicidad!: string;
+  @ApiProperty({ enum: ['NINGUNA', 'GLOBAL', 'ANUAL'] }) alcanceUnicidad!: string;
   @ApiProperty({ enum: ['ACTIVO', 'INACTIVO'] }) estado!: string;
   @ApiProperty({ description: 'ROWVERSION opaca codificada en Base64URL.' }) version!: string;
 }
@@ -253,7 +264,8 @@ export class IdentificadorBienResponseDto {
   @ApiProperty() tipoIdentificadorBienId!: number;
   @ApiProperty() tipoCodigo!: string;
   @ApiProperty() tipoNombre!: string;
-  @ApiProperty({ enum: ['NINGUNA', 'GLOBAL'] }) alcanceUnicidad!: string;
+  @ApiProperty({ enum: ['NINGUNA', 'GLOBAL', 'ANUAL'] }) alcanceUnicidad!: string;
+  @ApiPropertyOptional() periodoAnual?: number | null;
   @ApiProperty() valor!: string;
   @ApiProperty({ format: 'date-time' }) vigenteDesde!: string;
   @ApiPropertyOptional({ format: 'date-time', nullable: true }) vigenteHasta!: string | null;

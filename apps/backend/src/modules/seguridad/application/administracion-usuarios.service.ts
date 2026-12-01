@@ -11,6 +11,7 @@ import type { Environment } from '../../../config/environment';
 import { DatabaseService } from '../../../infrastructure/database/database.service';
 import { decodeVersion, encodeVersion } from '../domain/seguridad.values';
 import { ScryptPasswordHasher } from '../infrastructure/scrypt-password-hasher';
+import type { CrearUsuarioConPersonaDto } from '../presentation/administracion-usuarios.dtos';
 
 type Runner = { query(sql: string, parameters?: unknown[]): Promise<any> };
 
@@ -80,7 +81,7 @@ export class AdministracionUsuariosService {
 
   roles() {
     return this.database.query(
-      `SELECT r.rol_sistema_id rolId,r.codigo,r.nombre,r.descripcion,r.estado,COUNT(rp.permiso_id) permisosConfigurados FROM seg.rol_sistema r LEFT JOIN seg.rol_permiso rp ON rp.rol_sistema_id=r.rol_sistema_id GROUP BY r.rol_sistema_id,r.codigo,r.nombre,r.descripcion,r.estado ORDER BY r.nombre;`,
+      `SELECT r.rol_sistema_id rolId,r.codigo,r.nombre,r.descripcion,r.estado,COUNT(rp.permiso_id) permisosConfigurados FROM seg.rol_sistema r LEFT JOIN seg.rol_permiso rp ON rp.rol_sistema_id=r.rol_sistema_id WHERE r.estado='ACTIVO' GROUP BY r.rol_sistema_id,r.codigo,r.nombre,r.descripcion,r.estado ORDER BY r.nombre;`,
     );
   }
   async historial(cuentaId: number) {
@@ -137,13 +138,44 @@ export class AdministracionUsuariosService {
         `INSERT INTO seg.credencial_local(cuenta_usuario_id,hash_scrypt,debe_cambiar_password,fecha_cambio,fecha_expiracion_temporal,fallos_consecutivos,ultimo_fallo,bloqueado_hasta) VALUES(@0,@1,1,SYSUTCDATETIME(),@2,0,NULL,NULL);`,
         [cuentaId, hash, expiry],
       );
-      for (const rolId of [...new Set(rolIds)])
+      for (const rolId of new Set(rolIds))
         await runner.query(
           `INSERT INTO seg.asignacion_rol_cuenta(cuenta_usuario_id,rol_sistema_id,vigente_desde,vigente_hasta,motivo) VALUES(@0,@1,SYSUTCDATETIME(),NULL,N'Asignación inicial');`,
           [cuentaId, rolId],
         );
       await this.audit(runner, actorId, 'CREAR_CUENTA', cuentaId);
       return { cuentaId, passwordTemporal: temporary, fechaExpiracionTemporal: expiry };
+    });
+  }
+
+  async crearConPersona(actorId: number, input: CrearUsuarioConPersonaDto) {
+    const username = input.nombreUsuario.trim().toLowerCase();
+    const temporary = `Rz!${randomBytes(18).toString('base64url')}`;
+    const hash = await this.hasher.hash(temporary);
+    const expiry = new Date(
+      Date.now() + this.config.get('TEMP_PASSWORD_EXPIRATION_HOURS', { infer: true }) * 3600000,
+    );
+    return this.database.transaction(async (runner) => {
+      if ((await runner.query(`SELECT 1 FROM seg.cuenta_usuario WITH (UPDLOCK,HOLDLOCK) WHERE nombre_usuario=@0`, [username]))[0])
+        throw new ConflictException('El nombre de usuario ya está registrado.');
+      if ((await runner.query(`SELECT 1 FROM org.persona WITH (UPDLOCK,HOLDLOCK) WHERE dni=@0 AND estado='ACTIVO'`, [input.dni]))[0])
+        throw new ConflictException('Ya existe una persona activa con ese DNI.');
+      await this.validateRoles(runner, input.rolIds);
+      const personRows = await runner.query(
+        `INSERT org.persona(nombres,apellidos,apellido_paterno,apellido_materno,dni,fecha_nacimiento,correo_electronico,numero_telefonico,regimen_laboral,estado) OUTPUT inserted.persona_id personaId VALUES(@0,@1,@2,@3,@4,@5,@6,@7,@8,'ACTIVO')`,
+        [input.nombres.trim(), `${input.apellidoPaterno.trim()} ${input.apellidoMaterno.trim()}`.trim(), input.apellidoPaterno.trim(), input.apellidoMaterno.trim(), input.dni.trim(), input.fechaNacimiento, input.correoElectronico.trim(), input.numeroTelefonico.trim(), input.regimenLaboral],
+      );
+      const personaId = Number(personRows[0]!.personaId);
+      const accountRows = await runner.query(
+        `DECLARE @now DATETIME2(0)=SYSUTCDATETIME(); INSERT seg.cuenta_usuario(persona_id,nombre_usuario,estado,estado_desde,fecha_creacion) OUTPUT inserted.cuenta_usuario_id cuentaId VALUES(@0,@1,'ACTIVA',@now,@now);`,
+        [personaId, username],
+      );
+      const cuentaId = Number(accountRows[0]!.cuentaId);
+      await runner.query(`INSERT seg.credencial_local(cuenta_usuario_id,hash_scrypt,debe_cambiar_password,fecha_cambio,fecha_expiracion_temporal,fallos_consecutivos) VALUES(@0,@1,1,SYSUTCDATETIME(),@2,0)`, [cuentaId, hash, expiry]);
+      for (const roleId of new Set(input.rolIds))
+        await runner.query(`INSERT seg.asignacion_rol_cuenta(cuenta_usuario_id,rol_sistema_id,vigente_desde,motivo) VALUES(@0,@1,SYSUTCDATETIME(),N'Creación conjunta de usuario y persona')`, [cuentaId, roleId]);
+      await this.audit(runner, actorId, 'CREAR_CUENTA_CON_PERSONA', cuentaId);
+      return { cuentaId, personaId, passwordTemporal: temporary, fechaExpiracionTemporal: expiry };
     });
   }
 
@@ -211,6 +243,28 @@ export class AdministracionUsuariosService {
         throw new ConflictException(
           'La cuenta ya fue modificada o desactivada. Actualice el detalle.',
         );
+      const persona = (
+        (await runner.query(
+          `SELECT persona_id personaId FROM seg.cuenta_usuario WHERE cuenta_usuario_id=@0;`,
+          [cuentaId],
+        )) as Array<{ personaId: number }>
+      )[0];
+      if (persona) {
+        const asignaciones = (await runner.query(
+          `SELECT horario_mensual_persona_id horarioMensualPersonaId FROM cfg.horario_mensual_persona WHERE persona_id=@0;`,
+          [persona.personaId],
+        )) as Array<{ horarioMensualPersonaId: number }>;
+        for (const asignacion of asignaciones) {
+          await runner.query(
+            `DELETE FROM cfg.horario_turno_persona WHERE horario_mensual_persona_id=@0;`,
+            [asignacion.horarioMensualPersonaId],
+          );
+        }
+        await runner.query(
+          `DELETE FROM cfg.horario_mensual_persona WHERE persona_id=@0;`,
+          [persona.personaId],
+        );
+      }
       await runner.query(
         `UPDATE seg.sesion_usuario SET fecha_revocacion=SYSUTCDATETIME(),motivo_revocacion=N'CUENTA_DESACTIVADA' WHERE cuenta_usuario_id=@0 AND fecha_revocacion IS NULL;`,
         [cuentaId],
@@ -285,7 +339,7 @@ export class AdministracionUsuariosService {
     return { ...account, version: encodeVersion(Buffer.from(rowVersion as Uint8Array)) };
   }
   private async validateRoles(runner: Runner, ids: number[]) {
-    for (const id of [...new Set(ids)])
+    for (const id of new Set(ids))
       if (
         !(
           await runner.query(

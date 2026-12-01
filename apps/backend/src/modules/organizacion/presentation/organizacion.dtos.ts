@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsDateString,
+  IsEmail,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -388,6 +390,21 @@ export class CrearPersonaDto {
   @MaxLength(150)
   apellidos!: string;
 
+  @ApiPropertyOptional({ maxLength: 100 }) @IsOptional() @IsString() @MaxLength(100)
+  apellidoPaterno?: string | null;
+  @ApiPropertyOptional({ maxLength: 100 }) @IsOptional() @IsString() @MaxLength(100)
+  apellidoMaterno?: string | null;
+  @ApiPropertyOptional({ maxLength: 20 }) @IsOptional() @IsString() @MaxLength(20)
+  dni?: string | null;
+  @ApiPropertyOptional({ format: 'date', nullable: true }) @IsOptional() @IsDateString()
+  fechaNacimiento?: string | null;
+  @ApiPropertyOptional({ maxLength: 254 }) @IsOptional() @IsEmail() @MaxLength(254)
+  correoElectronico?: string | null;
+  @ApiPropertyOptional({ maxLength: 30 }) @IsOptional() @IsString() @MaxLength(30)
+  numeroTelefonico?: string | null;
+  @ApiPropertyOptional({ enum: ['NOMBRADO', 'CAS', 'LOCADOR'], nullable: true }) @IsOptional() @IsIn(['NOMBRADO', 'CAS', 'LOCADOR'])
+  regimenLaboral?: 'NOMBRADO' | 'CAS' | 'LOCADOR' | null;
+
   @ApiPropertyOptional({ maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
@@ -414,6 +431,21 @@ export class ActualizarPersonaDto extends VersionCommandDto {
   @IsNotEmpty()
   @MaxLength(150)
   apellidos?: string;
+
+  @ApiPropertyOptional({ maxLength: 100 }) @IsOptional() @IsString() @MaxLength(100)
+  apellidoPaterno?: string | null;
+  @ApiPropertyOptional({ maxLength: 100 }) @IsOptional() @IsString() @MaxLength(100)
+  apellidoMaterno?: string | null;
+  @ApiPropertyOptional({ maxLength: 20 }) @IsOptional() @IsString() @MaxLength(20)
+  dni?: string | null;
+  @ApiPropertyOptional({ format: 'date', nullable: true }) @IsOptional() @IsDateString()
+  fechaNacimiento?: string | null;
+  @ApiPropertyOptional({ maxLength: 254 }) @IsOptional() @IsEmail() @MaxLength(254)
+  correoElectronico?: string | null;
+  @ApiPropertyOptional({ maxLength: 30 }) @IsOptional() @IsString() @MaxLength(30)
+  numeroTelefonico?: string | null;
+  @ApiPropertyOptional({ enum: ['NOMBRADO', 'CAS', 'LOCADOR'], nullable: true }) @IsOptional() @IsIn(['NOMBRADO', 'CAS', 'LOCADOR'])
+  regimenLaboral?: 'NOMBRADO' | 'CAS' | 'LOCADOR' | null;
 
   @ApiPropertyOptional({ maxLength: 1000, nullable: true })
   @IsOptional()

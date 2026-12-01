@@ -12,15 +12,27 @@ export class FichasPedidoRepository {
     q?: string;
     unidadId?: number;
     estado?: string;
+    fechaDesde?: string;
+    fechaHasta?: string;
+    dependencia?: string;
+    registroDocumento?: string;
+    registroExpediente?: string;
+    incidenciaId?: number;
   }) {
     return this.database.query<any>(
-      `SELECT f.ficha_pedido_id fichaPedidoId,f.numero_documento numeroDocumento,f.numero_expediente numeroExpediente,f.fecha_emision fechaEmision,f.fecha_aprobacion_fisica fechaAprobacionFisica,f.fecha_registro fechaRegistro,f.estado,u.unidad_organizacional_id unidadId,u.nombre_oficial unidadNombre,f.row_version rowVersion,COUNT(*) OVER() total FROM sop.ficha_pedido f INNER JOIN org.unidad_organizacional u ON u.unidad_organizacional_id=f.unidad_solicitante_id WHERE (@0 IS NULL OR f.numero_documento LIKE '%' + @0 + '%' OR f.numero_expediente LIKE '%' + @0 + '%') AND (@1 IS NULL OR f.unidad_solicitante_id=@1) AND (@2 IS NULL OR f.estado=@2) ORDER BY f.fecha_registro DESC,f.ficha_pedido_id DESC OFFSET @3 ROWS FETCH NEXT @4 ROWS ONLY;`,
+      `SELECT f.ficha_pedido_id fichaPedidoId,f.numero_documento numeroDocumento,f.numero_expediente numeroExpediente,f.fecha_emision fechaEmision,f.fecha_aprobacion_fisica fechaAprobacionFisica,f.fecha_registro fechaRegistro,f.estado,f.incidencia_id incidenciaId,u.unidad_organizacional_id unidadId,u.nombre_oficial unidadNombre,f.row_version rowVersion,COUNT(*) OVER() total FROM sop.ficha_pedido f INNER JOIN org.unidad_organizacional u ON u.unidad_organizacional_id=f.unidad_solicitante_id WHERE (@0 IS NULL OR f.numero_documento LIKE '%' + @0 + '%' OR f.numero_expediente LIKE '%' + @0 + '%') AND (@1 IS NULL OR f.unidad_solicitante_id=@1) AND (@2 IS NULL OR f.estado=@2) AND (@5 IS NULL OR f.fecha_emision>=@5) AND (@6 IS NULL OR f.fecha_emision<=@6) AND (@7 IS NULL OR u.nombre_oficial LIKE '%' + @7 + '%') AND (@8 IS NULL OR f.contenido_pedido LIKE '%' + @8 + '%') AND (@9 IS NULL OR f.numero_expediente LIKE '%' + @9 + '%') AND (@10 IS NULL OR f.incidencia_id=@10) ORDER BY f.fecha_registro DESC,f.ficha_pedido_id DESC OFFSET @3 ROWS FETCH NEXT @4 ROWS ONLY;`,
       [
         input.q ?? null,
         input.unidadId ?? null,
         input.estado ?? null,
         (input.page - 1) * input.pageSize,
         input.pageSize,
+        input.fechaDesde ?? null,
+        input.fechaHasta ?? null,
+        input.dependencia ?? null,
+        input.registroDocumento ?? null,
+        input.registroExpediente ?? null,
+        input.incidenciaId ?? null,
       ],
     );
   }

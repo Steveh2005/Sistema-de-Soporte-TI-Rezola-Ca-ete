@@ -10,6 +10,11 @@ export async function createApplication(): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService<Environment, true>);
 
+  // Las fotos enviadas a la lectura asistida viajan como data URL. El límite
+  // predeterminado de Express (100 KB) bloqueaba incluso imágenes pequeñas.
+  // Se mantiene un límite acotado, compatible con el máximo de 10 MB del módulo.
+  app.useBodyParser('json', { limit: '14mb' });
+
   app.setGlobalPrefix('api/v1', {
     exclude: ['health/live', 'health/ready', 'api/docs', 'api/openapi.json'],
   });

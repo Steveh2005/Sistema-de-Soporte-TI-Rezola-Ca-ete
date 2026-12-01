@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Adaptador SQL transitorio: contratos de filas se tipan al estabilizar las fichas. */
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { FichasSoporteService } from './fichas-soporte.service';
+import { FichasBajaService } from './fichas-baja.service';
 import { leerContenidoPedido, type DatosPedido } from '../domain/contenido-pedido';
 import { generarPdfPedido } from '../infrastructure/pdf-pedido';
 import { DatabaseService } from '../../../infrastructure/database/database.service';
@@ -28,6 +30,8 @@ export class FichasPedidoService {
     private readonly database: DatabaseService,
     private readonly repository: FichasPedidoRepository,
     private readonly storage: ArchivoFichaPedidoStorage,
+    @Optional() private readonly fichasSoporte?: FichasSoporteService,
+    @Optional() private readonly fichasBaja?: FichasBajaService,
   ) {}
   async crear(actorId: number, input: FichaPedidoInput, file: ArchivoRecibido) {
     const data = this.normalizar(input);
@@ -169,6 +173,12 @@ export class FichasPedidoService {
     q?: string;
     unidadId?: number;
     estado?: string;
+    fechaDesde?: string;
+    fechaHasta?: string;
+    dependencia?: string;
+    registroDocumento?: string;
+    registroExpediente?: string;
+    incidenciaId?: number;
   }) {
     const page = input.page && input.page > 0 ? input.page : 1;
     const pageSize = [10, 25, 50, 100].includes(input.pageSize ?? 25) ? (input.pageSize ?? 25) : 25;
@@ -179,6 +189,12 @@ export class FichasPedidoService {
       ...(q ? { q } : {}),
       ...(input.unidadId ? { unidadId: input.unidadId } : {}),
       ...(input.estado ? { estado: input.estado } : {}),
+      ...(input.fechaDesde ? { fechaDesde: input.fechaDesde } : {}),
+      ...(input.fechaHasta ? { fechaHasta: input.fechaHasta } : {}),
+      ...(input.dependencia ? { dependencia: input.dependencia } : {}),
+      ...(input.registroDocumento ? { registroDocumento: input.registroDocumento } : {}),
+      ...(input.registroExpediente ? { registroExpediente: input.registroExpediente } : {}),
+      ...(input.incidenciaId ? { incidenciaId: input.incidenciaId } : {}),
     });
     const total = Number(rows[0]?.total ?? 0);
     return {
@@ -190,6 +206,7 @@ export class FichasPedidoService {
         fechaAprobacionFisica: r.fechaAprobacionFisica,
         fechaRegistro: new Date(r.fechaRegistro).toISOString(),
         estado: r.estado,
+        incidenciaId: r.incidenciaId ?? null,
         unidadSolicitante: { unidadId: r.unidadId, nombre: r.unidadNombre },
         version: encodeVersion(Buffer.from(r.rowVersion)),
       })),
@@ -360,7 +377,7 @@ export class FichasPedidoService {
     return this.database.transaction(async (r) => {
       const ficha = (
         await r.query(
-          `SELECT unidad_solicitante_id unidadId FROM sop.ficha_pedido WITH (UPDLOCK,HOLDLOCK) WHERE ficha_pedido_id=@0`,
+          `SELECT unidad_solicitante_id unidadId,estado FROM sop.ficha_pedido WITH (UPDLOCK,HOLDLOCK) WHERE ficha_pedido_id=@0`,
           [fichaId],
         )
       )[0];
@@ -370,23 +387,29 @@ export class FichasPedidoService {
           'La Ficha de Pedido no existe.',
           404,
         );
+      if (ficha.estado === 'ATENDIDO')
+        throw new FichaPedidoError(
+          'FICHA_PEDIDO_CERRADA',
+          'No se puede modificar la revisión de una ficha atendida.',
+          409,
+        );
       const autoridad = await r.query(
         `SELECT TOP (1) 1 ok
          FROM seg.cuenta_usuario c
-         INNER JOIN org.persona p ON p.persona_id=c.persona_id
-         INNER JOIN org.asignacion_organizacional_persona ao ON ao.persona_id=p.persona_id
-         LEFT JOIN org.asignacion_funcion_institucional af ON af.persona_id=p.persona_id
-         LEFT JOIN org.funcion_institucional fi ON fi.funcion_institucional_id=af.funcion_institucional_id
+         INNER JOIN seg.asignacion_rol_cuenta ar ON ar.cuenta_usuario_id=c.cuenta_usuario_id
+         INNER JOIN seg.rol_sistema rol ON rol.rol_sistema_id=ar.rol_sistema_id AND rol.estado='ACTIVO'
+         INNER JOIN seg.rol_permiso rp ON rp.rol_sistema_id=rol.rol_sistema_id
+         INNER JOIN seg.permiso permiso ON permiso.permiso_id=rp.permiso_id AND permiso.estado='ACTIVO'
          WHERE c.cuenta_usuario_id=@0 AND c.estado='ACTIVA'
-           AND ao.unidad_organizacional_id=@1 AND ao.vigente_hasta IS NULL
-           AND ((fi.estado='ACTIVA' AND af.vigente_hasta IS NULL AND fi.nombre LIKE '%JEFE%')
-                OR ao.cargo_referencia LIKE '%JEFE%');`,
-        [actorId, ficha.unidadId],
+           AND ar.vigente_desde<=SYSUTCDATETIME()
+           AND (ar.vigente_hasta IS NULL OR ar.vigente_hasta>SYSUTCDATETIME())
+           AND permiso.codigo='soporte.fichas.pedido.aprobar.global';`,
+        [actorId],
       );
       if (!autoridad.length)
         throw new FichaPedidoError(
           'FICHA_PEDIDO_REVISOR_NO_AUTORIZADO',
-          'El usuario no es jefe vigente de la unidad solicitante.',
+          'El usuario no tiene autoridad global de aprobación.',
           422,
         );
       await r.query(
@@ -408,6 +431,51 @@ export class FichasPedidoService {
       );
       return row;
     });
+  }
+  async aprobarYPrepararFirmaSimulada(actorId: number, fichaId: number, firmaDataUrl?: string, firmaX?: number, firmaY?: number) {
+    if (!this.fichasSoporte || !this.fichasBaja) {
+      throw new FichaPedidoError('FIRMA_SIMULADA_NO_DISPONIBLE', 'El flujo de firma simulada no está disponible.', 409);
+    }
+    const bajas = await this.database.query(
+      `SELECT 1 FROM sop.ficha_baja WHERE ficha_pedido_id=@0`,
+      [fichaId],
+    );
+    if (bajas.length)
+      throw new FichaPedidoError(
+        'FICHA_BAJA_REQUIERE_DOBLE_FIRMA',
+        'La Ficha de Baja se firma en dos pasos: Especialista y luego Jefe de la UEI.',
+        409,
+      );
+    await this.registrarRevision(actorId, fichaId, 'APROBADA', 'Aprobada y enviada a firma simulada.');
+    const asociadas = await this.database.query<any>(
+      `SELECT ficha_soporte_tecnico_id fichaSoporteId, NULL fichaBajaId FROM sop.ficha_soporte_tecnico WHERE ficha_pedido_id=@0
+       UNION ALL
+       SELECT NULL fichaSoporteId, ficha_baja_id fichaBajaId FROM sop.ficha_baja WHERE ficha_pedido_id=@0`,
+      [fichaId],
+    );
+    const versiones: Array<{ tipo: string; id: number; versionId: number }> = [];
+    for (const item of asociadas) {
+      if (item.fichaSoporteId) {
+        const version = await this.fichasSoporte.firmarSimulado(actorId, item.fichaSoporteId, firmaDataUrl, firmaX, firmaY);
+        versiones.push({ tipo: 'SOPORTE', id: item.fichaSoporteId, versionId: version.versionId });
+      }
+    }
+    if (versiones.length) {
+      await this.database.transaction(async (r) => {
+        await r.query(
+          `UPDATE sop.ficha_pedido SET estado='ATENDIDO' WHERE ficha_pedido_id=@0 AND estado<>'ATENDIDO'`,
+          [fichaId],
+        );
+        await this.repository.auditoria(
+          r,
+          actorId,
+          fichaId,
+          'COMPLETAR_FIRMA_SIMULADA_FICHA_PEDIDO',
+          `Firma simulada completada; ${versiones.length} documento(s) generado(s).`,
+        );
+      });
+    }
+    return { fichaPedidoId: fichaId, estado: versiones.length ? 'ATENDIDO' : 'EN_FIRMA_SIMULADA', versiones };
   }
   listarRevisiones(fichaId: number) {
     return this.database.query(

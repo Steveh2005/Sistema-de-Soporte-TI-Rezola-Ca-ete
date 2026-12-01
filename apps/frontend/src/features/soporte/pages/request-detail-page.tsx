@@ -18,6 +18,7 @@ import { ApiError } from '../../../shared/api/http-client';
 import { soporteApi } from '../api/soporte-api';
 import { soporteKeys } from '../api/soporte-query-keys';
 import { IncidenceFormDialog } from '../components/incidence-form-dialog';
+import { IncidenceStatusChip } from '../components/incidence-status-chip';
 import { ErrorState, LoadingState } from '../components/page-state';
 import { UpdateUnitDialog } from '../components/update-unit-dialog';
 import { useSupportPermissions } from '../hooks/use-support-permissions';
@@ -253,13 +254,7 @@ export default function RequestDetailPage(): React.JSX.Element {
                     spacing={0.75}
                     sx={{ alignItems: 'flex-start', flexWrap: 'wrap' }}
                   >
-                    {incidence.estadoActual ? (
-                      <Chip
-                        size="small"
-                        label={incidence.estadoActual.replaceAll('_', ' ')}
-                        variant="outlined"
-                      />
-                    ) : null}
+                    <IncidenceStatusChip estado={incidence.estadoActual} />
                     {incidence.prioridadActual ? (
                       <Chip
                         size="small"

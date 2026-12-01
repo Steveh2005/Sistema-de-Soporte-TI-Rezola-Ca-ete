@@ -31,6 +31,8 @@ export type IncidenciaDetalle = components['schemas']['IncidenciaDetalleResponse
     motivoAjuste: string | null;
   }>;
 };
+export type IncidenciaResumen = components['schemas']['IncidenciaResumenResponseDto'];
+export type IncidenciasPage = components['schemas']['IncidenciasPageResponseDto'];
 export type ActualizarImpactoSeveridadInput =
   components['schemas']['ActualizarImpactoSeveridadDto'];
 export type IdentificarBienInput = components['schemas']['IdentificarBienDto'];

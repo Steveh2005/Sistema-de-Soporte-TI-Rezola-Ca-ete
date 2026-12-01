@@ -26,7 +26,8 @@ describe('FichasPedidoExceptionFilter', () => {
       expect.objectContaining({
         error: expect.objectContaining({
           code: 'AUTENTICACION_REQUERIDA',
-          message: 'El token de seguridad venció o no es válido. Recargue la página e intente nuevamente.',
+          message:
+            'El token de seguridad venció o no es válido. Recargue la página e intente nuevamente.',
         }),
       }),
     );
@@ -42,7 +43,9 @@ describe('FichasPedidoExceptionFilter', () => {
 
     expect(response.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        error: expect.objectContaining({ message: 'fechaIntervencion must match the required format' }),
+        error: expect.objectContaining({
+          message: 'fechaIntervencion must match the required format',
+        }),
       }),
     );
   });

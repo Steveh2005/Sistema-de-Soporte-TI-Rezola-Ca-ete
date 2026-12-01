@@ -2,7 +2,9 @@ import {
   AdminPanelSettingsOutlined,
   AssessmentOutlined,
   BuildOutlined,
+  CalendarMonthOutlined,
   ChevronLeft,
+  ChevronRight,
   DashboardOutlined,
   DescriptionOutlined,
   ExpandLess,
@@ -52,8 +54,6 @@ const sections = [
       'Incidencias',
       'Atenciones técnicas',
       'Políticas de prioridad',
-      'Mantenimientos',
-      'Evaluaciones técnicas para baja',
     ],
   },
   {
@@ -62,7 +62,6 @@ const sections = [
     children: [
       'Bienes tecnológicos',
       'Componentes y accesorios',
-      'Movimientos',
       'Software y licencias',
       'Red/IP',
     ],
@@ -73,6 +72,8 @@ const sections = [
     children: ['Fichas de Pedido', 'Fichas de Soporte', 'Fichas de Baja', 'Actas de entrega'],
   },
   { label: 'Reportes', icon: <AssessmentOutlined />, path: '/reportes/dashboard' },
+  { label: 'Aprobación de Fichas', icon: <DescriptionOutlined />, path: '/administracion/aprobacion-fichas' },
+  { label: 'Horario', icon: <CalendarMonthOutlined />, path: '/horario' },
   { label: 'Datos Maestros', icon: <SettingsSuggestOutlined /> },
   {
     label: 'Administración',
@@ -85,8 +86,6 @@ const organizationItems = [
   ['Organización', '/datos-maestros/organizacion'],
   ['Unidades organizacionales', '/datos-maestros/organizacion/unidades'],
   ['Ubicaciones físicas', '/datos-maestros/organizacion/ubicaciones'],
-  ['Gestión de Personas', '/datos-maestros/organizacion/personas'],
-  ['Asignaciones de personas', '/datos-maestros/organizacion/asignaciones'],
   ['Funciones institucionales', '/datos-maestros/organizacion/funciones'],
 ] as const;
 
@@ -118,11 +117,20 @@ function supportHeader(pathname: string): { title: string; context: string } | u
   if (pathname === '/reportes/dashboard') {
     return { title: 'Dashboard operativo', context: 'Reportes' };
   }
+  if (pathname === '/horario') {
+    return { title: 'Horario', context: 'Horario' };
+  }
   if (pathname === '/soporte/solicitudes') {
     return { title: 'Solicitudes', context: 'Soporte Técnico' };
   }
   if (pathname.startsWith('/soporte/solicitudes/')) {
     return { title: 'Detalle de Solicitud', context: 'Soporte Técnico · Solicitudes' };
+  }
+  if (pathname === '/soporte/incidencias') {
+    return { title: 'Incidencias', context: 'Soporte Técnico' };
+  }
+  if (pathname.startsWith('/soporte/incidencias/')) {
+    return { title: 'Detalle de Incidencia', context: 'Soporte Técnico · Incidencias' };
   }
   return undefined;
 }
@@ -137,29 +145,39 @@ function expandedSectionForPath(pathname: string): string | null {
 }
 
 function Navigation({
+  collapsed,
   canReadOrganization,
   canReadInventory,
   canReadComponents,
   canReadSupportRequests,
+  canReadIncidencias,
+  canReadTechnicalAttentions,
   canReadPriorityPolicies,
   canReadReports,
   canReadFichasPedido,
   canReadFichasSoporte,
   canReadFichasBaja,
   canReadActas,
+  canReadSchedule,
+  canAccessApprovalFichas,
   canAdminUsers,
   onNavigate,
 }: {
+  collapsed: boolean;
   canReadOrganization: boolean;
   canReadInventory: boolean;
   canReadComponents: boolean;
   canReadSupportRequests: boolean;
+  canReadIncidencias: boolean;
+  canReadTechnicalAttentions: boolean;
   canReadPriorityPolicies: boolean;
   canReadReports: boolean;
   canReadFichasPedido: boolean;
   canReadFichasSoporte: boolean;
   canReadFichasBaja: boolean;
   canReadActas: boolean;
+  canReadSchedule: boolean;
+  canAccessApprovalFichas: boolean;
   canAdminUsers: boolean;
   onNavigate?: () => void;
 }): React.JSX.Element {
@@ -168,6 +186,8 @@ function Navigation({
   const [expandedSection, setExpandedSection] = useState<string | null>(() =>
     expandedSectionForPath(location.pathname),
   );
+  const [floatingSection, setFloatingSection] = useState<string | null>(null);
+  const [floatingAnchor, setFloatingAnchor] = useState<HTMLElement | null>(null);
 
   const toggleSection = (label: string) => {
     setExpandedSection((current) => (current === label ? null : label));
@@ -178,12 +198,52 @@ function Navigation({
       {sections.map((section) => {
         const isOrganization = section.label === 'Datos Maestros' && canReadOrganization;
         const isReports = section.label === 'Reportes';
+        const isApproval = section.label === 'Aprobación de Fichas';
+        const isHorario = section.label === 'Horario';
         const isDirectRoute = 'path' in section;
-        const isDirectRouteEnabled = isReports && canReadReports;
+        const isDirectRouteEnabled = (isReports && canReadReports) || (isApproval && canAccessApprovalFichas) || (isHorario && canReadSchedule);
         const isExpandable = 'children' in section || isOrganization;
+        const visibleChildren = 'children' in section
+          ? section.children
+          /* Permission checks are applied to each child button below so
+             restricted modules remain visible but disabled. */
+          : [];
+        /*
+        const filteredChildren = 'children' in section
+          ? section.children.filter((item) => {
+              if (section.label === 'Administración') return canAdminUsers;
+              if (section.label === 'Soporte Técnico') {
+                if (item === 'Solicitudes') return canReadSupportRequests;
+                if (item === 'Incidencias') return canReadIncidencias;
+                if (item === 'Atenciones técnicas') return canReadTechnicalAttentions;
+                if (item === 'Políticas de prioridad') return canReadPriorityPolicies;
+                return false;
+              }
+              if (section.label === 'Inventario') {
+                if (item === 'Bienes tecnológicos') return canReadInventory;
+                if (item === 'Componentes y accesorios' || item === 'Software y licencias') return false;
+                if (item === 'Red/IP') return canReadInventory;
+              }
+              if (section.label === 'Documentos y Firma') {
+                if (item === 'Fichas de Pedido') return canReadFichasPedido;
+                if (item === 'Fichas de Soporte') return canReadFichasSoporte;
+                if (item === 'Fichas de Baja') return canReadFichasBaja;
+                if (item === 'Actas de entrega') return canReadActas;
+              }
+              return false;
+            })
+          : [];
+        */
+        const showSection =
+          ('active' in section && section.active) ||
+          isOrganization ||
+          (isDirectRoute && isDirectRouteEnabled) ||
+          visibleChildren.length > 0;
+        if (!showSection) return null;
         const isExpanded = expandedSection === section.label;
         return (
           <Box key={section.label}>
+            <Tooltip title={collapsed ? section.label : ''} placement="right">
             <ListItemButton
               selected={
                 ('active' in section && section.active && location.pathname === '/panel') ||
@@ -204,8 +264,10 @@ function Navigation({
                   : 0
               }
               aria-expanded={isExpandable ? isExpanded : undefined}
-              onClick={() =>
-                isOrganization
+              onClick={(event) =>
+                collapsed && isExpandable
+                  ? (setFloatingSection(section.label), setFloatingAnchor(event.currentTarget))
+                  : isOrganization
                   ? toggleSection(section.label)
                   : 'active' in section
                     ? (navigate('/panel'), onNavigate?.())
@@ -217,7 +279,8 @@ function Navigation({
                 borderRadius: 2,
                 minHeight: 46,
                 mb: 0.75,
-                gap: 1,
+                gap: collapsed ? 0 : 1,
+                justifyContent: collapsed ? 'center' : 'flex-start',
                 alignItems: 'center',
                 color: 'rgba(255,255,255,.94)',
                 transition: 'background-color 160ms ease, color 160ms ease',
@@ -237,10 +300,10 @@ function Navigation({
                 },
               }}
             >
-              <ListItemIcon sx={{ minWidth: 40, color: 'inherit' }}>{section.icon}</ListItemIcon>
+              <ListItemIcon sx={{ minWidth: collapsed ? 0 : 40, color: 'inherit', justifyContent: 'center' }}>{section.icon}</ListItemIcon>
               <ListItemText
                 primary={section.label}
-                sx={{ minWidth: 0, flex: '1 1 auto', m: 0 }}
+                sx={{ minWidth: 0, flex: '1 1 auto', m: 0, display: collapsed ? 'none' : 'block' }}
                 slotProps={{
                   primary: {
                     sx: {
@@ -254,15 +317,25 @@ function Navigation({
                   },
                 }}
               />
-              {('children' in section || isOrganization) &&
+              {!collapsed && ('children' in section || isOrganization) &&
                 (isExpanded ? <ExpandLess /> : <ExpandMore />)}
             </ListItemButton>
+            </Tooltip>
+            {collapsed && isExpandable && floatingSection === section.label && (
+              <Menu anchorEl={floatingAnchor} open={Boolean(floatingAnchor)} onClose={() => { setFloatingAnchor(null); setFloatingSection(null); }}>
+                {visibleChildren.map((item) => (
+                  <MenuItem key={item} onClick={() => { setFloatingAnchor(null); setFloatingSection(null); navigate(item === 'Solicitudes' ? '/soporte/solicitudes' : item === 'Incidencias' ? '/soporte/incidencias' : item === 'Atenciones técnicas' ? '/soporte/atenciones-tecnicas' : item === 'Políticas de prioridad' ? '/soporte/politicas-prioridad' : item === 'Bienes tecnológicos' ? '/inventario/bienes' : item === 'Red/IP' ? '/inventario/red-ip' : item === 'Fichas de Pedido' ? '/documentos-y-firma/fichas-pedido' : item === 'Fichas de Soporte' ? '/documentos-y-firma/fichas-soporte' : item === 'Fichas de Baja' ? '/documentos-y-firma/fichas-baja' : item === 'Actas de entrega' ? '/documentos-y-firma/actas-entrega' : '/administracion/usuarios'); }}>{item}</MenuItem>
+                ))}
+              </Menu>
+            )}
             {'children' in section && (
-              <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+              <Collapse in={!collapsed && isExpanded} timeout="auto" unmountOnExit>
                 <List disablePadding>
-                  {section.children.map((item) => {
+                  {visibleChildren.map((item) => {
                     const isRequests =
                       section.label === 'Soporte Técnico' && item === 'Solicitudes';
+                    const isIncidencias =
+                      section.label === 'Soporte Técnico' && item === 'Incidencias';
                     const isPriorityPolicies = item === 'Políticas de prioridad';
                     const isTechnicalAttentions =
                       section.label === 'Soporte Técnico' && item === 'Atenciones técnicas';
@@ -273,8 +346,6 @@ function Navigation({
                       section.label === 'Inventario' && item === 'Componentes y accesorios';
                     const isSoftware =
                       section.label === 'Inventario' && item === 'Software y licencias';
-                    const isPerAssetInventory =
-                      section.label === 'Inventario' && item === 'Movimientos';
                     const isFichasPedido =
                       section.label === 'Documentos y Firma' && item === 'Fichas de Pedido';
                     const isFichasSoporte =
@@ -285,6 +356,7 @@ function Navigation({
                       section.label === 'Documentos y Firma' && item === 'Actas de entrega';
                     const enabled =
                       (isRequests && canReadSupportRequests) ||
+                      (isIncidencias && canReadIncidencias) ||
                       isTechnicalAttentions ||
                       (isPriorityPolicies && canReadPriorityPolicies) ||
                       (isBienes && canReadInventory) ||
@@ -300,6 +372,8 @@ function Navigation({
                       enabled &&
                       (isRequests
                         ? location.pathname.startsWith('/soporte/solicitudes')
+                        : isIncidencias
+                          ? location.pathname.startsWith('/soporte/incidencias')
                         : isPriorityPolicies
                           ? location.pathname.startsWith('/soporte/politicas-prioridad')
                           : isBienes
@@ -308,35 +382,31 @@ function Navigation({
                               ? location.pathname.startsWith('/inventario/componentes-accesorios')
                               : isSoftware
                                 ? location.pathname.startsWith('/inventario/software-licencias')
-                              : isRedIp
-                                ? location.pathname.startsWith('/inventario/red-ip')
-                                : isFichasPedido
-                                  ? location.pathname.startsWith(
-                                      '/documentos-y-firma/fichas-pedido',
-                                    )
-                                  : isFichasSoporte
+                                : isRedIp
+                                  ? location.pathname.startsWith('/inventario/red-ip')
+                                  : isFichasPedido
                                     ? location.pathname.startsWith(
-                                        '/documentos-y-firma/fichas-soporte',
+                                        '/documentos-y-firma/fichas-pedido',
                                       )
-                                    : isFichasBaja
+                                    : isFichasSoporte
                                       ? location.pathname.startsWith(
-                                          '/documentos-y-firma/fichas-baja',
+                                          '/documentos-y-firma/fichas-soporte',
                                         )
-                                      : isActas
+                                      : isFichasBaja
                                         ? location.pathname.startsWith(
-                                            '/documentos-y-firma/actas-entrega',
+                                            '/documentos-y-firma/fichas-baja',
                                           )
-                                        : location.pathname.startsWith('/administracion/usuarios'));
+                                        : isActas
+                                          ? location.pathname.startsWith(
+                                              '/documentos-y-firma/actas-entrega',
+                                            )
+                                          : location.pathname.startsWith(
+                                              '/administracion/usuarios',
+                                            ));
                     return (
                       <Tooltip
                         key={item}
-                        title={
-                          enabled
-                            ? ''
-                            : isPerAssetInventory
-                              ? 'Disponible desde el detalle de cada Bien'
-                              : 'Módulo próximamente'
-                        }
+                          title={enabled ? '' : 'Sin permiso para consultar este módulo'}
                         placement="right"
                       >
                         <span>
@@ -350,27 +420,29 @@ function Navigation({
                               navigate(
                                 isRequests
                                   ? '/soporte/solicitudes'
+                                  : isIncidencias
+                                    ? '/soporte/incidencias'
                                   : isTechnicalAttentions
                                     ? '/soporte/atenciones-tecnicas'
-                                  : isPriorityPolicies
-                                    ? '/soporte/politicas-prioridad'
-                                    : isBienes
-                                      ? '/inventario/bienes'
-                                      : isComponentes
-                                        ? '/inventario/componentes-accesorios'
-                                        : isSoftware
-                                          ? '/inventario/software-licencias'
-                                        : isRedIp
-                                          ? '/inventario/red-ip'
-                                          : isFichasPedido
-                                            ? '/documentos-y-firma/fichas-pedido'
-                                            : isFichasSoporte
-                                              ? '/documentos-y-firma/fichas-soporte'
-                                              : isFichasBaja
-                                                ? '/documentos-y-firma/fichas-baja'
-                                                : isActas
-                                                  ? '/documentos-y-firma/actas-entrega'
-                                                  : '/administracion/usuarios',
+                                    : isPriorityPolicies
+                                      ? '/soporte/politicas-prioridad'
+                                      : isBienes
+                                        ? '/inventario/bienes'
+                                        : isComponentes
+                                          ? '/inventario/componentes-accesorios'
+                                          : isSoftware
+                                            ? '/inventario/software-licencias'
+                                            : isRedIp
+                                              ? '/inventario/red-ip'
+                                              : isFichasPedido
+                                                ? '/documentos-y-firma/fichas-pedido'
+                                                : isFichasSoporte
+                                                  ? '/documentos-y-firma/fichas-soporte'
+                                                  : isFichasBaja
+                                                    ? '/documentos-y-firma/fichas-baja'
+                                                    : isActas
+                                                      ? '/documentos-y-firma/actas-entrega'
+                                                      : '/administracion/usuarios',
                               );
                               onNavigate?.();
                             }}
@@ -416,7 +488,7 @@ function Navigation({
               </Collapse>
             )}
             {isOrganization && (
-              <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+              <Collapse in={!collapsed && isExpanded} timeout="auto" unmountOnExit>
                 <List disablePadding>
                   {organizationItems.map(([label, path]) => (
                     <ListItemButton
@@ -464,6 +536,10 @@ export function AuthenticatedShell(): React.JSX.Element {
   const theme = useTheme();
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    window.matchMedia('(min-width: 900px)').matches &&
+    localStorage.getItem('rezola.sidebar.collapsed') === 'true',
+  );
   const [userMenuAnchor, setUserMenuAnchor] = useState<HTMLElement | null>(null);
   const session = useCurrentSession();
   const queryClient = useQueryClient();
@@ -506,6 +582,11 @@ export function AuthenticatedShell(): React.JSX.Element {
     closeUserMenu();
     logoutMutation.mutate();
   };
+  const toggleSidebar = () => setSidebarCollapsed((current) => {
+    const next = !current;
+    localStorage.setItem('rezola.sidebar.collapsed', String(next));
+    return next;
+  });
 
   const sidebar = (
     <Box
@@ -518,19 +599,28 @@ export function AuthenticatedShell(): React.JSX.Element {
         background: 'linear-gradient(145deg, #032B4B 0%, #064C73 54%, #02243E 100%)',
       }}
     >
-      <Stack direction="row" spacing={1.5} sx={{ minHeight: 88, px: 2.5, alignItems: 'center' }}>
+      <Stack
+        direction="row"
+        spacing={sidebarCollapsed ? 0 : 1.5}
+        sx={{
+          minHeight: 88,
+          px: sidebarCollapsed ? 1 : 2.5,
+          alignItems: 'center',
+          justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+        }}
+      >
         <Box
           component="img"
           src="/branding/hospital-rezola-circular-transparent.png"
           alt="Hospital Rezola"
           sx={{
-            width: 50,
-            height: 50,
+            width: sidebarCollapsed ? 42 : 50,
+            height: sidebarCollapsed ? 42 : 50,
             objectFit: 'contain',
             filter: 'drop-shadow(0 2px 5px rgba(0,0,0,.14))',
           }}
         />
-        <Box sx={{ minWidth: 0 }}>
+        <Box sx={{ minWidth: 0, display: sidebarCollapsed ? 'none' : 'block' }}>
           <Typography sx={{ fontWeight: 700, lineHeight: 1.15 }}>
             Soporte e Inventario TI
           </Typography>
@@ -562,6 +652,14 @@ export function AuthenticatedShell(): React.JSX.Element {
           canReadSupportRequests={
             session.data?.permisos.includes('soporte.solicitudes.consultar') ?? false
           }
+          canReadIncidencias={
+            session.data?.roles.some((role) => role.codigo.toLowerCase() === 'administrador') ||
+            session.data?.permisos.includes('soporte.incidencias.consultar') ||
+            false
+          }
+          canReadTechnicalAttentions={
+            session.data?.permisos.includes('atenciones.tecnicas.consultar') ?? false
+          }
           canReadPriorityPolicies={
             session.data?.permisos.includes('prioridad.politicas.consultar') ?? false
           }
@@ -575,8 +673,20 @@ export function AuthenticatedShell(): React.JSX.Element {
           canReadFichasBaja={
             session.data?.permisos.includes('soporte.fichas.baja.consultar') ?? false
           }
-          canReadActas={session.data?.permisos.includes('actas.entrega.consultar') ?? false}
+          canReadActas={
+            session.data?.permisos.includes('actas.entrega.consultar') ||
+            session.data?.permisos.includes('actas.entrega.firmar.entregador') ||
+            session.data?.permisos.includes('actas.entrega.firmar.receptor') ||
+            false
+          }
+          canReadSchedule={session.data?.permisos.includes('horarios.consultar') ?? false}
+          canAccessApprovalFichas={
+            session.data?.permisos.includes('soporte.fichas.pedido.aprobar.global') ||
+            session.data?.permisos.includes('soporte.fichas.baja.firmar.especialista') ||
+            false
+          }
           canAdminUsers={session.data?.permisos.includes('seguridad.usuarios.administrar') ?? false}
+          collapsed={desktop && sidebarCollapsed}
           onNavigate={() => setDrawerOpen(false)}
         />
       </Box>
@@ -591,10 +701,10 @@ export function AuthenticatedShell(): React.JSX.Element {
         onClose={() => setDrawerOpen(false)}
         ModalProps={{ keepMounted: true }}
         sx={{
-          width: { md: theme.custom.layout.sidebarWidth },
+           width: { md: sidebarCollapsed ? 72 : theme.custom.layout.sidebarWidth },
           flexShrink: 0,
           '& .MuiDrawer-paper': {
-            width: theme.custom.layout.sidebarWidth,
+             width: { md: sidebarCollapsed ? 72 : theme.custom.layout.sidebarWidth },
             border: 0,
             boxShadow: theme.custom.shadows.sidebar,
           },
@@ -602,7 +712,7 @@ export function AuthenticatedShell(): React.JSX.Element {
       >
         {sidebar}
       </Drawer>
-      <Box data-testid="authenticated-shell-content" sx={{ flex: 1, minWidth: 0 }}>
+      <Box data-testid="authenticated-shell-content" sx={{ flex: 1, minWidth: 0, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <AppBar
           position="sticky"
           color="inherit"
@@ -615,15 +725,19 @@ export function AuthenticatedShell(): React.JSX.Element {
             color: '#04184B',
           }}
         >
-          <Toolbar sx={{ minHeight: `${theme.custom.layout.headerHeight}px !important`, gap: 2 }}>
-            {!desktop && (
+          <Toolbar sx={{ minHeight: { xs: '64px !important', sm: `${theme.custom.layout.headerHeight}px !important` }, px: { xs: 1, sm: 2 }, gap: { xs: 1, sm: 2 } }}>
+            {desktop ? (
+              <IconButton aria-label={sidebarCollapsed ? 'Expandir menu' : 'Contraer menu'} onClick={toggleSidebar}>
+                {sidebarCollapsed ? <ChevronRight /> : <ChevronLeft />}
+              </IconButton>
+            ) : (
               <IconButton aria-label="Abrir menú" onClick={() => setDrawerOpen(true)}>
                 <MenuIcon />
               </IconButton>
             )}
-            <Box sx={{ flex: 1 }}>
-              <Typography variant="subtitle1">{header.title}</Typography>
-              <Typography variant="caption" color="text.secondary">
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography variant="subtitle1" noWrap>{header.title}</Typography>
+              <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
                 {header.context}
               </Typography>
             </Box>
@@ -698,9 +812,13 @@ export function AuthenticatedShell(): React.JSX.Element {
         <Box
           component="main"
           sx={{
-            p: location.pathname === '/panel' ? 0 : { xs: 2, sm: 3, lg: 4 },
+            p: location.pathname === '/panel' ? 0 : { xs: 1.5, sm: 3, lg: 4 },
             maxWidth: location.pathname === '/panel' ? 'none' : theme.custom.layout.contentMaxWidth,
             mx: 'auto',
+            flex: 1,
+            minHeight: 0,
+            width: '100%',
+            overflow: location.pathname === '/panel' ? { md: 'hidden' } : undefined,
           }}
         >
           <Outlet />

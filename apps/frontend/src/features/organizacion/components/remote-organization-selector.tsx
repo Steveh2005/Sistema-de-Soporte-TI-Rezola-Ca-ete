@@ -93,7 +93,9 @@ export function RemoteOrganizationSelector({
       ? null
       : (options.find((option) => option.id === value) ??
         singleQuery.data ??
-        (value ? { id: value, label: 'Selección actual no disponible' } : null));
+        (result.isError || singleQuery.isError || !value
+          ? null
+          : { id: value, label: 'Selección actual no disponible' }));
 
   const selected = value === null ? (allowRoot ? ROOT_OPTION : null) : known;
 

@@ -170,12 +170,12 @@ describe('AuthenticatedShell', () => {
 
     await userEvent.click(soporte);
     expect(soporte).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('Incidencias')).toBeInTheDocument();
+    expect(screen.getByText('Solicitudes')).toBeInTheDocument();
 
     await userEvent.click(inventario);
     expect(soporte).toHaveAttribute('aria-expanded', 'false');
     expect(inventario).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.queryByText('Incidencias')).not.toBeInTheDocument();
+    expect(screen.queryByText('Solicitudes')).not.toBeInTheDocument();
     expect(screen.getByText('Bienes tecnológicos')).toBeInTheDocument();
 
     await userEvent.click(inventario);

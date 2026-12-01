@@ -27,6 +27,9 @@ import { ActualizarFichaBajaDto, FichaBajaDto } from './fichas-baja.dtos';
 @Controller()
 export class FichasBajaController {
   constructor(private s: FichasBajaService) {}
+  @Get('fichas-baja') @RequirePermission('soporte.fichas.baja.consultar') listarTodas() {
+    return this.s.listarTodas();
+  }
   @Post('fichas-pedido/:fp/requisito-ficha-baja')
   @UseGuards(CsrfGuard)
   @RequirePermission('soporte.fichas.pedido.definir.requisito.fb')
@@ -52,6 +55,11 @@ export class FichasBajaController {
   ) {
     return this.s.crear(r.currentUser.cuentaId, id, b);
   }
+  @Get('fichas-baja/pendientes-firma-especialista')
+  @RequirePermission('soporte.fichas.baja.firmar.especialista')
+  pendientesFirmaEspecialista() {
+    return this.s.pendientesFirmaEspecialista();
+  }
   @Get('fichas-baja/:id') @RequirePermission('soporte.fichas.baja.consultar') detalle(
     @Param('id', ParseIntPipe) id: number,
   ) {
@@ -73,11 +81,17 @@ export class FichasBajaController {
   pdf(@Req() r: AuthenticatedRequest, @Param('id', ParseIntPipe) id: number) {
     return this.s.pdfGenerar(r.currentUser.cuentaId, id);
   }
-  @Post('fichas-baja/:id/firma-simulada')
+  @Post('fichas-baja/:id/firma-especialista-simulada')
   @UseGuards(CsrfGuard)
-  @RequirePermission('soporte.fichas.baja.generar.pdf')
-  firmaSimulada(@Req() r: AuthenticatedRequest, @Param('id', ParseIntPipe) id: number) {
-    return this.s.firmarSimulado(r.currentUser.cuentaId, id);
+  @RequirePermission('soporte.fichas.baja.firmar.especialista')
+  firmaEspecialista(@Req() r: AuthenticatedRequest, @Param('id', ParseIntPipe) id: number, @Body() body: { firmaDataUrl?: string; firmaX?: number; firmaY?: number }) {
+    return this.s.firmarSimulado(r.currentUser.cuentaId, id, 'ESPECIALISTA', body?.firmaDataUrl, body?.firmaX, body?.firmaY);
+  }
+  @Post('fichas-baja/:id/firma-jefe-uei-simulada')
+  @UseGuards(CsrfGuard)
+  @RequirePermission('soporte.fichas.baja.firmar.jefe.uei')
+  firmaJefeUei(@Req() r: AuthenticatedRequest, @Param('id', ParseIntPipe) id: number, @Body() body: { firmaDataUrl?: string; firmaX?: number; firmaY?: number }) {
+    return this.s.firmarSimulado(r.currentUser.cuentaId, id, 'JEFE_UEI', body?.firmaDataUrl, body?.firmaX, body?.firmaY);
   }
   @Get('fichas-baja/:id/versiones') @RequirePermission('soporte.fichas.baja.consultar') versiones(
     @Param('id', ParseIntPipe) id: number,

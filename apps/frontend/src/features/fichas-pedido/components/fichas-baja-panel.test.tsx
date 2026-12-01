@@ -21,9 +21,7 @@ vi.mock('../api/fichas-baja-api', () => ({
 }));
 
 describe('FichasBajaPanel', () => {
-  it('genera y abre la versión PDF creada', async () => {
-    const preview = { location: { assign: vi.fn() } } as unknown as Window;
-    const opened = vi.spyOn(window, 'open').mockReturnValue(preview);
+  it('genera y muestra la versión PDF creada en el visor interno', async () => {
     render(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -31,11 +29,11 @@ describe('FichasBajaPanel', () => {
         <FichasBajaPanel fichaPedidoId={4} estado="EN_PROCESO" />
       </QueryClientProvider>,
     );
-    await screen.findByText('FB 7 · Equipo de prueba');
+    await screen.findByText(/FB 7 · Equipo de prueba/);
     fireEvent.click(screen.getByRole('button', { name: 'PDF provisional' }));
     await waitFor(() => expect(fichasBajaApi.pdf).toHaveBeenCalledWith(7));
-    expect(opened).toHaveBeenCalledWith('', '_blank');
-    expect(preview.location.assign).toHaveBeenCalledWith(
+    expect(screen.getByTitle('Vista previa de Ficha de Baja')).toHaveAttribute(
+      'src',
       '/api/v1/fichas-baja/7/versiones/19/archivo',
     );
   });

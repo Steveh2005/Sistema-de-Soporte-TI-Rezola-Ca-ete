@@ -8,11 +8,9 @@ import FichasPedidoPage from '../pages/fichas-pedido-page';
 
 vi.mock('../../organizacion/api/organizacion-api', () => ({
   organizacionApi: {
-    unidades: vi
-      .fn()
-      .mockResolvedValue({
-        items: [{ unidadId: 2, nombreOficial: 'Unidad de prueba', estado: 'ACTIVA' }],
-      }),
+    unidades: vi.fn().mockResolvedValue({
+      items: [{ unidadId: 2, nombreOficial: 'Unidad de prueba', estado: 'ACTIVA' }],
+    }),
   },
 }));
 vi.mock('../api/fichas-pedido-api', () => ({

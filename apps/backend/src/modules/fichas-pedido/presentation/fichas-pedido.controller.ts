@@ -28,6 +28,7 @@ import { SessionAuthGuard } from '../../seguridad/presentation/session-auth.guar
 import type { AuthenticatedRequest } from '../../seguridad/presentation/security-context';
 import { FichasPedidoService } from '../application/fichas-pedido.service';
 import { FichasPedidoExceptionFilter } from './fichas-pedido-exception.filter';
+import { FirmaSimuladaFichaPedidoDto } from './fichas-pedido.dtos';
 import {
   ActualizarFichaPedidoMultipartDto,
   FichaPedidoMultipartDto,
@@ -57,9 +58,9 @@ export class FichasPedidoController {
   ) {
     return this.fichas.historial(id);
   }
-  @Get(':fichaPedidoId/revisiones') @RequirePermission('soporte.fichas.pedido.consultar') revisiones(
-    @Param('fichaPedidoId', ParseIntPipe) id: number,
-  ) {
+  @Get(':fichaPedidoId/revisiones')
+  @RequirePermission('soporte.fichas.pedido.consultar')
+  revisiones(@Param('fichaPedidoId', ParseIntPipe) id: number) {
     return this.fichas.listarRevisiones(id);
   }
   @Get(':fichaPedidoId/archivo')
@@ -104,12 +105,33 @@ export class FichasPedidoController {
   }
   @Post(':fichaPedidoId/revision')
   @UseGuards(CsrfGuard)
-  @RequirePermission('soporte.fichas.pedido.revisar')
+  @RequirePermission('soporte.fichas.pedido.aprobar.global')
   revisar(
     @Req() req: AuthenticatedRequest,
     @Param('fichaPedidoId', ParseIntPipe) id: number,
     @Body() body: DecisionRevisionFichaPedidoDto,
   ) {
-    return this.fichas.registrarRevision(req.currentUser.cuentaId, id, body.decision, body.observaciones);
+    return this.fichas.registrarRevision(
+      req.currentUser.cuentaId,
+      id,
+      body.decision,
+      body.observaciones,
+    );
+  }
+  @Post(':fichaPedidoId/aprobacion-firma-simulada')
+  @UseGuards(CsrfGuard)
+  @RequirePermission('soporte.fichas.pedido.aprobar.global')
+  aprobarYPrepararFirmaSimulada(
+    @Req() req: AuthenticatedRequest,
+    @Param('fichaPedidoId', ParseIntPipe) id: number,
+    @Body() body: FirmaSimuladaFichaPedidoDto,
+  ) {
+    return this.fichas.aprobarYPrepararFirmaSimulada(
+      req.currentUser.cuentaId,
+      id,
+      body.firmaDataUrl,
+      body.firmaX,
+      body.firmaY,
+    );
   }
 }

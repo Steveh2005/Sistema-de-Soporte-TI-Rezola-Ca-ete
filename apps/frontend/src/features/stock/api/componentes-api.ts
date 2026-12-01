@@ -51,15 +51,32 @@ export const componentesApi = {
     denominacion: string;
     modalidad: 'INDIVIDUAL' | 'POR_CANTIDAD';
   }) => httpPost<Componente>('/api/v1/componentes-accesorios', input),
-  crearUnidad: (input: { componenteId: number; codigo?: string; serie?: string; estado?: 'NORMAL' | 'REGULAR' | 'DE_BAJA'; observaciones?: string }) =>
-    httpPost<{ unidadComponenteId: number }>('/api/v1/stock/unidades', input),
+  crearUnidad: (input: {
+    componenteId: number;
+    codigo?: string;
+    serie?: string;
+    estado?: 'NORMAL' | 'REGULAR' | 'DE_BAJA';
+    observaciones?: string;
+  }) => httpPost<{ unidadComponenteId: number }>('/api/v1/stock/unidades', input),
   unidades: (componenteId: number, signal?: AbortSignal) =>
     httpGet<UnidadComponente[]>(`/api/v1/stock/unidades?componenteId=${componenteId}`, signal),
   saldo: (componenteId: number, ubicacionId: number, signal?: AbortSignal) =>
-    httpGet<SaldoComponente>(`/api/v1/stock/saldos?componenteId=${componenteId}&ubicacionId=${ubicacionId}`, signal),
+    httpGet<SaldoComponente>(
+      `/api/v1/stock/saldos?componenteId=${componenteId}&ubicacionId=${ubicacionId}`,
+      signal,
+    ),
   movimientos: (componenteId: number, signal?: AbortSignal) =>
-    httpGet<MovimientoComponente[]>(`/api/v1/stock/movimientos?componenteId=${componenteId}`, signal),
+    httpGet<MovimientoComponente[]>(
+      `/api/v1/stock/movimientos?componenteId=${componenteId}`,
+      signal,
+    ),
   registrarEntrada: (input: {
-    componenteId: number; cantidad: number; ubicacionDestinoId: number; fechaEfectiva: string; procedencia?: string; observaciones?: string;
-  }) => httpPost<{ movimientoId: number }>('/api/v1/stock/movimientos', { ...input, tipo: 'ENTRADA' }),
+    componenteId: number;
+    cantidad: number;
+    ubicacionDestinoId: number;
+    fechaEfectiva: string;
+    procedencia?: string;
+    observaciones?: string;
+  }) =>
+    httpPost<{ movimientoId: number }>('/api/v1/stock/movimientos', { ...input, tipo: 'ENTRADA' }),
 };

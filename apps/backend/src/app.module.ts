@@ -15,6 +15,7 @@ import { AtencionTecnicaModule } from './modules/atencion-tecnica/atencion-tecni
 import { ReportesModule } from './modules/reportes/reportes.module';
 import { ActasEntregaModule } from './modules/actas-entrega/actas-entrega.module';
 import { SoftwareModule } from './modules/software/software.module';
+import { HorariosModule } from './modules/horarios/horarios.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { SoftwareModule } from './modules/software/software.module';
     ReportesModule,
     ActasEntregaModule,
     SoftwareModule,
+    HorariosModule,
   ],
 })
 export class AppModule {}

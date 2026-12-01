@@ -29,3 +29,7 @@ export async function logout(): Promise<void> {
   await refreshCsrf();
   await httpPost<void>('/api/v1/auth/logout');
 }
+
+export async function changePassword(password: string): Promise<void> {
+  await httpPost<void>('/api/v1/auth/cambio-password', { password });
+}

@@ -24,13 +24,19 @@ import { organizationError } from '../utils/errors';
 
 type FormState = {
   nombres: string;
-  apellidos: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
+  dni: string;
+  fechaNacimiento: string;
+  correoElectronico: string;
+  numeroTelefonico: string;
+  regimenLaboral: '' | 'NOMBRADO' | 'CAS' | 'LOCADOR';
   observaciones: string;
   estado: 'ACTIVO' | 'INACTIVO';
 };
 const emptyForm = (): FormState => ({
   nombres: '',
-  apellidos: '',
+  apellidoPaterno: '', apellidoMaterno: '', dni: '', fechaNacimiento: '', correoElectronico: '', numeroTelefonico: '', regimenLaboral: '',
   observaciones: '',
   estado: 'ACTIVO',
 });
@@ -60,7 +66,9 @@ export default function PersonasPage(): React.JSX.Element {
         if (disposed) return;
         setForm({
           nombres: detail.data.nombres,
-          apellidos: detail.data.apellidos,
+          apellidoPaterno: detail.data.apellidoPaterno ?? detail.data.apellidos,
+          apellidoMaterno: detail.data.apellidoMaterno ?? '', dni: detail.data.dni ?? '', fechaNacimiento: detail.data.fechaNacimiento ?? '',
+          correoElectronico: detail.data.correoElectronico ?? '', numeroTelefonico: detail.data.numeroTelefonico ?? '', regimenLaboral: detail.data.regimenLaboral ?? '',
           observaciones: detail.data.observaciones ?? '',
           estado: detail.data.estado,
         });
@@ -71,7 +79,11 @@ export default function PersonasPage(): React.JSX.Element {
   }, [detail.data, open]);
   const save = useMutation({
     mutationFn: () => {
-      const body = { ...form, observaciones: form.observaciones.trim() || null };
+      const body = { ...form, apellidos: `${form.apellidoPaterno} ${form.apellidoMaterno}`.trim(), observaciones: form.observaciones.trim() || null,
+        apellidoPaterno: form.apellidoPaterno.trim() || null, apellidoMaterno: form.apellidoMaterno.trim() || null,
+        dni: form.dni.trim() || null, fechaNacimiento: form.fechaNacimiento || null,
+        correoElectronico: form.correoElectronico.trim() || null, numeroTelefonico: form.numeroTelefonico.trim() || null,
+        regimenLaboral: form.regimenLaboral || null };
       return selected
         ? organizacionApi.editarPersona(selected.personaId, {
             ...body,
@@ -190,13 +202,22 @@ export default function PersonasPage(): React.JSX.Element {
               slotProps={{ htmlInput: { maxLength: 100 } }}
             />
             <TextField
-              label="Apellidos"
+              label="Apellido paterno"
               required
-              value={form.apellidos}
+              value={form.apellidoPaterno}
               disabled={!permissions.personas}
-              onChange={(event) => update('apellidos', event.target.value)}
+              onChange={(event) => update('apellidoPaterno', event.target.value)}
               slotProps={{ htmlInput: { maxLength: 150 } }}
             />
+            <TextField label="Apellido materno" value={form.apellidoMaterno} disabled={!permissions.personas} onChange={(event) => update('apellidoMaterno', event.target.value)} />
+            <TextField label="DNI" value={form.dni} disabled={!permissions.personas} onChange={(event) => update('dni', event.target.value)} />
+            <TextField label="Fecha de nacimiento" type="date" value={form.fechaNacimiento} disabled={!permissions.personas} onChange={(event) => update('fechaNacimiento', event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+            <TextField label="Correo electrónico" type="email" value={form.correoElectronico} disabled={!permissions.personas} onChange={(event) => update('correoElectronico', event.target.value)} />
+            <TextField label="Número telefónico" value={form.numeroTelefonico} disabled={!permissions.personas} onChange={(event) => update('numeroTelefonico', event.target.value)} />
+            <TextField label="Régimen laboral" select value={form.regimenLaboral} disabled={!permissions.personas} onChange={(event) => update('regimenLaboral', event.target.value as FormState['regimenLaboral'])}>
+              <MenuItem value="">No especificado</MenuItem>
+              {['NOMBRADO', 'CAS', 'LOCADOR'].map((value) => <MenuItem key={value} value={value}>{value}</MenuItem>)}
+            </TextField>
             <TextField
               label="Estado"
               select
@@ -230,7 +251,7 @@ export default function PersonasPage(): React.JSX.Element {
               variant="contained"
               disabled={
                 !form.nombres.trim() ||
-                !form.apellidos.trim() ||
+                !form.apellidoPaterno.trim() ||
                 save.isPending ||
                 (Boolean(selected) && detail.isLoading)
               }

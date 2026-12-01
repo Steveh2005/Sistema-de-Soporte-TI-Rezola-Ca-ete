@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Adaptador SQL transitorio hasta estabilizar los DTO de Software. */
 import {
   ConflictException,
   Injectable,

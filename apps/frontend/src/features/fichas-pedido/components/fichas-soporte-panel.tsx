@@ -7,16 +7,22 @@ import {
   DialogContent,
   DialogTitle,
   MenuItem,
+  Paper,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useCurrentSession } from '../../auth/hooks/use-current-session';
 import { fichasSoporteApi, type FsInput } from '../api/fichas-soporte-api';
+import { fichasBajaApi } from '../api/fichas-baja-api';
+import { inventarioApi } from '../../inventario/api/inventario-api';
+import { FichasBajaPanel } from './fichas-baja-panel';
 import { FichaSoporteDetail } from './ficha-soporte-detail';
 import { PdfPreviewDialog } from './pdf-preview-dialog';
+import { SignaturePadDialog } from './signature-pad-dialog';
 const empty = (): FsInput => ({
   fechaIntervencion: new Date().toISOString().slice(0, 10),
   identificacionManual: '',
@@ -31,22 +37,44 @@ export function FichasSoportePanel({
   fichaPedidoId,
   estado,
   requiere,
+  requiereBaja,
 }: {
   fichaPedidoId: number;
   estado: string;
   requiere: boolean | null;
+  requiereBaja?: boolean | null | undefined;
 }) {
+  const navigate = useNavigate();
   const s = useCurrentSession(),
     qc = useQueryClient(),
     [open, setOpen] = useState(false),
     [v, setV] = useState(empty()),
+    [busquedaBien, setBusquedaBien] = useState(''),
+    [bienTecnologicoId, setBienTecnologicoId] = useState(''),
     [detailId, setDetailId] = useState<number | null>(null),
     [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [tipoAtencion, setTipoAtencion] = useState<'none' | 'simple' | 'soporte' | 'baja'>(
+    requiereBaja ? 'baja' : requiere ? 'soporte' : requiere === null ? 'none' : 'simple',
+  );
+  useEffect(() => {
+    setTipoAtencion(
+      requiereBaja ? 'baja' : requiere ? 'soporte' : requiere === null ? 'none' : 'simple',
+    );
+  }, [requiere, requiereBaja]);
   const p = (x: string) => s.data?.permisos.includes(x) ?? false;
   const list = useQuery({
     queryKey: ['fichas-soporte', fichaPedidoId],
     queryFn: ({ signal }) => fichasSoporteApi.listar(fichaPedidoId, signal),
     enabled: p('soporte.fichas.soporte.consultar'),
+  });
+  const bienes = useQuery({
+    queryKey: ['bienes-selector-soporte', busquedaBien],
+    queryFn: () => inventarioApi.bienes(1, 25, busquedaBien || undefined),
+    enabled:
+      open &&
+      estado === 'EN_PROCESO' &&
+      p('soporte.fichas.soporte.crear') &&
+      p('inventario.bienes.consultar'),
   });
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['fichas-soporte', fichaPedidoId] });
@@ -56,12 +84,23 @@ export function FichasSoportePanel({
     mutationFn: (x: boolean) => fichasSoporteApi.requisito(fichaPedidoId, x),
     onSuccess: refresh,
   });
+  const reqBaja = useMutation({
+    mutationFn: (x: boolean) => fichasBajaApi.requisito(fichaPedidoId, x),
+    onSuccess: refresh,
+  });
   const create = useMutation({
-    mutationFn: () => fichasSoporteApi.crear(fichaPedidoId, v),
+    mutationFn: () =>
+      fichasSoporteApi.crear(fichaPedidoId, {
+        ...v,
+        ...(bienTecnologicoId ? { bienTecnologicoId: Number(bienTecnologicoId) } : {}),
+      }),
     onSuccess: () => {
       setOpen(false);
       setV(empty());
+      setBienTecnologicoId('');
+      setBusquedaBien('');
       refresh();
+      navigate('/administracion/aprobacion-fichas');
     },
   });
   const pdf = useMutation({
@@ -72,12 +111,24 @@ export function FichasSoportePanel({
     },
   });
   const firmaSimulada = useMutation({
-    mutationFn: (id: number) => fichasSoporteApi.firmaSimulada(id),
-    onSuccess: (result, id) => {
+    mutationFn: ({
+      id,
+      firmaDataUrl,
+      firmaX,
+      firmaY,
+    }: {
+      id: number;
+      firmaDataUrl: string;
+      firmaX: number;
+      firmaY: number;
+    }) => fichasSoporteApi.firmaSimulada(id, firmaDataUrl, firmaX, firmaY),
+    onSuccess: (result, variables) => {
+      const { id } = variables;
       setPdfPreviewUrl(fichasSoporteApi.archivoVersion(id, result.versionId));
       void qc.invalidateQueries({ queryKey: ['ficha-soporte', id, 'versiones'] });
     },
   });
+  const [signatureTarget, setSignatureTarget] = useState<number | null>(null);
   if (!p('soporte.fichas.soporte.consultar')) return null;
   return (
     <Stack spacing={1.5} sx={{ mt: 2, borderTop: '1px solid', borderColor: 'divider', pt: 2 }}>
@@ -86,13 +137,40 @@ export function FichasSoportePanel({
         <TextField
           select
           label="Tipo de atención documental"
-          value={requiere === null ? '' : requiere ? 'si' : 'no'}
-          onChange={(e) => req.mutate(e.target.value === 'si')}
+          value={
+            tipoAtencion === 'none'
+              ? ''
+              : tipoAtencion === 'baja'
+                ? 'baja'
+                : tipoAtencion === 'soporte'
+                  ? 'soporte'
+                  : 'no'
+          }
+          onChange={(e) => {
+            const value = e.target.value;
+            setTipoAtencion(
+              value === 'baja'
+                ? 'baja'
+                : value === 'soporte'
+                  ? 'soporte'
+                  : value === 'no'
+                    ? 'simple'
+                    : 'none',
+            );
+            if (value === 'baja') {
+              req.mutate(false);
+              reqBaja.mutate(true);
+            } else {
+              reqBaja.mutate(false);
+              req.mutate(value === 'soporte');
+            }
+          }}
           helperText="Debe definirse antes del cierre técnico."
         >
           <MenuItem value="">Sin definir</MenuItem>
           <MenuItem value="no">Atención simple</MenuItem>
-          <MenuItem value="si">Requiere Ficha de Soporte</MenuItem>
+          <MenuItem value="soporte">Requiere Ficha de Soporte</MenuItem>
+          <MenuItem value="baja">Requiere Ficha de Baja</MenuItem>
         </TextField>
       )}
       {requiere && (
@@ -143,7 +221,7 @@ export function FichasSoportePanel({
             <Button
               size="small"
               disabled={pdf.isPending || firmaSimulada.isPending}
-              onClick={() => firmaSimulada.mutate(x.fichaSoporteTecnicoId)}
+              onClick={() => setSignatureTarget(x.fichaSoporteTecnicoId)}
             >
               Firma de prueba
             </Button>
@@ -158,6 +236,9 @@ export function FichasSoportePanel({
           </Button>
         </Stack>
       ))}
+      {tipoAtencion === 'baja' && (
+        <FichasBajaPanel fichaPedidoId={fichaPedidoId} estado={estado} embedded />
+      )}
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="md">
         <DialogTitle>Nueva Ficha de Soporte Técnico</DialogTitle>
         <DialogContent>
@@ -177,12 +258,50 @@ export function FichasSoportePanel({
               value={v.fechaIntervencion}
               onChange={(e) => setV({ ...v, fechaIntervencion: e.target.value })}
             />
+            {p('inventario.bienes.consultar') && (
+              <>
+                <TextField
+                  label="Buscar bien inventariado"
+                  value={busquedaBien}
+                  onChange={(e) => setBusquedaBien(e.target.value)}
+                  helperText="Busca por código patrimonial, código de inventario, serie o descripción."
+                />
+                <TextField
+                  select
+                  label="Bien inventariado"
+                  value={bienTecnologicoId}
+                  onChange={(e) => {
+                    setBienTecnologicoId(e.target.value);
+                    if (e.target.value)
+                      setV((current) => ({ ...current, identificacionManual: '' }));
+                  }}
+                  helperText="Al seleccionarlo, el PDF toma del inventario los códigos, tipo, marca, modelo, serie, condición, estado, responsable y ambiente vigentes en la fecha de intervención."
+                >
+                  <MenuItem value="">Sin bien inventariado</MenuItem>
+                  {(bienes.data?.items ?? []).map((bien) => (
+                    <MenuItem key={bien.bienId} value={bien.bienId}>
+                      {bien.codigoPatrimonial ?? `Bien ${bien.bienId}`} ·{' '}
+                      {bien.descripcionInstitucional}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </>
+            )}
+            {bienTecnologicoId && (
+              <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'action.hover' }}>
+                <Typography variant="body2">
+                  El detalle del bien se obtiene de Inventario y queda incluido en el snapshot del
+                  PDF generado.
+                </Typography>
+              </Paper>
+            )}
             <TextField
-              required
-              label="Equipo o componente no inventariado"
+              required={!bienTecnologicoId}
+              disabled={Boolean(bienTecnologicoId)}
+              label="Identificación manual (solo si no está inventariado)"
               value={v.identificacionManual}
               onChange={(e) => setV({ ...v, identificacionManual: e.target.value })}
-              helperText="Para pruebas: consigne identificación manual."
+              helperText="No se debe duplicar un bien que ya existe en Inventario."
             />
             <TextField
               label="Características"
@@ -213,7 +332,7 @@ export function FichasSoportePanel({
               onChange={(e) => setV({ ...v, trabajoRealizado: e.target.value })}
             />
             <TextField
-              label="Solución o resultado"
+              label="Recomendación técnica / solución o resultado"
               multiline
               minRows={2}
               value={v.solucionResultado}
@@ -232,7 +351,7 @@ export function FichasSoportePanel({
           <Button onClick={() => setOpen(false)}>Cancelar</Button>
           <Button
             variant="contained"
-            disabled={!v.identificacionManual || create.isPending}
+            disabled={(!v.identificacionManual && !bienTecnologicoId) || create.isPending}
             onClick={() => create.mutate()}
           >
             {create.isPending ? 'Guardando...' : 'Guardar borrador'}
@@ -259,6 +378,18 @@ export function FichasSoportePanel({
         title="Vista previa de Ficha de Soporte"
         url={pdfPreviewUrl}
         onClose={() => setPdfPreviewUrl(null)}
+      />
+      <SignaturePadDialog
+        open={signatureTarget !== null}
+        pending={firmaSimulada.isPending}
+        onClose={() => setSignatureTarget(null)}
+        onConfirm={({ dataUrl, x, y }) => {
+          const id = signatureTarget!;
+          firmaSimulada.mutate(
+            { id, firmaDataUrl: dataUrl, firmaX: x, firmaY: y },
+            { onSuccess: () => setSignatureTarget(null) },
+          );
+        }}
       />
     </Stack>
   );

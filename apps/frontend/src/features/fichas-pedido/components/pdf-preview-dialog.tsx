@@ -1,4 +1,4 @@
-import { CheckCircleOutlined, Close, OpenInNew, PictureAsPdf } from '@mui/icons-material';
+import { CheckCircleOutlined, Close, PictureAsPdf } from '@mui/icons-material';
 import {
   Button,
   Dialog,
@@ -42,14 +42,17 @@ export function PdfPreviewDialog({
           <Close />
         </IconButton>
       </Stack>
-      <DialogContent sx={{ display: 'flex', gap: 0, height: '72vh', p: 0, bgcolor: 'grey.100' }}>
+      <DialogContent sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 0, height: { xs: 'calc(100dvh - 132px)', md: '72vh' }, p: 0, bgcolor: 'grey.100', minHeight: 0 }}>
         <Stack
           spacing={1.5}
           sx={{
-            width: 280,
+            width: { xs: '100%', md: 280 },
+            flexDirection: { xs: 'row', md: 'column' },
+            alignItems: { xs: 'center', md: 'stretch' },
             flexShrink: 0,
             bgcolor: 'background.paper',
-            borderRight: 1,
+            borderRight: { xs: 0, md: 1 },
+            borderBottom: { xs: 1, md: 0 },
             borderColor: 'divider',
             p: 2,
           }}
@@ -68,13 +71,13 @@ export function PdfPreviewDialog({
               Vista previa disponible
             </Typography>
           </Paper>
-          <Paper sx={{ mt: 'auto', p: 2, textAlign: 'center', bgcolor: 'success.50' }}>
+          <Paper sx={{ mt: { xs: 0, md: 'auto' }, p: 2, textAlign: 'center', bgcolor: 'success.50', display: { xs: 'none', sm: 'block' } }}>
             <CheckCircleOutlined color="success" />
             <Typography color="success.dark" sx={{ fontWeight: 700 }}>
               Listo para revisión
             </Typography>
             <Typography color="success.dark" variant="caption">
-              La firma digital se habilitará con Firma Perú.
+              Modo de firma simulada. Sin validez legal.
             </Typography>
           </Paper>
         </Stack>
@@ -87,6 +90,8 @@ export function PdfPreviewDialog({
               display: 'block',
               height: '100%',
               width: '100%',
+              minHeight: 0,
+              flex: 1,
               background: 'white',
             }}
           />
@@ -95,22 +100,11 @@ export function PdfPreviewDialog({
       <Stack
         direction="row"
         spacing={1}
-        sx={{ borderTop: 1, borderColor: 'divider', justifyContent: 'flex-end', p: 1.5 }}
+        sx={{ borderTop: 1, borderColor: 'divider', justifyContent: { xs: 'stretch', sm: 'flex-end' }, flexWrap: 'wrap', p: { xs: 1, sm: 1.5 }, '& .MuiButton-root': { flexGrow: { xs: 1, sm: 0 } } }}
       >
-        {url && (
-          <Button
-            component="a"
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            startIcon={<OpenInNew />}
-          >
-            Abrir
-          </Button>
-        )}
-        <Tooltip title="Se habilita al configurar las credenciales y el certificado institucional.">
+        <Tooltip title="La firma simulada se ejecuta desde la acción 'Firma de prueba' del documento.">
           <span>
-            <Button disabled>Firmar con Firma Perú</Button>
+            <Button disabled>Firma Perú no configurada</Button>
           </span>
         </Tooltip>
         <Button onClick={onClose}>Cerrar</Button>

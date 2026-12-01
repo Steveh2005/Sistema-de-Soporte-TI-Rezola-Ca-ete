@@ -17,6 +17,13 @@ import type {
 export interface PersonaCreateInput {
   nombres: string;
   apellidos: string;
+  apellidoPaterno?: string | null;
+  apellidoMaterno?: string | null;
+  dni?: string | null;
+  fechaNacimiento?: string | null;
+  correoElectronico?: string | null;
+  numeroTelefonico?: string | null;
+  regimenLaboral?: 'NOMBRADO' | 'CAS' | 'LOCADOR' | null;
   observaciones: string | null;
   estado: 'ACTIVO' | 'INACTIVO';
 }
@@ -24,6 +31,13 @@ export interface PersonaCreateInput {
 export interface PersonaUpdateInput {
   nombres?: string;
   apellidos?: string;
+  apellidoPaterno?: string | null;
+  apellidoMaterno?: string | null;
+  dni?: string | null;
+  fechaNacimiento?: string | null;
+  correoElectronico?: string | null;
+  numeroTelefonico?: string | null;
+  regimenLaboral?: 'NOMBRADO' | 'CAS' | 'LOCADOR' | null;
   observaciones?: string | null;
   estado?: 'ACTIVO' | 'INACTIVO';
   version: Buffer;

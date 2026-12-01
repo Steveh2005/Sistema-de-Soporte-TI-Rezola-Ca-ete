@@ -21,7 +21,14 @@ type Eval = {
   recomendacion: 'DAR_DE_BAJA' | 'RECUPERAR' | 'REASIGNAR';
   observaciones?: string;
 };
-type Uso = { version: string; componenteId: number; unidadComponenteId?: number; cantidad: number; ubicacionOrigenId: number; observaciones?: string };
+type Uso = {
+  version: string;
+  componenteId: number;
+  unidadComponenteId?: number;
+  cantidad: number;
+  ubicacionOrigenId: number;
+  observaciones?: string;
+};
 
 @Injectable()
 export class AtencionTecnicaService {
@@ -193,15 +200,43 @@ export class AtencionTecnicaService {
     return this.db.transaction(async (r) => {
       const a = await this.contexto(r, id);
       if (a.estado !== 'EN_ELABORACION')
-        throw new AtencionTecnicaError('ATENCION_NO_EDITABLE', 'Solo se registran usos en elaboración.', 409);
-      if ((await r.query('SELECT 1 ok FROM tec.evaluacion_tecnica WHERE atencion_tecnica_id=@0', [id]))[0])
-        throw new AtencionTecnicaError('USO_SOLO_MANTENIMIENTO', 'Los componentes solo se usan en Mantenimiento.', 422);
-      const touch = await r.query('UPDATE tec.atencion_tecnica SET estado=estado WHERE atencion_tecnica_id=@0 AND row_version=@1; SELECT @@ROWCOUNT changed', [id, decodeVersion(input.version)]);
+        throw new AtencionTecnicaError(
+          'ATENCION_NO_EDITABLE',
+          'Solo se registran usos en elaboración.',
+          409,
+        );
+      if (
+        (
+          await r.query('SELECT 1 ok FROM tec.evaluacion_tecnica WHERE atencion_tecnica_id=@0', [
+            id,
+          ])
+        )[0]
+      )
+        throw new AtencionTecnicaError(
+          'USO_SOLO_MANTENIMIENTO',
+          'Los componentes solo se usan en Mantenimiento.',
+          422,
+        );
+      const touch = await r.query(
+        'UPDATE tec.atencion_tecnica SET estado=estado WHERE atencion_tecnica_id=@0 AND row_version=@1; SELECT @@ROWCOUNT changed',
+        [id, decodeVersion(input.version)],
+      );
       if (!Number(touch[1]?.[0]?.changed ?? touch[0]?.changed))
-        throw new AtencionTecnicaError('VERSION_CONFLICTO', 'La Atención fue modificada por otra operación.', 409);
+        throw new AtencionTecnicaError(
+          'VERSION_CONFLICTO',
+          'La Atención fue modificada por otra operación.',
+          409,
+        );
       await r.query(
         'INSERT tec.uso_componente_mantenimiento(atencion_tecnica_id,componente_accesorio_id,unidad_componente_id,cantidad,ubicacion_origen_id,observaciones) VALUES(@0,@1,@2,@3,@4,@5)',
-        [id, input.componenteId, input.unidadComponenteId ?? null, input.cantidad, input.ubicacionOrigenId, input.observaciones?.trim() || null],
+        [
+          id,
+          input.componenteId,
+          input.unidadComponenteId ?? null,
+          input.cantidad,
+          input.ubicacionOrigenId,
+          input.observaciones?.trim() || null,
+        ],
       );
       await this.audit(r, cuentaId, 'REGISTRAR_USO_COMPONENTE', id);
       return this.obtenerRunner(r, id);
@@ -213,17 +248,66 @@ export class AtencionTecnicaService {
       [atencionId],
     );
     for (const uso of usos) {
-      const componente = (await r.query('SELECT estado FROM stock.componente_accesorio WITH(UPDLOCK,HOLDLOCK) WHERE componente_accesorio_id=@0', [uso.componenteId]))[0];
-      if (!componente || componente.estado !== 'ACTIVO') throw new AtencionTecnicaError('COMPONENTE_NO_UTILIZABLE', 'Un componente usado no está activo.', 422);
+      const componente = (
+        await r.query(
+          'SELECT estado FROM stock.componente_accesorio WITH(UPDLOCK,HOLDLOCK) WHERE componente_accesorio_id=@0',
+          [uso.componenteId],
+        )
+      )[0];
+      if (!componente || componente.estado !== 'ACTIVO')
+        throw new AtencionTecnicaError(
+          'COMPONENTE_NO_UTILIZABLE',
+          'Un componente usado no está activo.',
+          422,
+        );
       if (uso.unidadId) {
-        const unidad = (await r.query('SELECT componente_accesorio_id componenteId,estado FROM stock.unidad_componente WITH(UPDLOCK,HOLDLOCK) WHERE unidad_componente_id=@0', [uso.unidadId]))[0];
-        if (!unidad || Number(unidad.componenteId) !== Number(uso.componenteId) || unidad.estado !== 'NORMAL' || Number(uso.cantidad) !== 1)
-          throw new AtencionTecnicaError('UNIDAD_NO_CONSUMIBLE', 'La unidad debe corresponder al componente, estar NORMAL y consumirse en cantidad 1.', 422);
+        const unidad = (
+          await r.query(
+            'SELECT componente_accesorio_id componenteId,estado FROM stock.unidad_componente WITH(UPDLOCK,HOLDLOCK) WHERE unidad_componente_id=@0',
+            [uso.unidadId],
+          )
+        )[0];
+        if (
+          !unidad ||
+          Number(unidad.componenteId) !== Number(uso.componenteId) ||
+          unidad.estado !== 'NORMAL' ||
+          Number(uso.cantidad) !== 1
+        )
+          throw new AtencionTecnicaError(
+            'UNIDAD_NO_CONSUMIBLE',
+            'La unidad debe corresponder al componente, estar NORMAL y consumirse en cantidad 1.',
+            422,
+          );
       }
-      const saldo = (await r.query(`SELECT COALESCE(SUM(CASE WHEN ubicacion_destino_id=@1 THEN cantidad ELSE 0 END)-SUM(CASE WHEN ubicacion_origen_id=@1 THEN cantidad ELSE 0 END),0) cantidad FROM stock.movimiento_componente WITH(UPDLOCK,HOLDLOCK) WHERE componente_accesorio_id=@0 AND estado='EFECTIVO' AND (ubicacion_origen_id=@1 OR ubicacion_destino_id=@1)`, [uso.componenteId, uso.ubicacionId]))[0];
-      if (Number(saldo?.cantidad ?? 0) < Number(uso.cantidad)) throw new AtencionTecnicaError('STOCK_INSUFICIENTE', 'No hay saldo suficiente para confirmar el mantenimiento.', 422);
-      const movimiento = (await r.query('INSERT stock.movimiento_componente(componente_accesorio_id,unidad_componente_id,tipo,cantidad,ubicacion_origen_id,fecha_efectiva,atencion_tecnica_id,observaciones) OUTPUT inserted.movimiento_componente_id id VALUES(@0,@1,\'CONSUMO\',@2,@3,SYSUTCDATETIME(),@4,@5)', [uso.componenteId, uso.unidadId ?? null, uso.cantidad, uso.ubicacionId, atencionId, uso.observaciones ?? null]))[0];
-      await r.query('UPDATE tec.uso_componente_mantenimiento SET movimiento_componente_id=@1 WHERE uso_componente_mantenimiento_id=@0 AND movimiento_componente_id IS NULL', [uso.id, movimiento.id]);
+      const saldo = (
+        await r.query(
+          `SELECT COALESCE(SUM(CASE WHEN ubicacion_destino_id=@1 THEN cantidad ELSE 0 END)-SUM(CASE WHEN ubicacion_origen_id=@1 THEN cantidad ELSE 0 END),0) cantidad FROM stock.movimiento_componente WITH(UPDLOCK,HOLDLOCK) WHERE componente_accesorio_id=@0 AND estado='EFECTIVO' AND (ubicacion_origen_id=@1 OR ubicacion_destino_id=@1)`,
+          [uso.componenteId, uso.ubicacionId],
+        )
+      )[0];
+      if (Number(saldo?.cantidad ?? 0) < Number(uso.cantidad))
+        throw new AtencionTecnicaError(
+          'STOCK_INSUFICIENTE',
+          'No hay saldo suficiente para confirmar el mantenimiento.',
+          422,
+        );
+      const movimiento = (
+        await r.query(
+          "INSERT stock.movimiento_componente(componente_accesorio_id,unidad_componente_id,tipo,cantidad,ubicacion_origen_id,fecha_efectiva,atencion_tecnica_id,observaciones) OUTPUT inserted.movimiento_componente_id id VALUES(@0,@1,'CONSUMO',@2,@3,SYSUTCDATETIME(),@4,@5)",
+          [
+            uso.componenteId,
+            uso.unidadId ?? null,
+            uso.cantidad,
+            uso.ubicacionId,
+            atencionId,
+            uso.observaciones ?? null,
+          ],
+        )
+      )[0];
+      await r.query(
+        'UPDATE tec.uso_componente_mantenimiento SET movimiento_componente_id=@1 WHERE uso_componente_mantenimiento_id=@0 AND movimiento_componente_id IS NULL',
+        [uso.id, movimiento.id],
+      );
     }
   }
   private async guardarSubtipo(

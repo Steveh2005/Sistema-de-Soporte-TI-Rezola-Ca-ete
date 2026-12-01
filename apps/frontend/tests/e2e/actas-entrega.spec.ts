@@ -28,7 +28,9 @@ test.describe('Actas de Entrega (M13)', () => {
     expect(listado.ok()).toBe(true);
     const actas = (await listado.json()) as Array<{ actaEntregaId: number }>;
     expect(actas.length).toBeGreaterThan(0);
-    const pdf = await page.request.get(`/api/v1/actas-entrega/${actas[0].actaEntregaId}/pdf-provisional`);
+    const pdf = await page.request.get(
+      `/api/v1/actas-entrega/${actas[0].actaEntregaId}/pdf-provisional`,
+    );
     expect(pdf.ok()).toBe(true);
     expect(pdf.headers()['content-type']).toContain('application/pdf');
     const bytes = await pdf.body();

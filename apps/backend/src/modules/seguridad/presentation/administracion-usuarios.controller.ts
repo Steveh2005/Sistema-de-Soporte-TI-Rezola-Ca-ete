@@ -22,6 +22,7 @@ import {
   ActualizarRolesCuentaDto,
   CambiarEstadoCuentaDto,
   CrearCuentaDto,
+  CrearUsuarioConPersonaDto,
 } from './administracion-usuarios.dtos';
 
 @ApiTags('administracion')
@@ -69,6 +70,12 @@ export class AdministracionUsuariosController {
       body.nombreUsuario,
       body.rolIds,
     );
+  }
+  @Post('con-persona')
+  @UseGuards(CsrfGuard)
+  @RequirePermission('seguridad.usuarios.administrar')
+  crearConPersona(@Req() req: AuthenticatedRequest, @Body() body: CrearUsuarioConPersonaDto) {
+    return this.service.crearConPersona(req.currentUser.cuentaId, body);
   }
   @Post(':cuentaId/roles')
   @UseGuards(CsrfGuard)

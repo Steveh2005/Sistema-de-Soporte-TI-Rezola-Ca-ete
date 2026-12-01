@@ -10,6 +10,7 @@ export interface ContenidoPedido {
   remitente: string;
   cargoRemitente: string;
   asunto: string;
+  atencion?: string;
   lugarFecha: string;
   cuerpo: string;
   equipos: string;
@@ -51,6 +52,7 @@ export function plantillaPedido(datos: ContenidoPedido, logos?: LogosInstitucion
   <table><tr><th>A</th><td>: <strong>${d.destinatario}</strong><span class="cargo">${d.cargoDestinatario}</span></td></tr>
   <tr><th>DE</th><td>: <strong>${d.remitente}</strong><span class="cargo">${d.cargoRemitente}</span></td></tr>
   <tr><th>ASUNTO</th><td>: ${d.asunto}</td></tr>
+  ${d.atencion ? `<tr><th>ATENCIÓN</th><td>: ${d.atencion}</td></tr>` : ''}
   <tr><th>FECHA</th><td>: ${d.lugarFecha}</td></tr></table>
   <div class="cuerpo">${d.cuerpo}</div><ul class="equipos">${d.equipos
     .split(/\r?\n/)

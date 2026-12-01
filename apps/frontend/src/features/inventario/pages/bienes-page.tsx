@@ -194,6 +194,12 @@ export default function BienesPage(): React.JSX.Element {
             gap: 1.5,
           }}
         >
+          {(() => {
+            const items = bienes.data.items;
+            const operativos = items.filter((item) => item.condicion === 'OPERATIVO').length;
+            const mantenimiento = items.filter((item) => item.condicion === 'INOPERATIVO' && item.estadoTecnico === 'MALO_POR_REPARAR').length;
+            const pendientes = items.filter((item) => item.estadoValidacion === 'PENDIENTE_VALIDACION').length;
+            return <>
           <SummaryCard
             icon={<Inventory2Outlined />}
             label="Total de bienes"
@@ -204,24 +210,26 @@ export default function BienesPage(): React.JSX.Element {
           <SummaryCard
             icon={<CheckCircleOutlined />}
             label="Operativos"
-            value="—"
+            value={operativos}
             color="#2E7D32"
             background="rgba(46, 125, 50, 0.11)"
           />
           <SummaryCard
             icon={<BuildOutlined />}
             label="En mantenimiento"
-            value="—"
+            value={mantenimiento}
             color="#B42318"
             background="rgba(180, 35, 24, 0.10)"
           />
           <SummaryCard
             icon={<ReportProblemOutlined />}
             label="Pendientes de validación"
-            value="—"
+            value={pendientes}
             color="#A15C00"
             background="rgba(161, 92, 0, 0.12)"
           />
+            </>;
+          })()}
         </Box>
       )}
 

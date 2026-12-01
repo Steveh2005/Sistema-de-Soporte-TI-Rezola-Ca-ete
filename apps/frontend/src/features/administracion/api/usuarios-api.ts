@@ -50,6 +50,13 @@ export const usuariosApi = {
       '/api/v1/cuentas',
       body,
     ),
+  crearConPersona: (body: {
+    nombres: string; apellidoPaterno: string; apellidoMaterno: string; dni: string;
+    fechaNacimiento: string; correoElectronico: string; numeroTelefonico: string;
+    regimenLaboral: 'NOMBRADO' | 'CAS' | 'LOCADOR'; nombreUsuario: string; rolIds: number[];
+  }) => httpPost<{ cuentaId: number; personaId: number; passwordTemporal: string; fechaExpiracionTemporal: string }>(
+    '/api/v1/cuentas/con-persona', body,
+  ),
   actualizarRoles: (id: number, body: { version: string; rolIds: number[]; motivo?: string }) =>
     httpPost<{ cuentaId: number }>(`/api/v1/cuentas/${id}/roles`, body),
   desactivar: (id: number, version: string, motivo?: string) =>

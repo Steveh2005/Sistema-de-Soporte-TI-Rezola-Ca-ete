@@ -63,8 +63,39 @@ export class FichasBajaService {
   }
   async listar(fp: number) {
     return this.db.query<any>(
-      `SELECT ficha_baja_id fichaBajaId,fecha_evaluacion fechaEvaluacion,estado,identificacion_manual identificacionManual,bien_tecnologico_id bienTecnologicoId,componente_accesorio_id componenteAccesorioId FROM sop.ficha_baja WHERE ficha_pedido_id=@0 ORDER BY fecha_creacion DESC`,
+      `SELECT b.ficha_baja_id fichaBajaId,b.fecha_evaluacion fechaEvaluacion,b.estado,b.identificacion_manual identificacionManual,b.bien_tecnologico_id bienTecnologicoId,b.componente_accesorio_id componenteAccesorioId,
+       CAST(CASE WHEN EXISTS(SELECT 1 FROM sop.firma_ficha_baja f WHERE f.ficha_baja_id=b.ficha_baja_id AND f.paso='ESPECIALISTA') THEN 1 ELSE 0 END AS bit) firmaEspecialista,
+       CAST(CASE WHEN EXISTS(SELECT 1 FROM sop.firma_ficha_baja f WHERE f.ficha_baja_id=b.ficha_baja_id AND f.paso='JEFE_UEI') THEN 1 ELSE 0 END AS bit) firmaJefeUei
+       FROM sop.ficha_baja b WHERE b.ficha_pedido_id=@0 ORDER BY b.fecha_creacion DESC`,
       [fp],
+    );
+  }
+  async listarTodas() {
+    return this.db.query<any>(
+      `SELECT b.ficha_baja_id fichaBajaId,b.ficha_pedido_id fichaPedidoId,b.estado,b.identificacion_manual identificacionManual,
+       b.recomendacion,b.fecha_evaluacion fechaEvaluacion,f.numero_documento numeroDocumento,f.numero_expediente numeroExpediente,
+       COALESCE(bt.descripcion_institucional,c.denominacion,b.identificacion_manual,N'Bien sin identificar') referenciaObjeto,
+       CAST(CASE WHEN EXISTS(SELECT 1 FROM sop.firma_ficha_baja fe WHERE fe.ficha_baja_id=b.ficha_baja_id AND fe.paso='ESPECIALISTA') THEN 1 ELSE 0 END AS bit) firmaEspecialista,
+       CAST(CASE WHEN EXISTS(SELECT 1 FROM sop.firma_ficha_baja fj WHERE fj.ficha_baja_id=b.ficha_baja_id AND fj.paso='JEFE_UEI') THEN 1 ELSE 0 END AS bit) firmaJefeUei
+       FROM sop.ficha_baja b
+       INNER JOIN sop.ficha_pedido f ON f.ficha_pedido_id=b.ficha_pedido_id
+       LEFT JOIN inv.bien_tecnologico bt ON bt.bien_tecnologico_id=b.bien_tecnologico_id
+       LEFT JOIN stock.componente_accesorio c ON c.componente_accesorio_id=b.componente_accesorio_id
+       ORDER BY b.fecha_creacion DESC,b.ficha_baja_id DESC`,
+    );
+  }
+  async pendientesFirmaEspecialista() {
+    return this.db.query<any>(
+      `SELECT b.ficha_baja_id fichaBajaId,b.ficha_pedido_id fichaPedidoId,b.identificacion_manual identificacionManual,
+        b.recomendacion,f.numero_documento numeroDocumento,f.numero_expediente numeroExpediente,
+        COALESCE(bt.descripcion_institucional,c.denominacion,b.identificacion_manual,N'Bien sin identificar') referenciaObjeto,
+        CAST(CASE WHEN EXISTS(SELECT 1 FROM sop.firma_ficha_baja fe WHERE fe.ficha_baja_id=b.ficha_baja_id AND fe.paso='JEFE_UEI') THEN 1 ELSE 0 END AS bit) firmaJefeUei
+       FROM sop.ficha_baja b
+       INNER JOIN sop.ficha_pedido f ON f.ficha_pedido_id=b.ficha_pedido_id
+       LEFT JOIN inv.bien_tecnologico bt ON bt.bien_tecnologico_id=b.bien_tecnologico_id
+       LEFT JOIN stock.componente_accesorio c ON c.componente_accesorio_id=b.componente_accesorio_id
+       WHERE NOT EXISTS(SELECT 1 FROM sop.firma_ficha_baja fe WHERE fe.ficha_baja_id=b.ficha_baja_id AND fe.paso='ESPECIALISTA')
+       ORDER BY f.fecha_registro DESC,b.ficha_baja_id DESC`,
     );
   }
   async detalle(id: number) {
@@ -85,19 +116,35 @@ export class FichasBajaService {
             `SELECT b.descripcion_institucional descripcion,b.condicion,b.estado_tecnico estadoTecnico,b.color,b.fecha_adquisicion fechaAdquisicion,
               t.nombre tipo,m.nombre marca,COALESCE(b.modelo_manual,mo.denominacion) modelo,
               serie.valor serie,inventario.valor inventario,p.nombres+' '+p.apellidos responsable,u.nombre_oficial unidad,
-              ubic.nombre ambiente
+              ubic.ambiente ambiente
              FROM inv.bien_tecnologico b
              JOIN inv.tipo_elemento_tecnologico t ON t.tipo_elemento_tecnologico_id=b.tipo_elemento_tecnologico_id
              LEFT JOIN inv.marca m ON m.marca_id=b.marca_id
              LEFT JOIN inv.modelo_tecnologico mo ON mo.modelo_tecnologico_id=b.modelo_tecnologico_id
-             LEFT JOIN inv.asignacion_bien a ON a.bien_tecnologico_id=b.bien_tecnologico_id AND a.vigente_hasta IS NULL
+             OUTER APPLY(
+               SELECT TOP 1 ab.persona_id, ab.unidad_organizacional_id
+               FROM inv.asignacion_bien ab
+               WHERE ab.bien_tecnologico_id=b.bien_tecnologico_id
+                 -- fecha_evaluacion es una fecha civil; incluye asignaciones
+                 -- iniciadas en cualquier hora de ese mismo día.
+                 AND ab.vigente_desde < DATEADD(day, 1, CONVERT(date, @1))
+                 AND (ab.vigente_hasta IS NULL OR ab.vigente_hasta > CONVERT(date, @1))
+               ORDER BY ab.vigente_desde DESC, ab.asignacion_bien_id DESC
+             ) a
              LEFT JOIN org.persona p ON p.persona_id=a.persona_id
              LEFT JOIN org.unidad_organizacional u ON u.unidad_organizacional_id=a.unidad_organizacional_id
              OUTER APPLY(SELECT TOP 1 ib.valor FROM inv.identificador_bien ib JOIN inv.tipo_identificador_bien ti ON ti.tipo_identificador_bien_id=ib.tipo_identificador_bien_id WHERE ib.bien_tecnologico_id=b.bien_tecnologico_id AND ib.vigente_hasta IS NULL AND ti.codigo='SERIE') serie
-             OUTER APPLY(SELECT TOP 1 ib.valor FROM inv.identificador_bien ib JOIN inv.tipo_identificador_bien ti ON ti.tipo_identificador_bien_id=ib.tipo_identificador_bien_id WHERE ib.bien_tecnologico_id=b.bien_tecnologico_id AND ib.vigente_hasta IS NULL AND ti.codigo='INVENTARIO') inventario
-             OUTER APPLY(SELECT TOP 1 uf.nombre FROM inv.movimiento_bien mb JOIN org.ubicacion_fisica uf ON uf.ubicacion_fisica_id=mb.ubicacion_destino_id WHERE mb.bien_tecnologico_id=b.bien_tecnologico_id ORDER BY mb.secuencia DESC) ubic
+             OUTER APPLY(SELECT TOP 1 ib.valor FROM inv.identificador_bien ib JOIN inv.tipo_identificador_bien ti ON ti.tipo_identificador_bien_id=ib.tipo_identificador_bien_id WHERE ib.bien_tecnologico_id=b.bien_tecnologico_id AND ib.vigente_hasta IS NULL AND ti.codigo='CODIGO_PATRIMONIAL') inventario
+             OUTER APPLY(
+               SELECT TOP 1 uf.nombre AS ambiente
+               FROM inv.movimiento_bien mb
+               JOIN org.ubicacion_fisica uf ON uf.ubicacion_fisica_id=mb.ubicacion_destino_id
+               WHERE mb.bien_tecnologico_id=b.bien_tecnologico_id
+                 AND mb.fecha_efectiva < DATEADD(day, 1, CONVERT(date, @1))
+               ORDER BY mb.fecha_efectiva DESC, mb.secuencia DESC
+             ) ubic
              WHERE b.bien_tecnologico_id=@0`,
-            [x.bien_tecnologico_id],
+            [x.bien_tecnologico_id, x.fecha_evaluacion],
           )
         )[0]
       : null;
@@ -177,9 +224,9 @@ export class FichasBajaService {
       return { fichaBajaId: id, version: encodeVersion(Buffer.from(z.rv)) };
     });
   }
-  async pdfGenerar(a: number, id: number, firmaSimulada = false) {
+  async pdfGenerar(a: number, id: number) {
     const detalle = await this.detalle(id),
-      d = firmaSimulada ? { ...detalle, firmaSimulada: true } : detalle,
+      d = detalle,
       bytes = await this.pdf.generar(d),
       file = await this.storage.guardar(bytes);
     return this.db.transaction(async (r) => {
@@ -206,26 +253,169 @@ export class FichasBajaService {
         r,
         a,
         x.ficha_pedido_id,
-        firmaSimulada
-          ? 'GENERAR_PDF_FIRMA_SIMULADA_FICHA_BAJA'
-          : 'GENERAR_PDF_PROVISIONAL_FICHA_BAJA',
-        firmaSimulada ? `FB ${id}, firma simulada v${z.n}.` : `FB ${id}, v${z.n}.`,
+        'GENERAR_PDF_PROVISIONAL_FICHA_BAJA',
+        `FB ${id}, v${z.n}.`,
       );
       return { versionId: z.id, numeroVersion: z.n };
     });
   }
-  async firmarSimulado(a: number, id: number) {
+  async firmarSimulado(
+    a: number,
+    id: number,
+    paso: 'ESPECIALISTA' | 'JEFE_UEI',
+    firmaDataUrl?: string,
+    firmaX?: number,
+    firmaY?: number,
+  ) {
     if (process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test')
       throw this.err(
         'FIRMA_SIMULADA_NO_PERMITIDA',
         'La firma simulada solo está disponible en desarrollo.',
         409,
       );
-    return this.pdfGenerar(a, id, true);
+    if (!firmaDataUrl?.startsWith('data:image/png;base64,'))
+      throw this.err('FIRMA_SIMULADA_REQUERIDA', 'Dibuje la firma antes de confirmar.', 422);
+    const firmas = await this.firmas(id);
+    const detalle = await this.detalle(id);
+    const firmaActual = {
+      paso,
+      firmaDataUrl,
+      firmaX: this.posicion(firmaX, paso === 'ESPECIALISTA' ? 23 : 50),
+      firmaY: this.posicion(firmaY, 84),
+    };
+    const bytes = await this.pdf.generar({
+      ...detalle,
+      firmaSimulada: true,
+      firmasSimuladas: [...firmas, firmaActual],
+    });
+    const file = await this.storage.guardar(bytes);
+    return this.db.transaction(async (r) => {
+      const ficha = (
+        await r.query(
+          `SELECT ficha_pedido_id,bien_tecnologico_id,recomendacion FROM sop.ficha_baja WITH(UPDLOCK,HOLDLOCK) WHERE ficha_baja_id=@0`,
+          [id],
+        )
+      )[0];
+      if (!ficha) throw this.err('FICHA_BAJA_NO_ENCONTRADA', 'La FB no existe.', 404);
+      const existentes = await r.query(
+        `SELECT paso,cuenta_firmante_id cuentaFirmanteId FROM sop.firma_ficha_baja WITH(UPDLOCK,HOLDLOCK) WHERE ficha_baja_id=@0 ORDER BY firma_ficha_baja_id`,
+        [id],
+      );
+      const especialista = existentes.find((f: any) => f.paso === 'ESPECIALISTA');
+      const jefe = existentes.find((f: any) => f.paso === 'JEFE_UEI');
+      if ((paso === 'ESPECIALISTA' && especialista) || (paso === 'JEFE_UEI' && jefe))
+        throw this.err(
+          'FIRMA_FICHA_BAJA_PASO_NO_HABILITADO',
+          `La firma del ${paso === 'ESPECIALISTA' ? 'Especialista' : 'Jefe de la UEI'} ya fue registrada.`,
+          409,
+        );
+      if (
+        (especialista?.cuentaFirmanteId === a && paso === 'JEFE_UEI') ||
+        (jefe?.cuentaFirmanteId === a && paso === 'ESPECIALISTA')
+      )
+        throw this.err(
+          'FIRMA_FICHA_BAJA_FIRMANTE_REPETIDO',
+          'Las firmas deben corresponder a dos cuentas distintas.',
+          422,
+        );
+      const n = (
+        await r.query(
+          `SELECT ISNULL(MAX(numero_version),0)+1 n FROM sop.version_ficha_baja WITH(UPDLOCK,HOLDLOCK) WHERE ficha_baja_id=@0`,
+          [id],
+        )
+      )[0].n;
+      const version = (
+        await r.query(
+          `INSERT sop.version_ficha_baja(ficha_baja_id,numero_version,contenido_snapshot,clave_almacenamiento,hash_sha256,cuenta_generadora_id) OUTPUT inserted.version_ficha_baja_id id,inserted.numero_version n VALUES(@0,@1,@2,@3,@4,@5)`,
+          [
+            id,
+            n,
+            JSON.stringify({
+              ...detalle,
+              firmaSimulada: true,
+              firmasSimuladas: [...firmas, firmaActual],
+            }),
+            file.clave,
+            file.hash,
+            a,
+          ],
+        )
+      )[0];
+      await r.query(
+        `INSERT sop.firma_ficha_baja(ficha_baja_id,paso,cuenta_firmante_id,firma_data_url,posicion_x,posicion_y,version_ficha_baja_id) VALUES(@0,@1,@2,@3,@4,@5,@6)`,
+        [id, paso, a, firmaDataUrl, firmaActual.firmaX, firmaActual.firmaY, version.id],
+      );
+      const finalizada = Boolean(especialista || jefe);
+      if (finalizada && ficha.bien_tecnologico_id && ficha.recomendacion === 'DAR_DE_BAJA') {
+        await r.query(
+          `UPDATE inv.bien_tecnologico SET estado_patrimonial='BAJA_RECOMENDADA' WHERE bien_tecnologico_id=@0 AND estado_patrimonial='ACTIVO'`,
+          [ficha.bien_tecnologico_id],
+        );
+        await this.audit(
+          r,
+          a,
+          ficha.ficha_pedido_id,
+          'MARCAR_BIEN_BAJA_RECOMENDADA',
+          `Bien ${ficha.bien_tecnologico_id} recomendado para baja por FB ${id}, tras ambas firmas.`,
+        );
+      }
+      if (finalizada) {
+        await r.query(
+          `UPDATE sop.ficha_pedido SET estado='ATENDIDO' WHERE ficha_pedido_id=@0 AND estado<>'ATENDIDO'`,
+          [ficha.ficha_pedido_id],
+        );
+        await this.audit(
+          r,
+          a,
+          ficha.ficha_pedido_id,
+          'CERRAR_FICHA_PEDIDO_POR_FIRMAS_BAJA',
+          `Ficha de Pedido atendida tras completar las dos firmas de la FB ${id}.`,
+        );
+      }
+      await this.audit(
+        r,
+        a,
+        ficha.ficha_pedido_id,
+        'FIRMAR_FICHA_BAJA',
+        `FB ${id}: ${paso}${finalizada ? '; flujo completado.' : '; pendiente la otra firma obligatoria.'}`,
+      );
+      const firmaEspecialista = paso === 'ESPECIALISTA' || Boolean(especialista);
+      const firmaJefeUei = paso === 'JEFE_UEI' || Boolean(jefe);
+      const estadoFirma = finalizada
+        ? 'FIRMAS_COMPLETAS'
+        : firmaEspecialista
+          ? 'PENDIENTE_JEFE_UEI'
+          : 'PENDIENTE_ESPECIALISTA';
+      return {
+        versionId: version.id,
+        numeroVersion: version.n,
+        paso,
+        flujoCompletado: finalizada,
+        firmaEspecialista,
+        firmaJefeUei,
+        estadoFirma,
+      };
+    });
+  }
+  async firmas(id: number) {
+    return this.db.query<any>(
+      `SELECT paso,firma_data_url firmaDataUrl,CONVERT(float,posicion_x) firmaX,CONVERT(float,posicion_y) firmaY FROM sop.firma_ficha_baja WHERE ficha_baja_id=@0 ORDER BY firma_ficha_baja_id`,
+      [id],
+    );
+  }
+  posicion(valor: number | undefined, fallback: number) {
+    return typeof valor === 'number' && Number.isFinite(valor) && valor >= 0 && valor <= 100
+      ? valor
+      : fallback;
   }
   async versiones(id: number) {
     return this.db.query<any>(
-      `SELECT version_ficha_baja_id versionId,numero_version numeroVersion,fecha_generacion fechaGeneracion FROM sop.version_ficha_baja WHERE ficha_baja_id=@0 ORDER BY numero_version DESC`,
+      `SELECT v.version_ficha_baja_id versionId,v.numero_version numeroVersion,v.fecha_generacion fechaGeneracion,
+       CAST(CASE WHEN EXISTS(SELECT 1 FROM sop.firma_ficha_baja f WHERE f.version_ficha_baja_id=v.version_ficha_baja_id) THEN 1 ELSE 0 END AS bit) tieneFirma
+       FROM sop.version_ficha_baja v
+       WHERE v.ficha_baja_id=@0
+       ORDER BY CASE WHEN EXISTS(SELECT 1 FROM sop.firma_ficha_baja f WHERE f.version_ficha_baja_id=v.version_ficha_baja_id) THEN 0 ELSE 1 END,
+       v.numero_version DESC`,
       [id],
     );
   }

@@ -19,7 +19,9 @@ const compiler = spawn(process.execPath, [tsc, '-p', 'tsconfig.build.json', '--w
   cwd: backendDirectory,
   stdio: 'inherit',
 });
-const server = spawn(process.execPath, ['--watch', '--enable-source-maps', 'dist/main.js'], {
+// En Windows, Node no siempre incorpora la cadena de certificados del sistema.
+// Usarla mantiene la validación TLS sin aceptar certificados no verificados.
+const server = spawn(process.execPath, ['--use-system-ca', '--watch', '--enable-source-maps', 'dist/main.js'], {
   cwd: backendDirectory,
   stdio: 'inherit',
 });

@@ -27,6 +27,49 @@ export const appComponents: Components<Theme> = {
     },
   },
   MuiTextField: { defaultProps: { fullWidth: true, variant: 'outlined' } },
+  MuiDialog: {
+    styleOverrides: {
+      paper: {
+        '@media (max-width:599.95px)': {
+          width: '100%',
+          maxWidth: '100%',
+          height: '100dvh',
+          maxHeight: '100dvh',
+          margin: 0,
+          borderRadius: 0,
+        },
+      },
+    },
+  },
+  MuiDialogTitle: {
+    styleOverrides: { root: { '@media (max-width:599.95px)': { padding: '16px 18px' } } },
+  },
+  MuiDialogContent: {
+    styleOverrides: { root: { '@media (max-width:599.95px)': { padding: '16px 18px' } } },
+  },
+  MuiDialogActions: {
+    styleOverrides: {
+      root: {
+        gap: 8,
+        flexWrap: 'wrap',
+        '@media (max-width:599.95px)': { padding: '12px 18px' },
+      },
+    },
+  },
+  MuiTabs: {
+    styleOverrides: {
+      root: { '@media (max-width:599.95px)': { minHeight: 44, overflowX: 'auto' } },
+    },
+  },
+  MuiTab: {
+    styleOverrides: { root: { '@media (max-width:599.95px)': { minWidth: 'max-content', minHeight: 44, paddingInline: 12 } } },
+  },
+  MuiTableContainer: {
+    styleOverrides: { root: { WebkitOverflowScrolling: 'touch' } },
+  },
+  MuiChip: {
+    styleOverrides: { label: { overflow: 'hidden', textOverflow: 'ellipsis' } },
+  },
   MuiOutlinedInput: {
     styleOverrides: {
       root: ({ theme }) => ({
@@ -48,8 +91,16 @@ export const appComponents: Components<Theme> = {
     styleOverrides: (theme) => ({
       '*': { boxSizing: 'border-box' },
       html: { minHeight: '100%', backgroundColor: theme.palette.background.default },
-      body: { minHeight: '100%', margin: 0 },
+      body: { minHeight: '100%', margin: 0, overscrollBehaviorX: 'none' },
       '#root': { minHeight: '100vh' },
+      'html, body, #root': { maxWidth: '100%', overflowX: 'clip' },
+      '@media (pointer: coarse)': {
+        '.MuiButtonBase-root': { minHeight: 44 },
+      },
+      '@media (max-width:599.95px)': {
+        'input, textarea, select': { fontSize: '16px' },
+        '::-webkit-scrollbar': { width: 6, height: 6 },
+      },
       'a:focus-visible, button:focus-visible': {
         outline: `3px solid ${theme.palette.info.main}`,
         outlineOffset: 2,

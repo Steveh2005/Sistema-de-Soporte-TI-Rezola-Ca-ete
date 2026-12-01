@@ -15,6 +15,11 @@ export class PermissionGuard implements CanActivate {
     if (!metadata) return true;
     const permissions = typeof metadata === 'string' ? [metadata] : metadata;
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const isAdministrator = request.currentUser.roles.some(
+      (role) => role.codigo.toLowerCase() === 'administrador',
+    );
+    const isReadOnlyPermission = permissions.every((permission) => permission.endsWith('.consultar'));
+    if (isAdministrator && isReadOnlyPermission) return true;
     if (!permissions.every((permission) => request.currentUser.permisos.includes(permission))) {
       throw new ForbiddenException('No cuenta con el permiso requerido.');
     }

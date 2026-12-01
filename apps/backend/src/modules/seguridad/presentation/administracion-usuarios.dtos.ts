@@ -9,7 +9,24 @@ import {
   Length,
   MaxLength,
   Min,
+  IsEmail,
+  IsIn,
+  IsDateString,
+  IsNotEmpty,
 } from 'class-validator';
+
+export class CrearUsuarioConPersonaDto {
+  @IsString() @IsNotEmpty() @MaxLength(100) nombres!: string;
+  @IsString() @IsNotEmpty() @MaxLength(100) apellidoPaterno!: string;
+  @IsString() @IsNotEmpty() @MaxLength(100) apellidoMaterno!: string;
+  @IsString() @IsNotEmpty() @MaxLength(20) dni!: string;
+  @IsDateString() fechaNacimiento!: string;
+  @IsEmail() @MaxLength(254) correoElectronico!: string;
+  @IsString() @IsNotEmpty() @MaxLength(30) numeroTelefonico!: string;
+  @IsIn(['NOMBRADO', 'CAS', 'LOCADOR']) regimenLaboral!: 'NOMBRADO' | 'CAS' | 'LOCADOR';
+  @IsString() @Length(1, 100) nombreUsuario!: string;
+  @IsArray() @ArrayMinSize(1) @Type(() => Number) @IsInt({ each: true }) @Min(1, { each: true }) rolIds!: number[];
+}
 
 export class CrearCuentaDto {
   @Type(() => Number) @IsInt() @Min(1) personaId!: number;

@@ -48,14 +48,15 @@ export class AtencionFichaPedidoController {
     return this.service.listarIntervenciones(id);
   }
   @UseGuards(CsrfGuard)
-  @Post('inicio') @RequirePermission('soporte.fichas.pedido.atender') iniciar(
-    @Req() r: AuthenticatedRequest,
-    @Param('fichaPedidoId', ParseIntPipe) id: number,
-  ) {
+  @Post('inicio')
+  @RequirePermission('soporte.fichas.pedido.atender')
+  iniciar(@Req() r: AuthenticatedRequest, @Param('fichaPedidoId', ParseIntPipe) id: number) {
     return this.service.iniciar(r.currentUser.cuentaId, id);
   }
   @UseGuards(CsrfGuard)
-  @Post('intervenciones') @RequirePermission('soporte.fichas.pedido.atender') intervenir(
+  @Post('intervenciones')
+  @RequirePermission('soporte.fichas.pedido.atender')
+  intervenir(
     @Req() r: AuthenticatedRequest,
     @Param('fichaPedidoId', ParseIntPipe) id: number,
     @Body() b: IntervencionDto,
@@ -82,16 +83,17 @@ export class AtencionFichaPedidoController {
     @Body() b: CierreSimpleDto,
   ) {
     const intervencion =
-      b.diagnostico !== undefined || b.accionesRealizadas !== undefined || b.solucionAplicada !== undefined
+      b.diagnostico !== undefined ||
+      b.accionesRealizadas !== undefined ||
+      b.solucionAplicada !== undefined
         ? b
         : undefined;
     return this.service.cerrarSimple(r.currentUser.cuentaId, id, intervencion);
   }
   @UseGuards(CsrfGuard)
-  @Post('confirmacion') @RequirePermission('soporte.fichas.pedido.atender') confirmar(
-    @Req() r: AuthenticatedRequest,
-    @Param('fichaPedidoId', ParseIntPipe) id: number,
-  ) {
+  @Post('confirmacion')
+  @RequirePermission('soporte.fichas.pedido.atender')
+  confirmar(@Req() r: AuthenticatedRequest, @Param('fichaPedidoId', ParseIntPipe) id: number) {
     return this.service.confirmar(r.currentUser.cuentaId, id);
   }
   @Post('retoma')

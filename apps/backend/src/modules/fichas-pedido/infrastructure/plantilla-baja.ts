@@ -42,6 +42,18 @@ const normalizarTipo = (valor: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '');
 
+function categoriaTipoBien(valor: string): string | null {
+  const tipo = normalizarTipo(valor);
+  if (!tipo) return null;
+  if (/monitor|computador|computadora|pc|laptop|notebook|servidor|impresora|escaner|scanner|tablet|cpu/.test(tipo)) return 'Informático';
+  if (/telefono|celular|radio|router|switch|comunicacion|access point|punto de acceso/.test(tipo)) return 'Comunicación';
+  if (/biomed|electrocard|ecogra|esteriliz|bomba de infusion|monitor de signos/.test(tipo)) return 'Biomédico';
+  if (/ups|estabilizador|generador|aire acondicionado|electrico|electronico|electromecanico/.test(tipo)) return 'Eléctrico, electrónico y electromecánico';
+  if (/camilla|cama clinica|silla de ruedas|mobiliario clinico/.test(tipo)) return 'Mobiliario clínico';
+  if (/mueble|escritorio|silla|mesa|armario|archivador|estante|mobiliario/.test(tipo)) return 'Mobiliario';
+  return null;
+}
+
 function fechaCivil(valor: unknown): string {
   const fecha =
     valor instanceof Date
@@ -70,24 +82,33 @@ const opciones = (lista: ReadonlyArray<readonly [string, string]>, seleccion: un
 
 export function plantillaBaja(data: Record<string, unknown>, logos?: LogosInstitucionales): string {
   const bien = (data.contextoBien ?? {}) as Record<string, unknown>;
-  const tipoRegistrado = normalizarTipo(String(bien.tipo ?? ''));
+  const tipoRegistrado = String(bien.tipo ?? '');
+  const categoriaRegistrada = categoriaTipoBien(tipoRegistrado);
   const seleccionadas = new Map<unknown, unknown>(
     (Array.isArray(data.causales) ? data.causales : []).map(({ codigo, detalleOtros }) => [
       codigo,
       detalleOtros,
     ]),
   );
+  const firmas = Array.isArray(data.firmasSimuladas)
+    ? data.firmasSimuladas as Array<Record<string, unknown>>
+    : data.firmaSimulada
+      ? [{ firmaDataUrl: data.firmaDataUrl, firmaX: data.firmaX, firmaY: data.firmaY }]
+      : [];
+  const firmaSimulada = firmas
+    .map((firma) => `<div class="sello-firma" style="left:${Number(firma.firmaX ?? 50)}%;top:${Number(firma.firmaY ?? 86)}%">${String(firma.firmaDataUrl ?? '').startsWith('data:image/png;base64,') ? `<img src="${firma.firmaDataUrl}" alt="Firma simulada" />` : ''}<strong>✓ FIRMA SIMULADA · SIN VALIDEZ LEGAL</strong></div>`)
+    .join('');
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Ficha Técnica Individualizada del Bien para Baja</title>
   <style>
-    @page { size: A4; margin: 10mm 15mm 20mm; }
+    @page { size: A4; margin: 6mm 13mm 7mm; }
     * { box-sizing: border-box; }
-    body { margin: 0; color: #111; font: 9pt/1.3 Arial, sans-serif; overflow-wrap: anywhere; }
+    body { margin: 0; color: #111; font: 8.5pt/1.18 Arial, sans-serif; overflow-wrap: anywhere; }
     header { display: flex; justify-content: space-between; align-items: center; min-height: 12mm; }
     .logo-gobierno { width: 46mm; height: 12mm; object-fit: contain; object-position: left center; }
     .logo-hospital { width: 13mm; height: 13mm; object-fit: contain; }
     h1 { font-size: 11pt; text-align: center; border-block: 1px solid; padding: 2mm 0; margin: 2mm 0 1mm; }
     h2 { font-size: 9pt; margin: 0 0 1.4mm; break-after: avoid; }
-    section { margin-top: 2.2mm; }
+    section { margin-top: 1.5mm; }
     .aviso { text-align: center; font-size: 7.5pt; font-weight: bold; margin: 0 0 2mm; }
     .cabecera { display: flex; gap: 5mm; align-items: center; margin-bottom: 2mm; }
     .cabecera table:first-child { flex: 1; }
@@ -106,12 +127,15 @@ export function plantillaBaja(data: Record<string, unknown>, logos?: LogosInstit
     .nota { margin: 1mm 0 0; white-space: pre-wrap; }
     .causales td:last-child { width: 11mm; text-align: center; }
     .causales td { padding: .4mm 1.5mm; }
-    .firmas { display: flex; gap: 6mm; break-inside: avoid; padding-top: 8mm; }
-    .firmas div { flex: 1; border-top: 1px solid; padding-top: 1mm; text-align: center; font: bold 8pt Arial; }
+    .firmas { display: flex; gap: 4mm; break-inside: avoid; padding-top: 2mm; margin-top: 1mm; }
+    .firmas div { flex: 1; min-height: 10mm; border: 1px solid #222; padding: 6mm 1mm 1mm; text-align: center; font: bold 7pt Arial; }
+    .sello-firma { position: fixed; width: 46mm; border: 1px solid #087f5b; color: #087f5b; padding: .7mm; text-align: center; font: 5pt/1.1 Arial, sans-serif; transform: translate(-50%, -50%) rotate(-1deg); background: rgba(255,255,255,.92); }
+    .sello-firma strong { display: block; white-space: nowrap; }
+    .sello-firma img { display: block; width: 38mm; height: 9mm; object-fit: contain; margin: 0 auto .3mm; }
   </style></head><body>
   <header>${encabezadoInstitucional(logos)}</header>
   <h1>FORMATO DE FICHA TÉCNICA INDIVIDUALIZADA DEL BIEN - PARA BAJA</h1>
-  <p class="aviso">${data.firmaSimulada ? 'FIRMA SIMULADA - SIN VALIDEZ LEGAL' : 'BORRADOR DE PRUEBA - NO VÁLIDO COMO DOCUMENTO FIRMADO'}</p>
+  <p class="aviso">${firmas.length ? 'FIRMA SIMULADA - SIN VALIDEZ LEGAL' : 'BORRADOR DE PRUEBA - NO VÁLIDO COMO DOCUMENTO FIRMADO'}</p>
   <div class="cabecera">
     <table class="datos"><tr><th scope="row">Unidad orgánica</th><td>Unidad de Estadística e Informática</td></tr></table>
     <table class="fecha"><tr><th scope="col">FECHA</th></tr><tr><td>${fechaCivil(data.fechaEvaluacion)}</td></tr></table>
@@ -124,7 +148,7 @@ export function plantillaBaja(data: Record<string, unknown>, logos?: LogosInstit
   </table>
   <p class="referencia">Pedido: ${texto(data.numeroDocumento)} · Expediente: ${texto(data.numeroExpediente)}</p>
   <section><h2>I. TIPO DEL BIEN</h2>
-    <div class="opciones">${tipos.map((tipo) => `<span class="opcion">${tipo}${casilla(normalizarTipo(tipo) === tipoRegistrado)}</span>`).join('')}</div>
+    <div class="opciones">${tipos.map((tipo) => `<span class="opcion">${tipo}${casilla(tipo === categoriaRegistrada)}</span>`).join('')}</div>
     <p class="referencia">Tipo registrado: ${texto(bien.tipo)}</p>
   </section>
   <section><h2>II. DETALLE TÉCNICO</h2>
@@ -155,6 +179,6 @@ export function plantillaBaja(data: Record<string, unknown>, logos?: LogosInstit
     </tbody></table>
   </section>
   ${data.observaciones ? `<p class="nota"><strong>Observaciones:</strong> ${texto(data.observaciones)}</p>` : ''}
-  <div class="firmas"><div>ESPECIALISTA</div><div>JEFE DE LA UEI</div><div>JEFE DE CONTROL PATRIMONIAL</div></div>
+  <div class="firmas"><div>ESPECIALISTA</div><div>JEFE DE LA UEI</div><div>JEFE DE CONTROL PATRIMONIAL</div></div>${firmaSimulada}
   </body></html>`;
 }

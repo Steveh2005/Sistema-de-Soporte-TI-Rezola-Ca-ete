@@ -22,6 +22,8 @@ type BienInput = {
   estadoValidacion?: string;
   observaciones?: string | null;
   codigoPatrimonial?: string | null;
+  numeroSerie?: string | null;
+  codigoInventario?: string | null;
   caracteristicas?: CaracteristicaInput[];
 };
 
@@ -110,6 +112,8 @@ export class InventarioService {
         Number(created.bienId),
         input.codigoPatrimonial,
       );
+      await this.registrarNumeroSerie(runner, Number(created.bienId), input.numeroSerie);
+      await this.registrarCodigoInventario(runner, Number(created.bienId), input.codigoInventario);
       return this.obtenerBienConRunner(runner, Number(created.bienId));
     });
   }
@@ -141,6 +145,65 @@ export class InventarioService {
       throw new InventarioError(
         'INVENTARIO_IDENTIFICADOR_GLOBAL_CONFLICTO',
         'El código patrimonial ya está asignado a otro Bien.',
+        409,
+      );
+    await this.identificadores.insertar(runner, bienId, Number(tipo.tipoId), valor, new Date(), new Date().getUTCFullYear());
+  }
+  private async registrarNumeroSerie(
+    runner: any,
+    bienId: number,
+    numeroSerie: string | null | undefined,
+  ) {
+    const valor = numeroSerie?.trim();
+    if (!valor) return;
+    const tipo = (
+      await runner.query(
+        `SELECT TOP 1 tipo_identificador_bien_id tipoId
+         FROM inv.tipo_identificador_bien
+         WHERE estado='ACTIVO' AND UPPER(codigo)='SERIE';`,
+      )
+    )[0];
+    if (!tipo)
+      throw new InventarioError(
+        'INVENTARIO_TIPO_SERIE_NO_CONFIGURADO',
+        'No existe un tipo de identificador de serie activo.',
+        422,
+      );
+    if ((await this.identificadores.cadena(runner, bienId, Number(tipo.tipoId))).some((x: any) => x.vigenteHasta === null))
+      throw new InventarioError(
+        'INVENTARIO_IDENTIFICADOR_ABIERTO',
+        'El Bien ya tiene un número de serie vigente.',
+        409,
+      );
+    await this.identificadores.insertar(runner, bienId, Number(tipo.tipoId), valor, new Date());
+  }
+  private async registrarCodigoInventario(
+    runner: any,
+    bienId: number,
+    codigoInventario: string | null | undefined,
+  ) {
+    const valor = codigoInventario?.trim();
+    if (!valor) return;
+    const tipo = (
+      await runner.query(
+        `SELECT TOP 1 tipo_identificador_bien_id tipoId,alcance_unicidad alcanceUnicidad
+         FROM inv.tipo_identificador_bien
+         WHERE estado='ACTIVO' AND UPPER(codigo)='INVENTARIO';`,
+      )
+    )[0];
+    if (!tipo)
+      throw new InventarioError(
+        'INVENTARIO_TIPO_INVENTARIO_NO_CONFIGURADO',
+        'No existe un tipo de identificador de inventario activo.',
+        422,
+      );
+    if (
+      tipo.alcanceUnicidad === 'GLOBAL' &&
+      (await this.identificadores.global(runner, Number(tipo.tipoId), valor)).length
+    )
+      throw new InventarioError(
+        'INVENTARIO_IDENTIFICADOR_GLOBAL_CONFLICTO',
+        'El código de inventario ya está asignado a otro Bien.',
         409,
       );
     await this.identificadores.insertar(runner, bienId, Number(tipo.tipoId), valor, new Date());

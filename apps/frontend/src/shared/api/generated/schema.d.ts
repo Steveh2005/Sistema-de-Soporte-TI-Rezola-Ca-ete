@@ -1484,7 +1484,7 @@ export interface components {
       codigo: string;
       nombre: string;
       /** @enum {string} */
-      alcanceUnicidad: 'NINGUNA' | 'GLOBAL';
+      alcanceUnicidad: 'NINGUNA' | 'GLOBAL' | 'ANUAL';
       /** @enum {string} */
       estado: 'ACTIVO' | 'INACTIVO';
       /** @description ROWVERSION opaca codificada en Base64URL. */
@@ -1496,7 +1496,7 @@ export interface components {
       tipoCodigo: string;
       tipoNombre: string;
       /** @enum {string} */
-      alcanceUnicidad: 'NINGUNA' | 'GLOBAL';
+      alcanceUnicidad: 'NINGUNA' | 'GLOBAL' | 'ANUAL';
       valor: string;
       /** Format: date-time */
       vigenteDesde: string;
@@ -1620,6 +1620,7 @@ export interface components {
       estadoValidacion: 'PENDIENTE_VALIDACION' | 'VALIDADO' | 'ANULADO';
       observaciones?: Record<string, never> | null;
       codigoPatrimonial?: string | null;
+      numeroSerie?: string | null;
       caracteristicas?: components['schemas']['CaracteristicaValorDto'][];
     };
     ActualizarBienDto: {

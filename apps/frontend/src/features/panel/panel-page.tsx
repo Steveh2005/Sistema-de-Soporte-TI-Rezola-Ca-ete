@@ -21,9 +21,11 @@ import {
   Typography,
 } from '@mui/material';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useCurrentSession } from '../auth/hooks/use-current-session';
 import { formatPersonFullName, normalizePersonName } from '../../shared/text/person-name';
+import { horariosApi } from '../horarios/api/horarios-api';
 
 interface ModuleCard {
   title: string;
@@ -43,6 +45,23 @@ function initialsFor(name: string): string {
     .toLocaleUpperCase('es-PE');
 }
 
+function fechaActualLima(): string {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const valores = Object.fromEntries(partes.map((parte) => [parte.type, parte.value]));
+  return `${valores.year}-${valores.month}-${valores.day}`;
+}
+
+function nombreTurno(codigo: string): string {
+  return ({ HN: 'Horario normal', M: 'Mañana', T: 'Tarde', MT: 'Mañana y tarde', N: 'Noche' })[
+    codigo
+  ] ?? codigo;
+}
+
 export function PanelPage(): React.JSX.Element {
   const session = useCurrentSession();
   const navigate = useNavigate();
@@ -54,6 +73,21 @@ export function PanelPage(): React.JSX.Element {
   const permissions = session.data?.permisos ?? [];
   const canReadInventory = permissions.includes('inventario.bienes.consultar');
   const canReadReports = permissions.includes('reportes.dashboard.consultar');
+  const hoy = fechaActualLima();
+  const mesActual = hoy.slice(0, 7);
+  const turnosHoy = useQuery({
+    queryKey: ['horarios', 'panel', hoy],
+    queryFn: () => horariosApi.consultar(mesActual),
+    staleTime: 60_000,
+  });
+  const personalDeTurno = (turnosHoy.data?.personas ?? [])
+    .map((persona) => ({
+      ...persona,
+      turnosDelDia: persona.turnos.filter(
+        (turno) => turno.fecha === hoy && turno.codigoTurno !== 'VAC',
+      ),
+    }))
+    .filter((persona) => persona.turnosDelDia.length > 0);
 
   const cards: ModuleCard[] = [
     {
@@ -223,6 +257,75 @@ export function PanelPage(): React.JSX.Element {
               </Button>
             </Box>
           </Stack>
+        </Paper>
+
+        <Paper
+          component="section"
+          aria-labelledby="personal-turno-title"
+          variant="outlined"
+          sx={{
+            p: { xs: 2.5, sm: 3 },
+            minHeight: 210,
+            borderRadius: 1.5,
+            borderColor: 'rgba(7,89,133,.16)',
+            boxShadow: '0 9px 24px rgba(7,52,82,.06)',
+          }}
+        >
+          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <Box>
+              <Typography id="personal-turno-title" variant="h6" sx={{ color: '#04184B', fontWeight: 700 }}>
+                Personal de turno de hoy
+              </Typography>
+              <Typography color="text.secondary" variant="body2" sx={{ mt: 0.35 }}>
+                Informática · {hoy.split('-').reverse().join('/')}
+              </Typography>
+            </Box>
+            <Chip label={personalDeTurno.length} color="primary" size="small" />
+          </Stack>
+          {turnosHoy.isLoading ? (
+            <Typography color="text.secondary" sx={{ mt: 3 }}>Consultando horario…</Typography>
+          ) : turnosHoy.isError ? (
+            <Typography color="error" sx={{ mt: 3 }}>No se pudo consultar el horario.</Typography>
+          ) : personalDeTurno.length === 0 ? (
+            <Typography color="text.secondary" sx={{ mt: 3 }}>
+              No hay personal de Informática con turno registrado para hoy.
+            </Typography>
+          ) : (
+            <Stack spacing={1.25} sx={{ mt: 2.25 }}>
+              {personalDeTurno.map((persona) => (
+                <Stack
+                  key={persona.horarioMensualPersonaId}
+                  direction="row"
+                  sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2 }}
+                >
+                  <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <Avatar sx={{ width: 34, height: 34, bgcolor: '#E6F2FC', color: '#075985', fontSize: 13 }}>
+                      {initialsFor(persona.nombre)}
+                    </Avatar>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 700 }} noWrap>{persona.nombre}</Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {persona.regimen} · {persona.turnosDelDia.map((turno) => nombreTurno(turno.codigoTurno)).join(' · ')}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  <Stack spacing={0.25} sx={{ alignItems: 'flex-end' }}>
+                    {persona.turnosDelDia.map((turno) => (
+                      <Typography
+                        key={`${turno.fecha}-${turno.codigoTurno}-${turno.horaInicio ?? ''}`}
+                        variant="body2"
+                        sx={{ fontWeight: 700, whiteSpace: 'nowrap', color: '#075985' }}
+                      >
+                        {turno.horaInicio && turno.horaFin
+                          ? `${nombreTurno(turno.codigoTurno)}: ${turno.horaInicio} – ${turno.horaFin}`
+                          : `${nombreTurno(turno.codigoTurno)}: Turno asignado`}
+                      </Typography>
+                    ))}
+                  </Stack>
+                </Stack>
+              ))}
+            </Stack>
+          )}
         </Paper>
 
         <Box

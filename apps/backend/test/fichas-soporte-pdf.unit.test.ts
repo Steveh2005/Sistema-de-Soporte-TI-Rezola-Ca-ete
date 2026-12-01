@@ -20,7 +20,7 @@ describe('PDF provisional de Ficha de Soporte', () => {
     expect(html).toContain('EXP-1');
     expect(html).toContain('logo-hospital');
     expect(html).toContain('class="registro"');
-    expect(html).toContain('class="datos"');
+    expect(html).toContain('class="datos formato"');
   });
 
   it('conserva tildes, escapa HTML y muestra el día civil SQL sin restar horas', () => {
@@ -28,6 +28,15 @@ describe('PDF provisional de Ficha de Soporte', () => {
       const html = plantillaSoporte({
         fechaIntervencion: fecha,
         unidadNombre: 'DIRECCIÓN',
+        responsableBien: 'María Pérez',
+        tipoBienNombre: 'Informático',
+        codigoInventario: '00008',
+        codigoPatrimonial: '74088187',
+        marcaNombre: 'HP',
+        modeloBienNombre: 'ProDesk 400',
+        numeroSerie: 'MXL641353G',
+        condicionBien: 'INOPERATIVO',
+        estadoTecnicoBien: 'MALO_POR_REPARAR',
         diagnostico: '<script>alert(1)</script>\nRevisión técnica & diagnóstico',
       });
       expect(html).toContain('29 de octubre de 2026');
@@ -36,7 +45,10 @@ describe('PDF provisional de Ficha de Soporte', () => {
       expect(html).toContain('&lt;script&gt;');
       expect(html).not.toContain('<script>');
       expect(html).not.toContain('GMT');
-      expect(html).toContain('FECHA DE INTERVENCIÓN');
+      expect(html).toContain('CÓDIGO DE INVENTARIO');
+      expect(html).toContain('74088187');
+      expect(html).toContain('Malo por reparar');
+      expect(html).toContain('RESP. DE SOPORTE TÉCNICO');
     }
   });
 

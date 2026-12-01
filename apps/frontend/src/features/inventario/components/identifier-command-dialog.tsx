@@ -15,7 +15,7 @@ import {
 } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { nowInLimaLocal } from '../../../shared/dates/institutional-time';
 import { inventarioApi } from '../api/inventario-api';
 import { inventarioKeys } from '../api/inventario-query-keys';
@@ -58,11 +58,11 @@ export function IdentifierCommandDialog({
     formState: { errors },
   } = useForm<IdentifierCommandValues>({
     resolver: zodResolver(identifierCommandSchema),
-    defaultValues: { tipoId: null, valor: '', fecha: localDateTimeDefault() },
+    defaultValues: { tipoId: null, valor: '', fecha: localDateTimeDefault(), periodoAnual: undefined },
   });
 
   useEffect(() => {
-    if (open) reset({ tipoId: null, valor: '', fecha: localDateTimeDefault() });
+    if (open) reset({ tipoId: null, valor: '', fecha: localDateTimeDefault(), periodoAnual: undefined });
   }, [kind, open, reset]);
 
   const submit = (values: IdentifierCommandValues) => {
@@ -76,6 +76,8 @@ export function IdentifierCommandDialog({
     }
     onSubmit(values);
   };
+  const tipoId = useWatch({ control, name: 'tipoId' });
+  const tipoSeleccionado = types.data?.find((item) => item.tipoIdentificadorBienId === tipoId);
 
   const title =
     kind === 'abrir'
@@ -143,6 +145,21 @@ export function IdentifierCommandDialog({
                     required
                     error={Boolean(errors.valor)}
                     helperText={errors.valor?.message}
+                  />
+                )}
+              />
+            )}
+            {kind === 'abrir' && tipoSeleccionado?.alcanceUnicidad === 'ANUAL' && (
+              <Controller
+                name="periodoAnual"
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    label="Año del código"
+                    type="number"
+                    value={field.value ?? new Date().getFullYear()}
+                    onChange={(event) => field.onChange(Number(event.target.value))}
+                    helperText="Se conserva en el historial y permite renovar el mismo código en otro año."
                   />
                 )}
               />

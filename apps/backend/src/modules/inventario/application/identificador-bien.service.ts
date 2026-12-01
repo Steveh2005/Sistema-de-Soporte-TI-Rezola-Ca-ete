@@ -7,7 +7,7 @@ import { IdentificadorBienRepository } from '../infrastructure/persistence/ident
 
 interface TipoIdentificador {
   tipoId: number;
-  alcanceUnicidad: 'NINGUNA' | 'GLOBAL';
+  alcanceUnicidad: 'NINGUNA' | 'GLOBAL' | 'ANUAL';
   estado: string;
 }
 interface CadenaIdentificador {
@@ -42,7 +42,7 @@ export class IdentificadorBienService {
   }
   abrir(
     bienId: number,
-    input: { tipoIdentificadorBienId: number; valor: string; vigenteDesde: string },
+    input: { tipoIdentificadorBienId: number; valor: string; vigenteDesde: string; periodoAnual?: number },
   ) {
     return this.db.transaction(async (r) => {
       const now = new Date();
@@ -50,7 +50,8 @@ export class IdentificadorBienService {
       const valor = requiredText(input.valor, 'valor');
       const tipo = await this.preparar(r, bienId, input.tipoIdentificadorBienId, true);
       const chain = (await this.repo.cadena(r, bienId, tipo.tipoId)) as CadenaIdentificador[];
-      await this.validarGlobal(r, tipo, bienId, valor);
+      const periodo = tipo.alcanceUnicidad === 'ANUAL' ? (input.periodoAnual ?? desde.getUTCFullYear()) : undefined;
+      await this.validarGlobal(r, tipo, bienId, valor, periodo);
       if (chain.some((x) => x.vigenteHasta === null))
         throw this.conflicto('INVENTARIO_IDENTIFICADOR_ABIERTO');
       if (chain[0]?.vigenteHasta && desde < new Date(chain[0].vigenteHasta))
@@ -59,7 +60,7 @@ export class IdentificadorBienService {
           'La vigencia se insertaría dentro del historial.',
           422,
         );
-      const row = (await this.repo.insertar(r, bienId, tipo.tipoId, valor, desde))[0];
+      const row = (await this.repo.insertar(r, bienId, tipo.tipoId, valor, desde, periodo))[0];
       return {
         identificadorId: row.identificadorId,
         version: encodeVersion(Buffer.from(row.rowVersion)),
@@ -158,10 +159,11 @@ export class IdentificadorBienService {
     tipo: TipoIdentificador,
     bienId: number,
     valor: string,
+    periodoAnual?: number,
   ) {
     if (
       tipo.alcanceUnicidad === 'GLOBAL' &&
-      ((await this.repo.global(r, tipo.tipoId, valor)) as FilaGlobal[]).some(
+      ((await this.repo.global(r, tipo.tipoId, valor, periodoAnual)) as FilaGlobal[]).some(
         (x) => Number(x.bienId) !== bienId,
       )
     )

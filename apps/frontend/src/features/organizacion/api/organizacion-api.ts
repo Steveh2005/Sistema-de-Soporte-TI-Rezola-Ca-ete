@@ -92,6 +92,13 @@ export const organizacionApi = {
   crearPersona: (body: {
     nombres: string;
     apellidos: string;
+    apellidoPaterno?: string | null;
+    apellidoMaterno?: string | null;
+    dni?: string | null;
+    fechaNacimiento?: string | null;
+    correoElectronico?: string | null;
+    numeroTelefonico?: string | null;
+    regimenLaboral?: 'NOMBRADO' | 'CAS' | 'LOCADOR' | null;
     observaciones?: string | null;
     estado?: 'ACTIVO' | 'INACTIVO';
   }) => httpPost<Persona>('/api/v1/personas', body),
@@ -101,6 +108,13 @@ export const organizacionApi = {
       version: string;
       nombres?: string;
       apellidos?: string;
+      apellidoPaterno?: string | null;
+      apellidoMaterno?: string | null;
+      dni?: string | null;
+      fechaNacimiento?: string | null;
+      correoElectronico?: string | null;
+      numeroTelefonico?: string | null;
+      regimenLaboral?: 'NOMBRADO' | 'CAS' | 'LOCADOR' | null;
       observaciones?: string | null;
       estado?: 'ACTIVO' | 'INACTIVO';
     },

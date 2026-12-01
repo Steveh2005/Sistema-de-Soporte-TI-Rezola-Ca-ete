@@ -22,6 +22,8 @@ const environmentSchema = z
       .positive()
       .default(10 * 1024 * 1024),
     FICHAS_PEDIDO_STORAGE_PATH: z.string().trim().min(1).default('.data/fichas-pedido'),
+    GEMINI_API_KEY: z.string().trim().min(1).optional(),
+    GEMINI_MODEL: z.string().trim().min(1).optional(),
   })
   .superRefine((value, context) => {
     if ((value.SQL_USER === undefined) !== (value.SQL_PASSWORD === undefined)) {
@@ -51,6 +53,8 @@ export function validateEnvironment(source: Record<string, unknown>): Environmen
     TEMP_PASSWORD_EXPIRATION_HOURS: source.TEMP_PASSWORD_EXPIRATION_HOURS,
     FICHAS_PEDIDO_MAX_FILE_BYTES: source.FICHAS_PEDIDO_MAX_FILE_BYTES,
     FICHAS_PEDIDO_STORAGE_PATH: source.FICHAS_PEDIDO_STORAGE_PATH,
+    GEMINI_API_KEY: source.GEMINI_API_KEY,
+    GEMINI_MODEL: source.GEMINI_MODEL,
   };
 
   return environmentSchema.parse(selected);

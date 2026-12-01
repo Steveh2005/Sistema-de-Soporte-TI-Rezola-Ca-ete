@@ -47,6 +47,13 @@ export class CrearPersonaUseCase {
     input: {
       nombres: string;
       apellidos: string;
+        apellidoPaterno?: string | null;
+        apellidoMaterno?: string | null;
+        dni?: string | null;
+        fechaNacimiento?: string | null;
+        correoElectronico?: string | null;
+        numeroTelefonico?: string | null;
+        regimenLaboral?: 'NOMBRADO' | 'CAS' | 'LOCADOR' | null;
       observaciones?: string | null;
       estado?: 'ACTIVO' | 'INACTIVO';
     },
@@ -62,6 +69,13 @@ export class CrearPersonaUseCase {
           {
             nombres: requiredTrim(input.nombres, 'nombres'),
             apellidos: requiredTrim(input.apellidos, 'apellidos'),
+              apellidoPaterno: input.apellidoPaterno?.trim() || null,
+              apellidoMaterno: input.apellidoMaterno?.trim() || null,
+              dni: input.dni?.trim() || null,
+              fechaNacimiento: input.fechaNacimiento ?? null,
+              correoElectronico: input.correoElectronico?.trim() || null,
+              numeroTelefonico: input.numeroTelefonico?.trim() || null,
+              regimenLaboral: input.regimenLaboral ?? null,
             observaciones: optionalTrim(input.observaciones) ?? null,
             estado: input.estado ?? 'ACTIVO',
           },
@@ -83,6 +97,13 @@ export class ActualizarPersonaUseCase {
     input: {
       nombres?: string;
       apellidos?: string;
+        apellidoPaterno?: string | null;
+        apellidoMaterno?: string | null;
+        dni?: string | null;
+        fechaNacimiento?: string | null;
+        correoElectronico?: string | null;
+        numeroTelefonico?: string | null;
+        regimenLaboral?: 'NOMBRADO' | 'CAS' | 'LOCADOR' | null;
       observaciones?: string | null;
       estado?: 'ACTIVO' | 'INACTIVO';
       version: string;
@@ -104,6 +125,13 @@ export class ActualizarPersonaUseCase {
             ...(input.apellidos === undefined
               ? {}
               : { apellidos: requiredTrim(input.apellidos, 'apellidos') }),
+              ...(input.apellidoPaterno === undefined ? {} : { apellidoPaterno: input.apellidoPaterno?.trim() || null }),
+              ...(input.apellidoMaterno === undefined ? {} : { apellidoMaterno: input.apellidoMaterno?.trim() || null }),
+              ...(input.dni === undefined ? {} : { dni: input.dni?.trim() || null }),
+              ...(input.fechaNacimiento === undefined ? {} : { fechaNacimiento: input.fechaNacimiento }),
+              ...(input.correoElectronico === undefined ? {} : { correoElectronico: input.correoElectronico?.trim() || null }),
+              ...(input.numeroTelefonico === undefined ? {} : { numeroTelefonico: input.numeroTelefonico?.trim() || null }),
+              ...(input.regimenLaboral === undefined ? {} : { regimenLaboral: input.regimenLaboral }),
             ...(input.observaciones === undefined
               ? {}
               : { observaciones: optionalTrim(input.observaciones) ?? null }),

@@ -7,6 +7,13 @@ export interface Persona {
   personaId: number;
   nombres: string;
   apellidos: string;
+    apellidoPaterno?: string | null;
+    apellidoMaterno?: string | null;
+    dni?: string | null;
+    fechaNacimiento?: string | null;
+    correoElectronico?: string | null;
+    numeroTelefonico?: string | null;
+    regimenLaboral?: 'NOMBRADO' | 'CAS' | 'LOCADOR' | null;
   estado: 'ACTIVO' | 'INACTIVO';
   observaciones?: string | null;
   version?: string;

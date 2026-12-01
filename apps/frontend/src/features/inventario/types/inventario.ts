@@ -11,9 +11,13 @@ export type Marca = components['schemas']['MarcaResponseDto'];
 export type ModeloTecnologico = components['schemas']['ModeloTecnologicoResponseDto'];
 export type IdentificadorBien = components['schemas']['IdentificadorBienResponseDto'];
 export type TipoIdentificadorBien = components['schemas']['TipoIdentificadorBienResponseDto'];
-export type CrearBienInput = components['schemas']['CrearBienDto'];
+export type CrearBienInput = components['schemas']['CrearBienDto'] & {
+  codigoInventario?: string | null;
+};
 export type ActualizarBienInput = components['schemas']['ActualizarBienDto'];
-export type AbrirIdentificadorInput = components['schemas']['AbrirIdentificadorDto'];
+export type AbrirIdentificadorInput = components['schemas']['AbrirIdentificadorDto'] & {
+  periodoAnual?: number;
+};
 export type CerrarIdentificadorInput = components['schemas']['CerrarIdentificadorDto'];
 export type ReemplazarIdentificadorInput = components['schemas']['ReemplazarIdentificadorDto'];
 export interface AsignacionBien {

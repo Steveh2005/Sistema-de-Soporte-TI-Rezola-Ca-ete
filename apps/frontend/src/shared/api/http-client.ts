@@ -16,23 +16,49 @@ export function setCsrfToken(token: string): void {
   csrfToken = token;
 }
 
-async function request<T>(path: `/${string}`, init: RequestInit): Promise<T> {
+async function renovarCsrfTrasRechazo(): Promise<boolean> {
+  const response = await fetch(`${baseUrl}/api/v1/auth/csrf`, {
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) return false;
+  const body = (await response.json()) as { csrfToken?: string };
+  if (!body.csrfToken) return false;
+  csrfToken = body.csrfToken;
+  return true;
+}
+
+async function request<T>(path: `/${string}`, init: RequestInit, reintentada = false): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
     credentials: 'same-origin',
     ...init,
     headers: { Accept: 'application/json', ...init.headers },
   });
+  if (
+    response.status === 401 &&
+    !reintentada &&
+    init.method !== 'GET' &&
+    (await response.clone().json().catch(() => ({} as { message?: string }))).message ===
+      'Token CSRF inválido.' &&
+    (await renovarCsrfTrasRechazo())
+  ) {
+    const headers = new Headers(init.headers);
+    headers.set('X-CSRF-Token', csrfToken!);
+    return request<T>(path, { ...init, headers }, true);
+  }
   if (!response.ok) {
     let message = `La solicitud falló con HTTP ${response.status}.`;
     let code: string | undefined;
     try {
       const body = (await response.json()) as {
-        message?: string;
+        message?: string | string[];
         code?: string;
         error?: { message?: string; code?: string };
       };
-      const apiError = body.error ?? body;
-      if (apiError.message) message = apiError.message;
+      const apiError = typeof body.error === 'object' && body.error !== null ? body.error : body;
+      const apiMessage = apiError.message;
+      if (typeof apiMessage === 'string') message = apiMessage;
+      else if (Array.isArray(apiMessage) && apiMessage.length) message = apiMessage.join(' ');
       code = apiError.code;
     } catch {
       // La respuesta puede no contener JSON.
@@ -80,6 +106,13 @@ export async function httpPut<T>(path: `/${string}`, body: unknown): Promise<T> 
       ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
     },
     body: JSON.stringify(body),
+  });
+}
+
+export async function httpDelete<T>(path: `/${string}`): Promise<T> {
+  return request<T>(path, {
+    method: 'DELETE',
+    headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {},
   });
 }
 

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/http-client';
 import { FichasSoportePanel } from './fichas-soporte-panel';
 import { fichasSoporteApi } from '../api/fichas-soporte-api';
@@ -32,6 +33,9 @@ vi.mock('../api/fichas-soporte-api', async () => {
     },
   };
 });
+vi.mock('../../inventario/api/inventario-api', () => ({
+  inventarioApi: { bienes: vi.fn().mockResolvedValue({ items: [] }) },
+}));
 
 describe('FichasSoportePanel', () => {
   it('muestra el detalle y los PDF de soporte en diálogos', async () => {
@@ -51,9 +55,11 @@ describe('FichasSoportePanel', () => {
     ]);
     vi.mocked(fichasSoporteApi.pdf).mockResolvedValue({ versionId: 13, numeroVersion: 2 });
     render(
-      <QueryClientProvider client={new QueryClient()}>
-        <FichasSoportePanel fichaPedidoId={4} estado="EN_PROCESO" requiere />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <FichasSoportePanel fichaPedidoId={4} estado="EN_PROCESO" requiere />
+        </QueryClientProvider>
+      </MemoryRouter>,
     );
 
     const generate = await screen.findByRole('button', { name: 'Generar PDF' });
@@ -98,14 +104,16 @@ describe('FichasSoportePanel', () => {
     document.body.append(trigger);
     trigger.focus();
     render(
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <FichasSoportePanel fichaPedidoId={4} estado="EN_PROCESO" requiere />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <FichasSoportePanel fichaPedidoId={4} estado="EN_PROCESO" requiere />
+        </QueryClientProvider>
+      </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Crear Ficha de Soporte' }));
-    fireEvent.change(screen.getByLabelText(/Equipo o componente no inventariado/), {
+    fireEvent.change(screen.getByLabelText(/Identificación manual/), {
       target: { value: 'PC de prueba' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));

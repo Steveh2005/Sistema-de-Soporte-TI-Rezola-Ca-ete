@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect -- Sincroniza CSRF con la sesión externa. */
 import { Alert, CircularProgress } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
@@ -37,7 +38,15 @@ export function RequireSession(): React.JSX.Element {
   }
   if (csrfState === 'pending') return <CircularProgress aria-label="Preparando sesión segura" />;
   if (csrfState === 'error') {
-    return <Alert severity="error">No se pudo preparar la sesión segura. Recargue la página.</Alert>;
+    return (
+      <Alert severity="error">No se pudo preparar la sesión segura. Recargue la página.</Alert>
+    );
+  }
+  if (session.data?.debeCambiarPassword && location.pathname !== '/cambio-password') {
+    return <Navigate to="/cambio-password" replace />;
+  }
+  if (!session.data?.debeCambiarPassword && location.pathname === '/cambio-password') {
+    return <Navigate to="/panel" replace />;
   }
   return <Outlet />;
 }

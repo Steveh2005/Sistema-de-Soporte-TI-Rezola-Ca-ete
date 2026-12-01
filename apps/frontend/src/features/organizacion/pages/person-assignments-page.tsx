@@ -1,4 +1,4 @@
-import { History, PersonSearch } from '@mui/icons-material';
+import { DeleteOutlined, History, PersonSearch } from '@mui/icons-material';
 import {
   Alert,
   Box,
@@ -135,6 +135,20 @@ export default function PersonAssignmentsPage(): React.JSX.Element {
     },
   });
 
+  const hidePerson = useMutation({
+    mutationFn: async () => {
+      if (!selected?.version) throw new Error('No se pudo validar la versión de la persona. Actualiza la página.');
+      return organizacionApi.editarPersona(selected.personaId, {
+        version: selected.version,
+        estado: 'INACTIVO',
+      });
+    },
+    onSuccess: async () => {
+      setSelected(undefined);
+      await qc.invalidateQueries({ queryKey: organizacionKeys.all });
+    },
+  });
+
   if (!permissions.consultar) {
     return (
       <ErrorState error={new ApiError(403, 'No tienes permiso para consultar Organización.')} />
@@ -219,7 +233,28 @@ export default function PersonAssignmentsPage(): React.JSX.Element {
                       Asignar función
                     </Button>
                   )}
+                  {permissions.personas && (
+                    <Button
+                      color="error"
+                      variant="outlined"
+                      startIcon={<DeleteOutlined />}
+                      disabled={hidePerson.isPending}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `¿Deseas ocultar a ${selected.nombres} ${selected.apellidos}? La persona y su historial se conservarán.`,
+                          )
+                        )
+                          hidePerson.mutate();
+                      }}
+                    >
+                      Ocultar persona
+                    </Button>
+                  )}
                 </Stack>
+                {hidePerson.isError && (
+                  <Alert severity="error">{hidePerson.error.message}</Alert>
+                )}
 
                 <Tabs value={tab} onChange={(_, v: number) => setTab(v)}>
                   <Tab icon={<History />} iconPosition="start" label="Organización" />

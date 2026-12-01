@@ -275,6 +275,7 @@ export default function BienDetailPage(): React.JSX.Element {
           tipoIdentificadorBienId: values.tipoId!,
           valor: values.valor.trim(),
           vigenteDesde: date,
+          ...(values.periodoAnual ? { periodoAnual: values.periodoAnual } : {}),
         });
       }
       if (!command.item) throw new Error('El identificador vigente ya no está disponible.');

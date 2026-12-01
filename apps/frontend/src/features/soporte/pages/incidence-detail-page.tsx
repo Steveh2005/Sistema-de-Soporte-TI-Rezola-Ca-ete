@@ -24,9 +24,12 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useState } from 'react';
 import { z } from 'zod';
 import { ApiError } from '../../../shared/api/http-client';
+import { useCurrentSession } from '../../auth/hooks/use-current-session';
 import { soporteApi } from '../api/soporte-api';
 import { soporteKeys } from '../api/soporte-query-keys';
+import { fichasPedidoApi } from '../../fichas-pedido/api/fichas-pedido-api';
 import { SupportAssetSelector } from '../components/support-selectors';
+import { IncidenceStatusChip } from '../components/incidence-status-chip';
 import { ErrorState, LoadingState } from '../components/page-state';
 import { useSupportPermissions } from '../hooks/use-support-permissions';
 import { isConcurrencyConflict, supportErrorMessage } from '../utils/errors';
@@ -76,6 +79,9 @@ export default function IncidenceDetailPage(): React.JSX.Element {
   const navigate = useNavigate();
   const client = useQueryClient();
   const permissions = useSupportPermissions();
+  const [finishOpen, setFinishOpen] = useState(false);
+  const puedeConsultarFichas =
+    useCurrentSession().data?.permisos.includes('soporte.fichas.pedido.consultar') ?? false;
   const incidence = useQuery({
     queryKey: soporteKeys.incidencia(validId ? id : 0),
     queryFn: ({ signal }) => soporteApi.incidencia(id, signal),
@@ -83,6 +89,7 @@ export default function IncidenceDetailPage(): React.JSX.Element {
   });
   const refresh = () =>
     Promise.all([
+      client.invalidateQueries({ queryKey: soporteKeys.incidencias() }),
       client.invalidateQueries({ queryKey: soporteKeys.incidencia(id) }),
       client.invalidateQueries({
         queryKey: soporteKeys.solicitud(incidence.data?.solicitudId ?? 0),
@@ -108,6 +115,11 @@ export default function IncidenceDetailPage(): React.JSX.Element {
       }),
     onSuccess: refresh,
   });
+  const fichasVinculadas = useQuery({
+    queryKey: ['fichas-pedido', 'incidencia', id],
+    queryFn: ({ signal }) => fichasPedidoApi.listar(1, 25, { incidenciaId: id }, signal),
+    enabled: validId && puedeConsultarFichas,
+  });
   const adjust = useMutation({
     mutationFn: (v: z.infer<typeof prioridadSchema>) =>
       soporteApi.ajustarPrioridad(id, {
@@ -132,6 +144,15 @@ export default function IncidenceDetailPage(): React.JSX.Element {
     );
   const data = incidence.data;
   const terminal = data.estadoActual === 'CERRADA' || data.estadoActual === 'ANULADA';
+  const puedeTomarTicket =
+    permissions.incidenciasCambiarEstado &&
+    data.estadoActual === 'REGISTRADA' &&
+    Boolean(data.secuenciaEstadoActual);
+  const puedeFinalizarAtencion =
+    permissions.incidenciasCambiarEstado &&
+    (data.estadoActual === 'EN_ATENCION' || data.estadoActual === 'RESUELTA') &&
+    Boolean(data.secuenciaEstadoActual);
+  const fichaVinculada = fichasVinculadas.data?.items[0];
   return (
     <Stack spacing={2.25}>
       <Box>
@@ -141,9 +162,9 @@ export default function IncidenceDetailPage(): React.JSX.Element {
         </Breadcrumbs>
         <Button
           startIcon={<ArrowBack />}
-          onClick={() => void navigate(`/soporte/solicitudes/${data.solicitudId}`)}
+          onClick={() => void navigate(`/soporte/incidencias`)}
         >
-          Volver a Solicitud
+          Volver a Incidencias
         </Button>
       </Box>
       {error ? (
@@ -167,7 +188,7 @@ export default function IncidenceDetailPage(): React.JSX.Element {
               <Typography color="text.secondary">Solicitud: {data.solicitud.asunto}</Typography>
             </Box>
             <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}>
-              <Chip label={data.estadoActual?.replaceAll('_', ' ') ?? 'Sin estado'} />
+              <IncidenceStatusChip estado={data.estadoActual} />
               <Chip color="warning" label={`Prioridad ${data.prioridadActual ?? '—'}`} />
               {data.tipoDeterminacionPrioridadActual === 'AJUSTE_MANUAL' ? (
                 <Chip color="info" label="Ajuste manual vigente" />
@@ -203,6 +224,30 @@ export default function IncidenceDetailPage(): React.JSX.Element {
             </Alert>
           ) : null}
           <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap', mt: 1.5 }}>
+            {puedeTomarTicket ? (
+              <Button
+                variant="contained"
+                disabled={changeState.isPending}
+                onClick={() =>
+                  changeState.mutate({
+                    nuevoEstado: 'EN_ATENCION',
+                    motivo: '',
+                    observaciones: 'Ticket tomado para atención por el personal de Informática.',
+                  })
+                }
+              >
+                Tomar ticket
+              </Button>
+            ) : null}
+            {puedeFinalizarAtencion ? (
+              <Button
+                variant={data.estadoActual === 'RESUELTA' ? 'contained' : 'outlined'}
+                disabled={changeState.isPending}
+                onClick={() => setFinishOpen(true)}
+              >
+                {data.estadoActual === 'RESUELTA' ? 'Cerrar ticket' : 'Finalizar atención'}
+              </Button>
+            ) : null}
             {permissions.incidenciasActualizar && !terminal ? (
               <ImpactDialog
                 initial={data}
@@ -225,13 +270,54 @@ export default function IncidenceDetailPage(): React.JSX.Element {
               />
             ) : null}
             {permissions.incidenciasAjustarPrioridad &&
-            !terminal &&
-            data.secuenciaPrioridadActual ? (
+              !terminal &&
+              data.secuenciaPrioridadActual ? (
               <PriorityDialog pending={adjust.isPending} onSubmit={(v) => adjust.mutate(v)} />
             ) : null}
           </Stack>
+          {fichaVinculada ? (
+            <Alert severity="info" sx={{ mt: 1.5 }}>
+              Ficha de Pedido solicitada: {fichaVinculada.numeroDocumento} · estado{' '}
+              {fichaVinculada.estado.replaceAll('_', ' ')}.
+              <Button
+                size="small"
+                sx={{ ml: 1 }}
+                onClick={() =>
+                  void navigate(`/documentos-y-firma/fichas-pedido?incidenciaId=${id}`)
+                }
+              >
+                Ver ficha
+              </Button>
+            </Alert>
+          ) : null}
         </CardContent>
       </Card>
+      <FinishAttentionDialog
+        open={finishOpen}
+        estado={data.estadoActual}
+        pending={changeState.isPending}
+        onClose={() => setFinishOpen(false)}
+        onSimple={() => {
+          setFinishOpen(false);
+          changeState.mutate({
+            nuevoEstado: 'RESUELTA',
+            motivo: '',
+            observaciones: 'Atención básica finalizada. Pendiente de cierre del ticket.',
+          });
+        }}
+        onCloseTicket={() => {
+          setFinishOpen(false);
+          changeState.mutate({
+            nuevoEstado: 'CERRADA',
+            motivo: '',
+            observaciones: 'Ticket cerrado después de una atención básica resuelta.',
+          });
+        }}
+        onRequestFicha={() => {
+          setFinishOpen(false);
+          void navigate(`/documentos-y-firma/fichas-pedido?incidenciaId=${id}&nueva=1`);
+        }}
+      />
       <Card variant="outlined">
         <CardContent>
           <Typography variant="h6" sx={{ fontWeight: 800 }}>
@@ -249,10 +335,10 @@ export default function IncidenceDetailPage(): React.JSX.Element {
                 </Typography>
               </Box>
             )) ?? (
-              <Typography color="text.secondary">
-                El historial no fue incluido por el servidor.
-              </Typography>
-            )}
+                <Typography color="text.secondary">
+                  El historial no fue incluido por el servidor.
+                </Typography>
+              )}
           </Stack>
         </CardContent>
       </Card>
@@ -275,14 +361,87 @@ export default function IncidenceDetailPage(): React.JSX.Element {
                 </Typography>
               </Box>
             )) ?? (
-              <Typography color="text.secondary">
-                El historial no fue incluido por el servidor.
-              </Typography>
-            )}
+                <Typography color="text.secondary">
+                  El historial no fue incluido por el servidor.
+                </Typography>
+              )}
           </Stack>
         </CardContent>
       </Card>
     </Stack>
+  );
+}
+
+function FinishAttentionDialog({
+  open,
+  estado,
+  pending,
+  onClose,
+  onSimple,
+  onCloseTicket,
+  onRequestFicha,
+}: {
+  open: boolean;
+  estado: string | null;
+  pending: boolean;
+  onClose: () => void;
+  onSimple: () => void;
+  onCloseTicket: () => void;
+  onRequestFicha: () => void;
+}) {
+  const resuelta = estado === 'RESUELTA';
+  return (
+    <Dialog open={open} onClose={() => !pending && onClose()} fullWidth maxWidth="sm">
+      <DialogTitle>{resuelta ? 'Cerrar ticket resuelto' : 'Finalizar atención'}</DialogTitle>
+      <DialogContent>
+        {resuelta ? (
+          <Alert severity="success">
+            La atención básica ya fue registrada como resuelta. Confirma el cierre para terminar el
+            ticket.
+          </Alert>
+        ) : (
+          <Stack spacing={2} sx={{ pt: 0.5 }}>
+            <Alert severity="info">
+              Elige la ruta que corresponde al trabajo realizado. No se creará ningún documento con
+              datos inventados.
+            </Alert>
+            <Card variant="outlined">
+              <CardContent>
+                <Typography sx={{ fontWeight: 800 }}>Atención simple</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                  Para una solución básica que no requiere mantenimiento ni documentación adicional.
+                  El ticket pasará a Resuelta; después podrás cerrarlo.
+                </Typography>
+                <Button sx={{ mt: 1.5 }} variant="contained" onClick={onSimple} disabled={pending}>
+                  Marcar como resuelta
+                </Button>
+              </CardContent>
+            </Card>
+            <Card variant="outlined">
+              <CardContent>
+                <Typography sx={{ fontWeight: 800 }}>Requiere mantenimiento</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                  Crea una Ficha de Pedido vinculada a esta incidencia. El ticket permanece en atención
+                  hasta que se complete el trámite. Si luego hace falta una Ficha de Soporte, se indica
+                  desde la ficha de pedido creada.
+                </Typography>
+                <Button sx={{ mt: 1.5 }} variant="outlined" onClick={onRequestFicha} disabled={pending}>
+                  Solicitar Ficha de Pedido
+                </Button>
+              </CardContent>
+            </Card>
+          </Stack>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={pending}>Cancelar</Button>
+        {resuelta ? (
+          <Button variant="contained" color="success" onClick={onCloseTicket} disabled={pending}>
+            Cerrar ticket
+          </Button>
+        ) : null}
+      </DialogActions>
+    </Dialog>
   );
 }
 

@@ -51,8 +51,10 @@ export function RemotePersonSelector({
 
   const options = people.data ?? [];
   const selected =
-    options.find((option) => option.id === value) ??
-    (value ? { id: value, label: 'Persona seleccionada' } : null);
+    people.isError
+      ? null
+      : (options.find((option) => option.id === value) ??
+        (value ? { id: value, label: 'Persona seleccionada' } : null));
 
   return (
     <Autocomplete

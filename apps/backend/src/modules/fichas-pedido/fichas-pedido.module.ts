@@ -13,6 +13,8 @@ import { PdfFichaSoporteStorage } from './infrastructure/pdf-ficha-soporte.stora
 import { FichasBajaService } from './application/fichas-baja.service';
 import { FichasBajaController } from './presentation/fichas-baja.controller';
 import { PdfFichaBajaGenerator } from './infrastructure/pdf-ficha-baja.generator';
+import { GeminiDocumentReaderService } from './infrastructure/gemini-document-reader.service';
+import { GeminiDocumentReaderController } from './presentation/gemini-document-reader.controller';
 @Module({
   imports: [SeguridadModule],
   controllers: [
@@ -20,6 +22,7 @@ import { PdfFichaBajaGenerator } from './infrastructure/pdf-ficha-baja.generator
     AtencionFichaPedidoController,
     FichasSoporteController,
     FichasBajaController,
+    GeminiDocumentReaderController,
   ],
   providers: [
     FichasPedidoService,
@@ -31,6 +34,7 @@ import { PdfFichaBajaGenerator } from './infrastructure/pdf-ficha-baja.generator
     PdfFichaSoporteGenerator,
     PdfFichaSoporteStorage,
     PdfFichaBajaGenerator,
+    GeminiDocumentReaderService,
   ],
 })
 export class FichasPedidoModule {}

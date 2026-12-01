@@ -58,12 +58,12 @@ export function BienesTable({
                 },
               }}
             >
-              <TableCell sx={{ width: '17%' }}>Descripción</TableCell>
-              <TableCell sx={{ width: '20%' }}>Tipo / marca / modelo</TableCell>
-              <TableCell sx={{ width: '11%' }}>Condición</TableCell>
-              <TableCell sx={{ width: '13%' }}>Estado técnico</TableCell>
-              <TableCell sx={{ width: '12%' }}>Patrimonio</TableCell>
-              <TableCell sx={{ width: '16%' }}>Validación</TableCell>
+              <TableCell sx={{ width: '25%' }}>Descripción</TableCell>
+              <TableCell sx={{ width: '17%' }}>Tipo / marca / modelo</TableCell>
+              <TableCell sx={{ width: '10%' }}>Condición</TableCell>
+              <TableCell sx={{ width: '12%' }}>Estado técnico</TableCell>
+              <TableCell sx={{ width: '11%' }}>Patrimonio</TableCell>
+              <TableCell sx={{ width: '14%' }}>Validación</TableCell>
               <TableCell align="right" sx={{ width: '11%' }}>
                 Acciones
               </TableCell>
@@ -95,12 +95,22 @@ export function BienesTable({
                     >
                       <Inventory2Outlined fontSize="small" />
                     </Box>
-                    <Typography variant="body2" sx={{ fontWeight: 800, overflowWrap: 'anywhere' }}>
-                      {item.descripcionInstitucional}
-                    </Typography>
-                    <Secondary>
-                      Código patrimonial: {item.codigoPatrimonial ?? 'No consignado'}
-                    </Secondary>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          fontWeight: 800,
+                          whiteSpace: 'normal',
+                          overflowWrap: 'break-word',
+                          wordBreak: 'normal',
+                        }}
+                      >
+                        {item.descripcionInstitucional}
+                      </Typography>
+                      <Secondary>
+                        Código patrimonial: {item.codigoPatrimonial ?? 'No consignado'}
+                      </Secondary>
+                    </Box>
                   </Stack>
                 </TableCell>
                 <TableCell>
