@@ -31,3 +31,23 @@ database/        Migraciones y scripts de base de datos
 docs/            Documentación técnica y funcional
 infrastructure/  Configuración de infraestructura
 scripts/         Scripts de apoyo
+
+
+## Guía de ejecución local
+
+### Requisitos
+
+- Node.js y npm.
+- SQL Server.
+- Git.
+
+### 1. Clonar el repositorio
+
+```bash
+git clone https://github.com/Steveh2005/Sistema-de-Soporte-TI-Rezola-Ca-ete.git
+cd Sistema-de-Soporte-TI-Rezola-Ca-ete
+
+
+Instalar dependencias
+npm install
+
